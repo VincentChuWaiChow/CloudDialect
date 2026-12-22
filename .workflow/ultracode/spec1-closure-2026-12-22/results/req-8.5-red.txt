@@ -1,0 +1,12 @@
+
+thread 'every_document_type_schema_states_that_structure_is_not_correctness' (6951) panicked at tests/schema_documentation.rs:21:9:
+behavioral-contract: root description must state Requirement 8.5
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    every_document_type_schema_states_that_structure_is_not_correctness
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+error: test failed, to rerun pass `--test schema_documentation`
