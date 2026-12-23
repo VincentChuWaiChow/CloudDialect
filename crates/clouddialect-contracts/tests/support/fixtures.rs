@@ -15,6 +15,132 @@ use serde_json::{Value, json, value::RawValue};
 
 pub const FIXTURE_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Historical override names that the library must never read.
+pub const CATALOG_VARIABLES: [&str; 2] =
+    ["CLOUDDIALECT_SCHEMA_CATALOG", "CLOUDDIALECT_CATALOG_DIR"];
+
+/// A disposable, loadable catalog whose schemas reject every document.
+pub struct DecoyCatalog(PathBuf);
+
+impl Drop for DecoyCatalog {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn repository_catalog() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog")
+}
+
+fn catalog_files(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let mut files = BTreeMap::new();
+    let mut pending = vec![root.to_owned()];
+    while let Some(directory) = pending.pop() {
+        for entry in fs::read_dir(&directory).map_err(|e| format!("decoy catalog: {e}"))? {
+            let path = entry.map_err(|e| e.to_string())?.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let name = path.strip_prefix(root).unwrap().to_str().unwrap();
+                files.insert(name.to_owned(), fs::read(&path).map_err(|e| e.to_string())?);
+            }
+        }
+    }
+    Ok(files)
+}
+
+fn catalog_snapshot(root: &Path) -> Result<CatalogSnapshot, String> {
+    let mut files = catalog_files(root)?;
+    let index = files
+        .remove("index.json")
+        .ok_or("decoy catalog has no index")?;
+    CatalogSnapshot::from_parts(index, files).map_err(|e| e.description)
+}
+
+/// The same schema identity, but no document satisfies it.
+pub fn rejecting_schema(name: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let schema: Value =
+        serde_json::from_slice(bytes).map_err(|e| format!("decoy catalog {name}: {e}"))?;
+    serde_json::to_vec(&json!({"$schema": schema["$schema"], "$id": schema["$id"], "not": {}}))
+        .map_err(|e| e.to_string())
+}
+
+/// `get_embedded_schema` is a second public route to the bundled bytes.
+pub fn check_static_accessor(
+    accessor: impl Fn(&str) -> Option<&'static [u8]>,
+) -> Result<(), String> {
+    let files = catalog_files(&repository_catalog())?;
+    let index: Value = serde_json::from_slice(&files["index.json"]).map_err(|e| e.to_string())?;
+    for entry in index["schemas"].as_array().unwrap() {
+        let uri = entry["schema_id"].as_str().unwrap();
+        let path = entry["catalog_path"].as_str().unwrap();
+        if accessor(uri) != files.get(path).map(Vec::as_slice) {
+            return Err(format!(
+                "static accessor differs from the repository catalog: {uri}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Trusted parent setup for a child validator. The caller keeps the returned
+/// catalog alive until that child has exited; other fixtures get no variables.
+pub fn prepare_environment(
+    directory: &Path,
+    command: &mut Command,
+) -> Result<Option<DecoyCatalog>, String> {
+    let oracle = fs::read(directory.join("expected.json")).map_err(|e| e.to_string())?;
+    let oracle: Value =
+        serde_json::from_slice(&oracle).map_err(|e| format!("invalid expected.json: {e}"))?;
+    if oracle.get("hostile_catalog_environment") != Some(&json!(true)) {
+        return Ok(None);
+    }
+    let root = std::env::temp_dir().join(format!("clouddialect-decoy-{}", uuid::Uuid::new_v4()));
+    let decoy = DecoyCatalog(root.clone());
+    for (name, mut bytes) in catalog_files(&repository_catalog())? {
+        if name.starts_with("schemas/") {
+            bytes = rejecting_schema(&name, &bytes)?;
+        }
+        let path = root.join(name);
+        fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        fs::write(path, bytes).map_err(|e| e.to_string())?;
+    }
+    for variable in CATALOG_VARIABLES {
+        command.env(variable, &root);
+    }
+    Ok(Some(decoy))
+}
+
+/// Observer control: the child must see a loadable catalog that would change
+/// this verdict if it were selected. Otherwise an unchanged pass proves nothing.
+fn check_hostile_environment(
+    kind: DocumentKind,
+    input: &[u8],
+    active: &CatalogSnapshot,
+) -> Result<(), String> {
+    for variable in CATALOG_VARIABLES {
+        let root = std::env::var_os(variable)
+            .ok_or_else(|| format!("hostile environment not observed: {variable} is unset"))?;
+        let decoy = catalog_snapshot(Path::new(&root))?;
+        if Validator::new(decoy)
+            .validate_structural(kind, input)
+            .outcome
+            != StructuralOutcome::Fail
+        {
+            return Err(format!(
+                "vacuous hostile environment: {variable} would not change the verdict"
+            ));
+        }
+    }
+    if catalog_snapshot(&repository_catalog())?.digest() != active.digest() {
+        return Err(
+            "active snapshot differs from the repository catalog; rebuild if catalog/ changed"
+                .to_owned(),
+        );
+    }
+    check_static_accessor(schema::get_embedded_schema)
+}
+
 pub fn discover(root: &Path, prefix: Option<&str>) -> Result<Vec<PathBuf>, String> {
     let prefix = prefix
         .map(|value| {
@@ -119,6 +245,8 @@ struct Expected {
     store_error: bool,
     #[serde(default)]
     round_trip: bool,
+    #[serde(default)]
+    hostile_catalog_environment: bool,
 }
 
 #[derive(Deserialize)]
@@ -235,9 +363,21 @@ fn check(directory: &Path) -> Result<(), String> {
     {
         return Err("round_trip requires structural JSON document DTO validation".to_owned());
     }
+    if expected.hostile_catalog_environment
+        && (expected.phase != "structural"
+            || manifest
+            || !matches!(expected.outcome.as_deref(), Some("pass" | "warn")))
+    {
+        return Err(
+            "hostile_catalog_environment requires an accepted structural JSON fixture".to_owned(),
+        );
+    }
     let input = fs::read(directory.join(if manifest { "input.toml" } else { "input.json" }))
         .map_err(|e| e.to_string())?;
     let snapshot = CatalogSnapshot::embedded().map_err(|e| e.description)?;
+    if expected.hostile_catalog_environment {
+        check_hostile_environment(kind.unwrap(), &input, &snapshot)?;
+    }
     let validator = Validator::new(snapshot.clone());
     let store = Store(&expected);
     let mut actual = match (expected.phase.as_str(), kind) {

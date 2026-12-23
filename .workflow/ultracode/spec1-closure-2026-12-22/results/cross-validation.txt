@@ -1,0 +1,2 @@
+Python 3.13.18
+{"meta_schema_checked": 5, "json": 80, "toml": 22, "divergent": 10, "failures": 0}

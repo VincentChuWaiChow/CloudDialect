@@ -82,6 +82,26 @@ fn required_configuration_context_and_artifact_identities_are_enforced() {
     }
 }
 #[test]
+fn every_artifact_reference_requires_its_content_hash() {
+    let h = harness();
+    for pointer in [
+        "/candidate",
+        "/pack",
+        "/toolchain",
+        "/configuration",
+        "/binding/input",
+        "/binding/dependencies",
+        "/binding/suite",
+        "/binding/oracle",
+        "/binding/policy",
+    ] {
+        let mut v = verification();
+        let artifact = v.pointer_mut(pointer).unwrap().as_object_mut().unwrap();
+        assert!(artifact.remove("content_hash").is_some(), "{pointer}");
+        assert!(!valid(&h, &v), "{pointer}");
+    }
+}
+#[test]
 fn tests_are_nonempty_with_explicit_identity_outcome_and_obligations() {
     let h = harness();
     let mut v = verification();

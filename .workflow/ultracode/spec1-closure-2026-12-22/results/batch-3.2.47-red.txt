@@ -1,0 +1,5 @@
+Reproduced 2026-12-23: the 3.2.47 fixture on the baseline harness (6a70dd5).
+crates/clouddialect-contracts/fixtures/integration/catalog/snapshot-environment-immunity: fixture validator exit status: 1: crates/clouddialect-contracts/fixtures/integration/catalog/snapshot-environment-immunity: invalid expected.json: unknown field `hostile_catalog_environment`, expected one of `phase`, `document_kind`, `outcome`, `expected_match`, `candidate_id`, `candidate_bytes`, `errors`, `w
+error: test failed, to rerun pass `--test conformance`
+Caused by:
+  process didn't exit successfully: `target/debug/deps/conformance-bdb6d7a3dc58f09d integration/catalog` (exit status: 1)

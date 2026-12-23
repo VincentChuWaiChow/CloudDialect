@@ -34,6 +34,8 @@ fn run() -> Result<(), String> {
     for directory in &selected {
         let mut command = Command::new(&executable);
         command.arg("--fixture").arg(directory);
+        let _decoy = fixtures::prepare_environment(directory, &mut command)
+            .map_err(|e| format!("{}: {e}", directory.display()))?;
         fixtures::run_bounded(command, fixtures::FIXTURE_TIMEOUT)
             .map_err(|e| format!("{}: {e}", directory.display()))?;
         println!("PASS {}", directory.strip_prefix(&root).unwrap().display());

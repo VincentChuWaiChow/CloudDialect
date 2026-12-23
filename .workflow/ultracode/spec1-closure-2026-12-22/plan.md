@@ -12,7 +12,7 @@ changes, releases, Spec 2/3 runtime code, pull requests.
 | Spec | Open | Disposition |
 |---|---|---|
 | contracts-evidence-foundation | 2–12, 15 | Audit each acceptance criterion; close only with a named, mutation-sensitive check |
-| contracts-evidence-foundation | 21, 22 | Deliver ungated batch 3.2.47; 3.2.41 (native) and 3.2.46 (real backend) stay open |
+| contracts-evidence-foundation | 21, 22 | Implement batch 3.2.47 as a candidate; 3.2.41 (native) and 3.2.46 (real backend) stay open |
 | contracts-evidence-foundation | 26 | Blocked: owner kept the license policy on 2026-10-29 |
 | execution-isolation | all 21 | Blocked: UD-1–UD-5 and BG-01 owner decisions |
 | python-oss-to-s3-pack | all 17 | Blocked: UD-1–UD-5, BG-01–BG-03 |
@@ -26,5 +26,9 @@ changes, releases, Spec 2/3 runtime code, pull requests.
 | Two independent validators (Req 1.1, NFR-1) | Python `jsonschema`/`tomllib` verdicts agree with recorded oracles; every divergence is named and explained |
 | Task closure is not test-name matching | One deliberate defect per task criterion must be killed by the mapped tests; survivors reported and fixed or the task stays open |
 | No false gate closure | Checkbox diff reviewed; Spec 2/3 numbered tasks unchanged |
+
+Correction (same day): this plan first called 3.2.47 "ungated". The fixture
+inventory lists it as `draft-not-approved` with an `owner-approval` dependency and
+a `runner-setup-amendment` gate. It is therefore an unadmitted candidate.
 
 Limits: one independent read-only reviewer, one consolidated repair pass, no recursion.

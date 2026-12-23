@@ -1,5 +1,5 @@
 {
-  "status": "101cases/57fullbatches+1partialbatch delivered;3native/backend/trusted-setupcases gated; no remaining unapproved prepared pairs",
+  "status": "101cases/57fullbatches+1partialbatch delivered;3native/backend/trusted-setupcases gated; candidate 3.2.47 awaits owner approval",
   "source": "canonical tasks18-21 plus named P0/VC1 follow-ons",
   "case_count": 104,
   "batch_count": 60,
@@ -7781,7 +7781,8 @@
       },
       "notes": "Current metadata does not model startup environment; plan a bounded control extension rather than fake proof.",
       "gate": "runner-setup-amendment",
-      "status": "draft-not-dispatched",
+      "status": "draft-not-approved",
+      "candidate_report": "../../spec1-closure-2026-12-22/final-report.md",
       "files": [
         "input.json",
         "expected.json"
@@ -9945,8 +9946,8 @@
   ],
   "delivered_case_count": 101,
   "delivered_batch_count": 57,
-  "approval_ready_draft_cases": 0,
-  "approval_ready_draft_batches": 0,
+  "approval_ready_draft_cases": 1,
+  "approval_ready_draft_batches": 1,
   "partially_ready_batches": [],
   "partially_delivered_batches": [
     "3.2.41"

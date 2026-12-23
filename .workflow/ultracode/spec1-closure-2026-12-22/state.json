@@ -1,0 +1,61 @@
+{
+  "title": "Spec 1 closure",
+  "slug": "spec1-closure-2026-12-22",
+  "created_at": "2026-12-22",
+  "updated_at": "2026-12-23",
+  "status": "partial",
+  "mode": "delegated",
+  "baseline_ref": "6a70dd52749d4b4640a0548e76c99b4a800c8310",
+  "risk_level": "medium",
+  "eval_contract": {
+    "level": "inline",
+    "path": "plan.md",
+    "status": "partly_met",
+    "unmet": [
+      "planted defect per task criterion: not run"
+    ]
+  },
+  "dispatches": 1,
+  "dispatch_limit": 1,
+  "repairs_used": 1,
+  "repair_limit": 1,
+  "integration_owner": "parent",
+  "numbered_tasks_closed": 0,
+  "numbered_tasks_open": {
+    "contracts-evidence-foundation": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      15,
+      21,
+      22,
+      26
+    ],
+    "execution-isolation": 21,
+    "python-oss-to-s3-pack": 17
+  },
+  "conformance": {
+    "fixtures_executed": 102,
+    "fixtures_admitted": 101,
+    "unadmitted_candidates": [
+      "3.2.47"
+    ]
+  },
+  "native_probes_run": false,
+  "release_authorized": false,
+  "awaiting_owner": [
+    "task 9 projection criterion",
+    "TOML 1.1 acceptance",
+    "batch 3.2.47 approval",
+    "Req 6.5 identifier creation",
+    "Req 11.3 and BG-02 uncovered operations"
+  ]
+}

@@ -180,6 +180,8 @@ fn missing_or_non_string_versions_never_guess_a_schema() {
     for bad in [None, Some(json!(null)), Some(json!(1)), Some(json!({}))] {
         let mut value = documents()[1].1.clone();
         value.as_object_mut().unwrap().remove("format_version");
+        // A guessed schema would add a second error for this missing field.
+        value.as_object_mut().unwrap().remove("claim");
         if let Some(bad) = bad {
             value["format_version"] = bad;
         }
@@ -385,15 +387,23 @@ fn required_errors_have_child_paths_context_and_no_private_input_values() {
 #[test]
 fn malformed_json_reports_bounded_approximate_offsets_and_scalars_fail_structurally() {
     let v = validator();
-    for bytes in [
-        b"".as_slice(),
-        b"{\n  \"id\": \"unicode\xc3\xa9\",\n  \"format_version\": ",
-        b"{\"id\":\xff}",
+    let truncated = b"{\n  \"id\": \"unicode\xc3\xa9\",\n  \"format_version\": ".as_slice();
+    for (bytes, position) in [
+        (b"".as_slice(), 0),
+        (truncated, truncated.len()),
+        (b"{\"id\":\xff}", 6),
+        (b"{\n\"id\": 1,\n\"x\" 2}", 15),
     ] {
         let r = v.validate_structural(K::EvidenceRecord, bytes);
         assert_eq!(r.outcome, O::Fail);
         assert_eq!(r.errors[0].category, E::Unparseable);
-        assert!(r.errors[0].byte_offset.unwrap() <= bytes.len());
+        let offset = r.errors[0].byte_offset.unwrap();
+        assert!(offset <= bytes.len());
+        // Approximate, but at the failure: not a constant or the line start.
+        assert!(
+            offset.abs_diff(position) <= 1,
+            "offset {offset}, failure at {position}"
+        );
         assert!(r.document_id.is_none() && r.format_version.is_none());
     }
     for value in [

@@ -458,6 +458,7 @@ Annotated JSON Schema skeleton (key fields with types and constraints):
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json",
+  "description": "Declared source-operation behavior and obligations. A structurally valid document never, by itself, establishes migration correctness.",
   "type": "object",
   "required": [
     "id", "format_version", "operation_identity",
@@ -689,6 +690,7 @@ Annotated JSON Schema skeleton (key fields with types and constraints):
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json",
+  "description": "One classified claim and its declared support. A structurally valid document never, by itself, establishes migration correctness.",
   "type": "object",
   "required": ["id", "format_version", "claim", "classification"],
   "properties": {
@@ -785,6 +787,7 @@ Annotated JSON Schema skeleton (key fields with types and constraints):
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.clouddialect.io/verification-result/1.0.0/schema.json",
+  "description": "Declared verification inputs, tests and outcomes; recorded strings are not authenticated. A structurally valid document never, by itself, establishes migration correctness.",
   "type": "object",
   "required": [
     "id",
@@ -1157,6 +1160,7 @@ format_version = "<SemVer>"                       # required
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.clouddialect.io/catalog-index/1.0.0/schema.json",
+  "description": "Inventory of bundled schemas; listing is not provenance. A structurally valid document never, by itself, establishes migration correctness.",
   "type": "object",
   "required": ["format_version", "schemas", "resolver_resources"],
   "properties": {

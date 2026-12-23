@@ -393,7 +393,9 @@ authenticated behavior, real downstream consumer qualification or owner
 acceptance. The report predates this traceability document and is not evidence
 that this document's own regression tests have already passed.
 
-Three of 104 inventoried cases remain gated, not silently counted as passing:
+Three of 104 inventoried cases remain gated. The runner also executes the third
+as an unadmitted candidate, so its printed total of 102 is one above the 101
+admitted cases:
 
 1. **Observed network-disabled validation** requires an actually constrained
    native environment; local offline catalog logic is not that observation.
@@ -401,6 +403,7 @@ Three of 104 inventoried cases remain gated, not silently counted as passing:
    store/backend; synthetic ports cannot prove tenant isolation.
 3. **Trusted snapshot/environment setup** requires the approved trusted setup and
    admission evidence; constructor/hash tests are not signer or setup policy.
+   A candidate (batch 3.2.47) passes locally but is not owner-approved.
 
 **BG-01 remains open**. Spec 2 UD-1–UD-5, real consumer/core-owner acceptance,
 native/provider/backend qualification, measured runtime budgets, and release

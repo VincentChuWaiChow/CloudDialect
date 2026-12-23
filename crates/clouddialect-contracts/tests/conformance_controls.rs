@@ -5,6 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use clouddialect_contracts::schema;
 use serde_json::{Value, json};
 
 #[path = "support/documents.rs"]
@@ -444,6 +445,68 @@ fn bounded_child_reports_mismatches_and_kills_and_reaps_a_stuck_validator() {
     );
     #[cfg(not(target_os = "linux"))]
     assert!(!pid.trim().is_empty());
+}
+
+#[test]
+fn hostile_catalog_environment_must_be_observed_effective_and_ignored() {
+    let tree = Tree::new();
+    let mut oracle = expected("structural", "evidence-record", "pass");
+    oracle["hostile_catalog_environment"] = json!(true);
+    let path = tree.fixture("case", &bytes(&evidence()), oracle.clone());
+    let run = |command| fixtures::run_bounded(command, fixtures::FIXTURE_TIMEOUT);
+
+    let mut command = child("fixture", &path);
+    let decoy = fixtures::prepare_environment(&path, &mut command).unwrap();
+    assert!(decoy.is_some());
+    run(command).unwrap();
+
+    let mut unset = child("fixture", &path);
+    for variable in fixtures::CATALOG_VARIABLES {
+        unset.env_remove(variable);
+    }
+    assert!(run(unset).unwrap_err().contains("not observed"));
+
+    // The real catalog would not change the verdict, so it is not a control.
+    let mut benign = child("fixture", &path);
+    for variable in fixtures::CATALOG_VARIABLES {
+        benign.env(
+            variable,
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog"),
+        );
+    }
+    assert!(run(benign).unwrap_err().contains("vacuous"));
+
+    fixtures::check_static_accessor(schema::get_embedded_schema).unwrap();
+    for wrong in [None, Some(b"{}".as_slice())] {
+        let error = fixtures::check_static_accessor(|_| wrong).unwrap_err();
+        assert!(error.contains("static accessor"));
+    }
+    let error = fixtures::rejecting_schema("schemas/.DS_Store", b"\0").unwrap_err();
+    assert!(error.contains("schemas/.DS_Store"));
+
+    oracle["outcome"] = json!("fail");
+    let failing = tree.fixture("failing", &bytes(&evidence()), oracle);
+    assert!(
+        fixtures::check_fixture(&failing)
+            .unwrap_err()
+            .contains("requires an accepted structural JSON fixture")
+    );
+    let ordinary = tree.fixture(
+        "ordinary",
+        &bytes(&evidence()),
+        expected("structural", "evidence-record", "pass"),
+    );
+    let mut command = child("fixture", &ordinary);
+    assert!(
+        fixtures::prepare_environment(&ordinary, &mut command)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        command
+            .get_envs()
+            .all(|(name, _)| !fixtures::CATALOG_VARIABLES.iter().any(|v| name == *v))
+    );
 }
 
 #[test]

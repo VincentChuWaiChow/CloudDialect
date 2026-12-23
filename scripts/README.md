@@ -7,6 +7,7 @@ reports, baselines and receipts in their recorded `.workflow/` runs, not here.
 scripts/
   verification/
     contracts-evidence-foundation/
+      cross_validate.py
       measure-domain-coverage.py
       verify-p0.py
       verify-planning.py
@@ -27,10 +28,15 @@ the historical checker sensitivity suite kept beside its checker.
 
 ```sh
 rtk proxy python3 -m unittest discover -s tests -v
+rtk proxy python3 scripts/verification/contracts-evidence-foundation/cross_validate.py
 rtk proxy python3 scripts/verification/contracts-evidence-foundation/verify-p0.py P0DocumentationTests.test_full_embedded_schemas_and_toml_parse
 rtk proxy python3 scripts/verification/contracts-evidence-foundation/measure-domain-coverage.py
 ```
 
+`cross_validate.py` needs Python 3.11 to 3.14, because `tomllib` parses TOML 1.1
+from 3.15, and the already-installed developer tool `jsonschema`; without
+`jsonschema` its unit tests are skipped. It compares fixture verdicts only and is
+not a schema regression suite.
 The coverage script requires the documented compiler-matched LLVM tools and
 isolated Cargo cache under `/tmp`; it does not install dependencies or tools.
 The shell reproduction helper also expects the repository root as its working

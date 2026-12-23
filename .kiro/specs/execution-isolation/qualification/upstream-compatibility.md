@@ -34,6 +34,11 @@ with unsigned 64-bit big-endian lengths, is
 `58db9c1e7c9d339530de0bb2b2eede3c2cf64acc2d815ba137436c46200360c9`.
 It is not a plain directory or index hash, nor an observation of a deployed loader.
 
+These identities describe `8ba032e` only. On 2026-12-22 each of the five schemas
+gained a root `description` (Spec 1 Req 8.5), kept at 1.0.0 because the owner
+attests that nothing has been published. The current catalog therefore no longer
+matches this table or digest; recompute both at handoff.
+
 ### Compile and regression evidence
 
 The canonical [compile-only consumer](../../../../scripts/verification/execution-isolation/upstream_signatures.rs)
