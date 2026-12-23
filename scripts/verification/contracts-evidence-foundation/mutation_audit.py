@@ -1,0 +1,522 @@
+#!/usr/bin/env python3
+"""Prove that the tests behind Spec 1 tasks 2-12 and 15 can fail.
+
+Each case plants one defect against one acceptance criterion in a disposable
+copy of the repository and names the test that must notice it:
+
+  killed    the named test failed
+  survived  the named test passed, so the criterion is unproven
+  invalid   the copy did not build, or the named test did not run
+
+Every target must first pass on the unmodified copy. Two criteria have no case:
+nothing rejects a projection mismatch (task 9), and "the loader never calls any
+networking code" (task 8) is static.
+
+It then deletes every keyword and list entry of the five schemas, one at a time.
+A deletion that no schema test notices is a gap, unless a neighbouring rule
+already implies the deleted one.
+
+This repository is never edited. The exit status is 0 only if every defect is
+killed and no gap is left.
+
+Usage: mutation_audit.py WORK_DIR [RESULT_JSON]
+WORK_DIR must not exist yet and must lie outside the repository.
+"""
+
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from itertools import permutations
+import json
+import os
+from pathlib import Path
+import queue
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[3]
+PACKAGE = "clouddialect-contracts"
+CRATE = f"crates/{PACKAGE}"
+WORKERS = min(4, os.cpu_count() or 1)
+ENV = {**os.environ, "CARGO_INCREMENTAL": "0", "CARGO_PROFILE_DEV_DEBUG": "0"}
+ENV.pop("CARGO_TARGET_DIR", None)  # every copy needs its own build
+# These targets read catalog/ when they run, so a schema edit needs no rebuild.
+READS_CATALOG = {"behavioral_schema", "evidence_schema", "verification_schema", "catalog_schemas", "catalog_index"}
+
+BC, ER, VR, CI, XR = (
+    f"catalog/schemas/{name}/1.0/schema.json"
+    for name in ("behavioral-contract", "evidence-record", "verification-result", "catalog-index", "extension-registry")
+)
+SCHEMA_TESTS = {BC: "behavioral_schema", ER: "evidence_schema", VR: "verification_schema", CI: "catalog_schemas", XR: "catalog_schemas"}
+INDEX, SEED = "catalog/index.json", "catalog/extension-registry.json"
+STRUCTURAL, VERSION, RESERVED, MANDATORY, SEMANTIC, COMPLETENESS = (
+    f"{CRATE}/src/validator/{name}.rs"
+    for name in ("structural", "version", "extensions", "mandatory_extensions", "semantic", "behavioral")
+)
+LOADER, SNAPSHOT, EMBEDDED = (f"{CRATE}/src/schema/{name}.rs" for name in ("loader", "snapshot", "embedded"))
+VERIFICATION, EVIDENCE = (f"{CRATE}/src/documents/{name}.rs" for name in ("verification", "evidence"))
+PHASE, MANIFEST = f"{CRATE}/src/errors/phase.rs", f"{CRATE}/src/manifest/types.rs"
+
+FIDELITY = ("properties", "obligations", "items", "properties", "behavioral_fidelity")
+RESOURCE = ("properties", "resource_dependencies", "items")
+RETRY = (*RESOURCE, "allOf", 2)
+TEST = ("properties", "tests", "items")
+FAILURE = ("$defs", "failure")
+DETAIL = (*FAILURE, "properties", "detail")
+
+
+def at(value, path):
+    for key in path:
+        value = value[key]
+    return value
+
+
+def drop(*path):
+    return lambda document: at(document, path[:-1]).pop(path[-1])
+
+
+def put(new, *path):
+    return lambda document: at(document, path[:-1]).__setitem__(path[-1], new)
+
+
+def unlist(item, *path):
+    return lambda document: at(document, path).remove(item)
+
+
+def enlist(item, *path):
+    return lambda document: at(document, path).append(item)
+
+
+def rename(old, new, *path):
+    return lambda document: at(document, path).__setitem__(new, at(document, path).pop(old))
+
+
+def swap(old, new):
+    def edit(text):
+        assert text.count(old) == 1, f"{text.count(old)} matches for {old!r}"
+        return text.replace(old, new)
+    return edit
+
+
+FROM_PARTS = "        Self::from_parts(INDEX.to_vec(), material())"
+READ_CATALOG = """\
+        fn read(root: &std::path::Path, dir: &std::path::Path, parts: &mut BTreeMap<String, Vec<u8>>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    read(root, &path, parts);
+                } else {
+                    let name = path.strip_prefix(root).unwrap().to_str().unwrap().to_owned();
+                    parts.insert(name, std::fs::read(&path).unwrap());
+                }
+            }
+        }
+        if let Some(root) = std::env::var_os("CLOUDDIALECT_CATALOG_DIR") {
+            let (root, mut parts) = (std::path::PathBuf::from(root), BTreeMap::new());
+            read(&root, &root, &mut parts);
+            return Self::from_parts(parts.remove("index.json").unwrap(), parts);
+        }
+"""
+ACCESSOR = "pub fn get_embedded_schema(uri: &str) -> Option<&'static [u8]> {\n"
+READ_SCHEMA = """\
+    if let Some(root) = std::env::var_os("CLOUDDIALECT_CATALOG_DIR") {
+        let name = uri.strip_prefix("https://schemas.clouddialect.io/")?.replace(".0/schema.json", "/schema.json");
+        let bytes = std::fs::read(std::path::Path::new(&root).join("schemas").join(name)).ok()?;
+        return Some(Box::leak(bytes.into_boxed_slice()));
+    }
+"""
+CONVERSIONS = "".join(
+    f"\nimpl From<{source}> for {result} {{\n    fn from(_: {source}) -> Self {{\n        unreachable!()\n    }}\n}}\n"
+    for source, result in permutations(("StructuralResult", "SemanticResult", "crate::BehavioralResult"), 2)
+)
+BLOCKERS = "        .enumerate()\n        .map(|(index, value)| {"
+PAYLOAD_CLEARS = """\
+        .enumerate()
+        .filter(|(_, prefix)| {
+            let claimed = format!("{}:", prefix.as_str().unwrap_or_default());
+            !document.as_object().is_some_and(|fields| fields.keys().any(|key| key.starts_with(&claimed)))
+        })
+        .map(|(index, value)| {"""
+MAJOR = "unsupported-major-version {declared:?}; see {COMPATIBILITY}"
+
+# (test target, test that must fail): [(task, criterion, file, defect)]
+# The "doc" entry stands for the six conversion doctests; all of them must fail.
+MUST_CATCH = {
+    ("behavioral_schema", "minimal_contract_and_explicit_schema_selector_validate"): [
+        (2, "$schema is declared", BC, drop("$schema")),
+        (2, "$id is declared", BC, drop("$id")),
+    ],
+    ("behavioral_schema", "every_required_base_field_is_enforced"): [
+        (2, "missing required field fails", BC, unlist("side_effects", "required")),
+    ],
+    ("behavioral_schema", "each_obligation_has_exactly_one_nonempty_support_alternative"): [
+        (2, "obligation without support fails", BC, drop("properties", "obligations", "items", "oneOf")),
+    ],
+    ("behavioral_schema", "fidelity_is_closed_without_promoting_structural_success"): [
+        (2, "unknown fidelity fails", BC, drop(*FIDELITY, "enum")),
+    ],
+    ("behavioral_schema", "every_resource_dimension_must_be_covered_on_that_dependency"): [
+        (2, "uncovered dimension fails", BC, drop(*RETRY)),
+        (2, "unrelated assumption does not cover", BC, drop(*RETRY, "anyOf", 1, "properties")),
+    ],
+    ("behavioral_schema", "all_known_unknown_combinations_and_partial_knowledge_are_valid"): [
+        (2, "partial knowledge passes", BC, rename("anyOf", "oneOf", *RETRY)),
+    ],
+    ("behavioral_schema", "known_behavior_declarations_cannot_be_empty_or_wrongly_typed"): [
+        (2, "malformed declaration fails", BC, drop(*RESOURCE, "properties", "known_behavior", "properties", "retry", "minLength")),
+    ],
+    ("behavioral_schema", "community_extensions_are_valid_but_invalid_namespace_spellings_are_not"): [
+        (2, "community extension passes", BC, drop("patternProperties")),
+    ],
+    ("evidence_schema", "required_base_fields_and_classification_are_not_defaulted"): [
+        (3, "missing classification fails", ER, unlist("classification", "required")),
+    ],
+    ("evidence_schema", "inferred_reasoning_cannot_be_empty_or_absent"): [
+        (3, "inferred without reasoning fails", ER, drop("else", "then", "properties", "reasoning_chain", "minItems")),
+    ],
+    ("evidence_schema", "unknown_assumptions_require_nonempty_complete_entries"): [
+        (3, "unknown without assumptions fails", ER, drop("else", "else", "required")),
+    ],
+    ("evidence_schema", "explicit_classifications_require_their_declared_support"): [
+        (3, "observed with provenance passes", ER, enlist("reasoning_chain", "then", "required")),
+    ],
+    ("evidence_schema", "extensions_are_preserved_data_not_implicit_evidence"): [
+        (3, "community extension passes", ER, drop("patternProperties")),
+    ],
+    ("verification_schema", "tests_are_nonempty_with_explicit_identity_outcome_and_obligations"): [
+        (4, "empty tests fail", VR, drop("properties", "tests", "minItems")),
+        (4, "missing obligation link fails", VR, unlist("obligation_ids", *TEST, "required")),
+    ],
+    ("verification_schema", "every_nonpass_requires_a_bounded_structured_unicode_failure"): [
+        (4, "non-pass without a failure fails", VR, drop(*TEST, "then")),
+        (4, "empty failure detail fails", VR, drop(*DETAIL, "minLength")),
+        (4, "overlong failure detail fails", VR, put(2001, *DETAIL, "maxLength")),
+        (4, "failure given as a string fails", VR, drop(*FAILURE, "type")),
+        (4, "unknown failure key fails", VR, put(True, *FAILURE, "unevaluatedProperties")),
+    ],
+    ("verification_schema", "algorithm_names_and_digest_shapes_are_closed_but_hashes_still_need_verification"): [
+        (4, "md5 fails", VR, drop("$defs", "content_hash", "properties", "algorithm", "enum")),
+    ],
+    ("verification_schema", "approval_requires_all_fields_and_utc_z_but_never_authenticates_an_approver"): [
+        (4, "acceptance without approvers fails", VR, unlist("approver_identities", "properties", "acceptance", "required")),
+    ],
+    ("verification_schema", "valid_community_extensions_do_not_replace_required_core_fields"): [
+        (4, "community extension passes", VR, drop("patternProperties")),
+    ],
+    ("verification_schema", "required_configuration_context_and_artifact_identities_are_enforced"): [
+        (4, "missing configuration fails", VR, unlist("configuration", "required")),
+        (4, "missing binding fails", VR, unlist("binding", "required")),
+    ],
+    ("verification_schema", "every_artifact_reference_requires_its_content_hash"): [
+        (4, "missing pack or toolchain digest fails", VR, unlist("content_hash", "$defs", "versioned_artifact", "required")),
+    ],
+    ("verification_schema", "complete_record_has_structure_not_authenticated_authority"): [
+        (4, "complete record passes", VR, enlist("reviewed_by", "required")),
+    ],
+    ("catalog_schemas", "index_requires_nonempty_application_list_and_explicit_resolver_resources"): [
+        (5, "index without schemas fails", CI, unlist("schemas", "required")),
+    ],
+    ("catalog_schemas", "end_of_life_status_requires_a_valid_date"): [
+        (5, "end of life without a date fails", CI, drop("properties", "schemas", "items", "then")),
+    ],
+    ("catalog_schemas", "empty_registry_seed_is_valid_but_not_identity_authentication"): [
+        (6, "seed validates", XR, put(1, "properties", "extensions", "minItems")),
+        (6, "seed file is present", SEED, None),
+    ],
+    ("catalog_schemas", "registry_entries_require_all_metadata_and_real_dates"): [
+        (6, "missing entry field fails", XR, unlist("owner", "properties", "extensions", "items", "required")),
+    ],
+    ("catalog_index", "delivered_inventory_contains_all_five_kinds_and_its_own_schema"): [
+        (5, "index lists its own schema", INDEX, drop("schemas", 3)),
+        (7, "all five schemas are listed", INDEX, drop("schemas", 4)),
+        (7, "listed paths exist", INDEX, put("schemas/evidence-record/1.1/schema.json", "schemas", 1, "catalog_path")),
+    ],
+    ("catalog_loading", "pinned_engine_compiles_all_embedded_schemas_and_validates_real_catalog_documents"): [
+        (7, "index validates against its schema", INDEX, put("retired", "schemas", 0, "status")),
+    ],
+    ("catalog_loading", "unknown_uri_errors_include_exact_uri_without_prefix_or_file_fallback"): [
+        (8, "error names the exact URI", LOADER, swap('format!("Unresolvable catalog URI: {url}")', '"Unresolvable catalog URI".to_owned()')),
+        (8, "only exact URIs resolve", SNAPSHOT, swap("(id == uri).then_some(path)", "uri.starts_with(id.as_str()).then_some(path)")),
+    ],
+    ("catalog_loading", "actual_boon_adapter_returns_only_the_owned_snapshot_values"): [
+        (8, "explicit snapshot is used", LOADER, swap(
+            "(snapshot: CatalogSnapshot) -> Self {\n        Self { snapshot }",
+            "(_: CatalogSnapshot) -> Self {\n        Self { snapshot: CatalogSnapshot::embedded().unwrap() }")),
+    ],
+    ("conformance", "integration/catalog/snapshot-environment-immunity"): [
+        (8, "embedded catalog ignores the environment", EMBEDDED, swap(FROM_PARTS, READ_CATALOG + FROM_PARTS)),
+        (8, "static accessor ignores the environment", EMBEDDED, swap(ACCESSOR, ACCESSOR + READ_SCHEMA)),
+    ],
+    ("catalog_snapshot", "exact_p0_binary_encoding_matches_independent_sha256_vector"): [
+        (8, "digest encoding is fixed", SNAPSHOT, swap("hasher.update(length.to_be_bytes());", "let _ = length;")),
+    ],
+    ("structural_validation", "schema_formats_are_assertions_not_only_annotations"): [
+        (8, "formats are asserted", STRUCTURAL, swap("        compiler.enable_format_assertions();\n", "")),
+    ],
+    ("doc", "Result (line"): [
+        (9, "no conversion between phase results", PHASE, lambda text: text + CONVERSIONS),
+    ],
+    ("phase_results", "structural_result_has_only_its_canonical_diagnostic_fields"): [
+        (9, "no accepting structural field (also task 10)", PHASE, swap("    pub warnings:", '    #[serde(rename = "accepted")]\n    pub warnings:')),
+    ],
+    ("verification_models", "completeness_result_has_only_the_three_non_accepting_outcomes"): [
+        (9, "no accepting completeness outcome", VERIFICATION, swap(
+            "    Deferred,\n    EvidenceComplete,\n",
+            '    Deferred,\n    #[serde(rename = "accepted")]\n    EvidenceComplete,\n')),
+    ],
+    ("evidence_completeness", "observed_and_inferred_support_can_be_evidence_complete_but_never_verification"): [
+        (9, "no verification reference", COMPLETENESS, swap(
+            "verification_result: None,",
+            "verification_result: Some(crate::DocumentRef { id: String::new(), format_version: String::new() }),")),
+        (9, "no projected test results", COMPLETENESS, swap(
+            "test_results: Vec::new(),",
+            "test_results: vec![crate::TestResult { test_id: String::new(), obligation_ids: Vec::new(), "
+            "outcome: crate::TestOutcome::Pass, origin_identity: String::new(), failure_description: None }],")),
+    ],
+    ("structural_validation", "all_five_trusted_kinds_pass_and_round_trip_without_other_phase_claims"): [
+        (10, "valid document passes", STRUCTURAL, swap("            StructuralOutcome::Pass\n        };", "            StructuralOutcome::Warn\n        };")),
+    ],
+    ("structural_validation", "required_errors_have_child_paths_context_and_no_private_input_values"): [
+        (10, "missing field fails", STRUCTURAL, swap("!result.errors.is_empty() {\n            StructuralOutcome::Fail", "!result.errors.is_empty() {\n            StructuralOutcome::Warn")),
+        (10, "missing field is located", STRUCTURAL, swap('push(property_path(&path, key), "Required field is missing");', 'push(path.clone(), "Required field is missing");')),
+    ],
+    ("structural_validation", "malformed_json_reports_bounded_approximate_offsets_and_scalars_fail_structurally"): [
+        (10, "non-JSON is unparseable", STRUCTURAL, swap("ErrorCategory::Unparseable,", "ErrorCategory::Structural,")),
+        (10, "byte offset is given", STRUCTURAL, swap("Some((line_start + error.column().saturating_sub(1)).min(bytes.len()));", "Some(0);")),
+    ],
+    ("conformance", "round-trip/extension-field-preservation/evidence-record"): [
+        (10, "round trip keeps the outcome", EVIDENCE, swap("    pub claim: String,", "    #[serde(skip_serializing)]\n    pub claim: String,")),
+    ],
+    ("structural_validation", "instance_schema_is_optional_but_must_equal_the_selected_admitted_uri"): [
+        (10, "mismatched $schema fails", STRUCTURAL, swap("&& uri.as_str() != Some(selected.schema_id.as_str())", "&& uri.as_str().is_none()")),
+        (10, "document kind is never inferred", STRUCTURAL, swap(
+            ".filter(|e| e.document_type == kind)",
+            '.filter(|e| e.document_type == if parsed.get("claim").is_some() { DocumentKind::EvidenceRecord } else { kind })')),
+    ],
+    ("structural_validation", "missing_or_non_string_versions_never_guess_a_schema"): [
+        (10, "missing version is never guessed", STRUCTURAL, swap("= result.format_version.clone() else {", '= result.format_version.clone().or(Some("1.0.0".to_owned())) else {')),
+    ],
+    ("version_compatibility", "prereleases_remain_representable_but_are_not_supported"): [
+        (10, "prerelease stays unsupported", VERSION, swap("    if !version.pre.is_empty() {\n        return UnsupportedVersion;\n    }\n", "")),
+    ],
+    ("structural_validation", "newer_minor_projects_only_root_additions_and_warns_with_unambiguous_paths"): [
+        (11, "newer MINOR warns", STRUCTURAL, swap("minor_newer {\n            StructuralOutcome::Warn", "minor_newer {\n            StructuralOutcome::Pass")),
+        (11, "warning names the version", STRUCTURAL, swap("Newer MINOR {declared:?} checked", "Newer MINOR checked")),
+    ],
+    ("structural_validation", "actual_production_dispatch_enforces_every_version_disposition"): [
+        (11, "unsupported MAJOR has its category", STRUCTURAL, swap("ErrorCategory::UnsupportedMajorVersion,", "ErrorCategory::UnsupportedVersion,")),
+        (11, "unsupported MAJOR names the version", STRUCTURAL, swap(MAJOR, "unsupported-major-version; see {COMPATIBILITY}")),
+        (11, "unsupported MAJOR names the category", STRUCTURAL, swap(MAJOR, "{declared:?}; see {COMPATIBILITY}")),
+        (11, "unsupported MAJOR cites the policy", STRUCTURAL, swap(MAJOR, "unsupported-major-version {declared:?}")),
+    ],
+    ("extension_validation", "reserved_warnings_coexist_with_minor_warning_without_promoting_failures"): [
+        (11, "no partial output after unsupported MAJOR", STRUCTURAL, swap(
+            "            VersionCheckResult::UnsupportedMajor => {\n",
+            "            VersionCheckResult::UnsupportedMajor => {\n"
+            "                result.warnings = super::extensions::scan_extension_fields(&parsed).0;\n")),
+    ],
+    ("version_compatibility", "unsupported_major_and_missing_profiles_never_get_a_fallback"): [
+        (11, "unsupported MAJOR never falls back", VERSION, swap("        return UnsupportedMajor;", "        return MinorNewer(0);")),
+    ],
+    ("extension_validation", "reserved_exact_case_and_family_variants_warn_verbatim_without_failing_structure"): [
+        (12, "reserved match ignores case", RESERVED, swap("(?i-u)", "(?-u)")),
+        (12, "reserved family is covered", RESERVED, swap("|cdc-[a-z0-9-]*)", ")")),
+        (12, "warning keeps the verbatim name", RESERVED, swap("field_name_verbatim: key.clone(),", "field_name_verbatim: key.to_lowercase(),")),
+        (12, "warning never fails structure", STRUCTURAL, swap("= if !result.errors.is_empty() {", "= if !result.errors.is_empty() || !result.warnings.is_empty() {")),
+    ],
+    ("extension_validation", "community_prefixes_and_nonreserved_neighbors_are_allowed_without_warnings"): [
+        (12, "community prefix gives no warning", RESERVED, swap(r"\A(core|", r"\A(acme|core|")),
+    ],
+    ("extension_validation", "optional_payloads_cannot_override_core_fields_or_structural_failures"): [
+        (12, "extension cannot override a core field", STRUCTURAL, swap(
+            '        result.format_version = parsed\n            .get("format_version")\n',
+            '        result.format_version = parsed\n            .get("acme:format_version")\n            .or(parsed.get("format_version"))\n')),
+    ],
+    ("mandatory_extension_blockers", "registry_membership_payloads_and_ownership_claims_cannot_clear_blockers"): [
+        (12, "payload cannot clear a blocker", MANDATORY, swap(BLOCKERS, PAYLOAD_CLEARS)),
+    ],
+    ("semantic_validation", "unknown_mandatory_extensions_block_all_five_kinds_with_or_without_payloads"): [
+        (12, "mandatory extension blocks the document", SEMANTIC, swap("errors.extend(check_mandatory_extensions(&value));", "let _ = &value;")),
+    ],
+    ("manifest_types", "fidelity_is_closed_and_lowercase"): [
+        (15, "fidelity labels are lowercase", MANIFEST, swap('#[serde(rename_all = "lowercase")]\npub enum ManifestFidelity {', "pub enum ManifestFidelity {")),
+    ],
+    ("manifest_types", "every_unconditional_core_section_is_required"): [
+        (15, "missing section fails", MANIFEST, swap("    pub contracts: HashMap<String, ContractRef>,", "    #[serde(default)]\n    pub contracts: HashMap<String, ContractRef>,")),
+    ],
+}
+
+
+def dump(value):
+    return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+
+
+@contextmanager
+def planted(path, defect):
+    """Apply one defect (None deletes the file), then restore the exact text."""
+    original = path.read_text(encoding="utf-8")
+    try:
+        if defect is None:
+            path.unlink()
+        else:
+            if path.suffix == ".json":
+                document = json.loads(original)
+                defect(document)
+                changed = dump(document)
+            else:
+                changed = defect(original)
+            assert changed != original, path
+            path.write_text(changed, encoding="utf-8")
+        yield
+    finally:
+        path.write_text(original, encoding="utf-8")
+
+
+def run(copy, target, test="", binary=None):
+    """Return ({test name: "ok" or "FAILED"}, output) for one test target."""
+    command = [binary] if binary else ["cargo", "test", "--offline", "--locked"]
+    if not binary:
+        command += ["--doc"] if target == "doc" else ["--test", target]
+    if target == "conformance" and test:
+        command += ["--", test]  # its runner takes a fixture path and prints no test lines
+    done = subprocess.run(
+        command, cwd=copy / CRATE, env=ENV, timeout=600, text=True, errors="replace",
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    if target == "conformance":
+        started = "Running tests/conformance.rs" in done.stdout
+        return ({test: "FAILED" if done.returncode else "ok"} if started else {}), done.stdout
+    return dict(re.findall(r"^test (.+?) \.\.\. (ok|FAILED)$", done.stdout, re.M)), done.stdout
+
+
+def judge(copy, case, binary):
+    target, test, task, criterion, file, defect = case
+    with planted(copy / file, defect):
+        results, output = run(copy, target, test, binary)
+    output = output.replace(f"{copy}/", "")
+    states = [state for name, state in results.items() if test in name]
+    row = {"task": task, "criterion": criterion, "file": file, "target": target, "test": test}
+    if not states:
+        return {**row, "status": "invalid", "detail": output[-1500:]}
+    if "ok" in states:
+        return {**row, "status": "survived"}
+    name = re.escape(test)
+    found = re.search(rf"'{name}'[^\n]* panicked at (.+\n.*)|{name}: (.+)|(Test compiled successfully.*)", output)
+    reason = " ".join(next(filter(None, found.groups())).split())[:300] if found else ""
+    return {**row, "status": "killed", "reason": reason}
+
+
+def evaluate(cases, copies):
+    copy = copies.get()
+    try:
+        target, binary = cases[0][0], None
+        results, output = run(copy, target)
+        assert results and "FAILED" not in results.values(), f"{target} must pass unmodified:\n{output[-3000:]}"
+        if target in READS_CATALOG:
+            binary = copy / CRATE / re.search(r"Running \S+ \((.+?)\)", output)[1]
+        return [judge(copy, case, binary) for case in cases]
+    finally:
+        copies.put(copy)
+
+
+def keywords(node, path=(), names=False):
+    """Yield the path of every keyword and list entry in a schema, descriptions aside."""
+    for key, value in node.items():
+        here = (*path, key)
+        if names or key != "description":
+            yield here
+        if isinstance(value, dict):
+            yield from keywords(value, here, not names and key in {"properties", "patternProperties", "$defs"})
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                yield (*here, index)
+                if isinstance(item, dict):
+                    yield from keywords(item, (*here, index))
+
+
+def implied(schema, path):
+    """Whether a neighbouring rule already enforces this one, so no test can notice its loss."""
+    path = path[:-1] if isinstance(path[-1], int) else path
+    *parents, key = path
+    node = at(schema, parents)
+    return bool(
+        # A closed list has only strings; `not` rejects everything its inner rule ignores.
+        (key == "type" and node.keys() & {"enum", "not", "oneOf"})
+        # Rust's `$` never matches before a newline, so an anchored pattern covers the
+        # whitespace guard beside it. The UUID pattern is stricter than the format.
+        or (key == "not" and "pattern" in node)
+        or (key == "format" and node[key] == "uuid" and "pattern" in node)
+        # These test for a field that the object itself already requires.
+        or (key == "required" and parents[-1] in {"contains", "if"})
+    )
+
+
+def sweep(copy, deletions):
+    """Return the deletions that neither the schema's own tests nor catalog_schemas notice."""
+    binaries = {}
+    for target in {*SCHEMA_TESTS.values()}:
+        built = subprocess.run(
+            ["cargo", "test", "--offline", "--locked", "--no-run", "--test", target],
+            cwd=copy / CRATE, env=ENV, check=True, text=True, capture_output=True,
+        )
+        binaries[target] = copy / CRATE / re.search(r"Executable .+ \((.+?)\)", built.stderr)[1]
+    missed = []
+    for file, path in deletions:
+        with planted(copy / file, drop(*path)):
+            targets = dict.fromkeys((SCHEMA_TESTS[file], "catalog_schemas"))
+            if not any("FAILED" in run(copy, target, binary=binaries[target])[0].values() for target in targets):
+                missed.append((file, path))
+    return missed
+
+
+def main():
+    work = Path(sys.argv[1]).resolve()
+    assert not work.is_relative_to(ROOT), "WORK_DIR must lie outside the repository"
+    work.mkdir(parents=True)
+    first = work / "0"
+    shutil.copytree(ROOT, first, symlinks=True, ignore=shutil.ignore_patterns(".git", ".workflow", "target", "__pycache__"))
+    cases = [(*key, *row) for key, rows in MUST_CATCH.items() for row in rows]
+    # Reformat the JSON files as the edits do, so formatting alone kills nothing.
+    for path in {first / case[4] for case in cases if case[4].endswith(".json")}:
+        path.write_text(dump(json.loads(path.read_text(encoding="utf-8"))), encoding="utf-8")
+    for case in cases:  # find a stale edit before any build
+        with planted(first / case[4], case[5]):
+            pass
+    run(first, "phase_results")  # builds the dependencies once
+    copies = queue.Queue()
+    copies.put(first)
+    for number in range(1, WORKERS):
+        copy = work / str(number)
+        shutil.copytree(first, copy, symlinks=True)
+        # Without this, Cargo reuses the crate as built with the first copy's catalog.
+        subprocess.run(["cargo", "clean", "--offline", "--locked", "-p", PACKAGE], cwd=copy / CRATE, env=ENV, check=True, capture_output=True)
+        copies.put(copy)
+    groups = []
+    for target in dict.fromkeys(case[0] for case in cases):
+        rows = [case for case in cases if case[0] == target]
+        groups += [rows[start:start + 8] for start in range(0, len(rows), 8)]
+    groups.sort(key=len, reverse=True)
+    schemas = {file: json.loads((first / file).read_text(encoding="utf-8")) for file in SCHEMA_TESTS}
+    deletions = [(file, path) for file, schema in schemas.items() for path in keywords(schema)]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        rows = [row for group in pool.map(lambda group: evaluate(group, copies), groups) for row in group]
+        shares = [deletions[start::WORKERS] for start in range(WORKERS)]
+        missed = [each for share in pool.map(sweep, sorted(copies.queue), shares) for each in share]
+    rows.sort(key=lambda row: row["task"])
+    for row in rows:
+        print(f"{row['status']:8} task {row['task']:>2}  {row['criterion']}  [{row['test']}]")
+        if "detail" in row:
+            print(row["detail"])
+    summary = {status: sum(row["status"] == status for row in rows) for status in ("killed", "survived", "invalid")}
+    print(json.dumps(summary))
+    gaps = [f"{file} {'/'.join(map(str, path))}" for file, path in missed if not implied(schemas[file], path)]
+    sweeping = {"deletions": len(deletions), "noticed": len(deletions) - len(missed), "implied": len(missed) - len(gaps), "gaps": gaps}
+    print(json.dumps(sweeping, indent=2))
+    if len(sys.argv) > 2:
+        Path(sys.argv[2]).write_text(dump({"summary": summary, "schema_keywords": sweeping, "cases": rows}), encoding="utf-8")
+    return 0 if summary["killed"] == len(rows) and not gaps else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

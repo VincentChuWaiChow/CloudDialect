@@ -9,6 +9,7 @@ scripts/
     contracts-evidence-foundation/
       cross_validate.py
       measure-domain-coverage.py
+      mutation_audit.py
       verify-p0.py
       verify-planning.py
     execution-isolation/
@@ -29,6 +30,7 @@ the historical checker sensitivity suite kept beside its checker.
 ```sh
 rtk proxy python3 -m unittest discover -s tests -v
 rtk proxy python3 scripts/verification/contracts-evidence-foundation/cross_validate.py
+rtk proxy python3 scripts/verification/contracts-evidence-foundation/mutation_audit.py /tmp/mutation-audit
 rtk proxy python3 scripts/verification/contracts-evidence-foundation/verify-p0.py P0DocumentationTests.test_full_embedded_schemas_and_toml_parse
 rtk proxy python3 scripts/verification/contracts-evidence-foundation/measure-domain-coverage.py
 ```
@@ -37,6 +39,11 @@ rtk proxy python3 scripts/verification/contracts-evidence-foundation/measure-dom
 from 3.15, and the already-installed developer tool `jsonschema`; without
 `jsonschema` its unit tests are skipped. It compares fixture verdicts only and is
 not a schema regression suite.
+`mutation_audit.py` is the check that the tests themselves can fail. It plants one
+defect per criterion of Spec 1 tasks 2–12 and 15, then deletes every rule of the
+five schemas one at a time, always in copies under the given directory. That
+directory must not exist yet and is not removed afterwards. A run takes about two
+minutes and needs the crate's dependencies in the local Cargo cache.
 The coverage script requires the documented compiler-matched LLVM tools and
 isolated Cargo cache under `/tmp`; it does not install dependencies or tools.
 The shell reproduction helper also expects the repository root as its working
