@@ -44,6 +44,8 @@ Implemented/checked prerequisite units:1.2–1.11, resource DTO amendment1.4R an
 
 ## Tasks
 
+**Closed on 2026-12-23: tasks 2–8, 10–12 and 15.** Every behavior named in their acceptance criteria has a planted defect that a named test catches ([results](../../../.workflow/ultracode/spec1-closure-2026-12-22/results/planted-defects.json), [report](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md)). No rule in the five schemas can be deleted without a test noticing, unless a neighbouring rule already implies it. Two points rest on something else. Task 4's format migration rests on the owner's statement that 1.0.0 is the first version ([P0-F](p0-contract-amendments.md)). Task 8's "never calls any networking code" is a check of the source and its dependencies; a network-disabled run is still missing and stays with task 21. Most of task 8's listed tests are in `tests/catalog_index.rs`, `tests/catalog_loading.rs` and `tests/catalog_snapshot.rs` rather than in `src/schema/loader.rs`. Task 9 stays open for its projection criterion.
+
 P0 graph correction: task 17's typed fidelity function depends on task 15 and P0-E store/types from task 9, not task 13. It precedes task 13, which integrates it. Fixture cases are written before their implementation units even though full fixture-suite delivery is grouped later; documentation approval is not valid runtime RED/GREEN evidence.
 All five JSON instance schemas permit optional nonempty `$schema`, but trusted DocumentKind plus supported format_version selects the actual admitted schema. If provided, the URI must resolve and match that selection. Use full SemVer 2.0.0 grammar (including prerelease/build) consistently; syntax validity and supported-version policy are separate.
 
@@ -68,7 +70,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - The module tree matches the layout in design Section 10.
   - No `[[bin]]` section is present in `Cargo.toml`.
 
-- [ ] 2. Write behavioral contract JSON Schema
+- [x] 2. Write behavioral contract JSON Schema
   - Create `catalog/schemas/behavioral-contract/1.0/schema.json`.
   - The schema must declare `"$schema": "https://json-schema.org/draft/2020-12/schema"` and `"$id": "https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json"`.
   - Required top-level fields (all in `required` array): `id`, `format_version`, `operation_identity`, `inputs`, `outputs`, `side_effects`, `resource_dependencies`, `obligations`.
@@ -93,7 +95,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - Every resource covers all four behavior dimensions independently; missing, unrelated or unbound assumptions cannot cover a dimension or another dependency. All16 known/unknown combinations and partial knowledge with both declarations must validate; malformed declared entries must still fail (Req 2.2, approved RC-1).
   - A document with an unknown community extension key (e.g., `"acme:custom": "value"`) passes validation (Req 2.6, 10.2).
 
-- [ ] 3. Write evidence record JSON Schema
+- [x] 3. Write evidence record JSON Schema
   - Create `catalog/schemas/evidence-record/1.0/schema.json`.
   - The schema must declare `"$schema": "https://json-schema.org/draft/2020-12/schema"` and `"$id": "https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json"`.
   - Required top-level fields: `id`, `format_version`, `claim`, `classification`.
@@ -116,7 +118,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - An `observed` record with `provenance` present passes validation (Req 3.1).
   - A document with a valid community extension field passes validation (Req 3.5).
 
-- [ ] 4. Write verification result JSON Schema
+- [x] 4. Write verification result JSON Schema
   - Create `catalog/schemas/verification-result/1.0/schema.json`.
   - The schema must declare `"$schema": "https://json-schema.org/draft/2020-12/schema"` and `"$id": "https://schemas.clouddialect.io/verification-result/1.0.0/schema.json"`.
   - Required top-level fields: `id`, `format_version`, `candidate`, `pack`, `toolchain`, `configuration`, `binding`, `tests`, exactly as the P0-C design §4.3 schema.
@@ -137,7 +139,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - A document with a valid community extension field passes validation (Req 4.5).
   - Missing configuration/binding/pack-toolchain digests or test obligation links fail; positive fixture includes all required P0-C fields. Required-field/semantic format migration reviewed before publication.
 
-- [ ] 5. Write catalog index JSON Schema
+- [x] 5. Write catalog index JSON Schema
   - Create `catalog/schemas/catalog-index/1.0/schema.json`.
   - The schema must declare `"$schema": "https://json-schema.org/draft/2020-12/schema"` and `"$id": "https://schemas.clouddialect.io/catalog-index/1.0.0/schema.json"`.
   - Required top-level fields: `format_version`, `schemas`, `resolver_resources`.
@@ -152,7 +154,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - A schema entry with `status: "end-of-life-declared"` but no `end_of_life_date` fails validation.
   - The catalog index schema itself is referenced in `catalog/index.json` (after Task 7).
 
-- [ ] 6. Write extension registry schema and seed files
+- [x] 6. Write extension registry schema and seed files
   - Create `catalog/schemas/extension-registry/1.0/schema.json` defining the structure of the extension registry document. The registry object requires `format_version` (string) and `extensions` (array, may be empty). Each extension entry requires `namespace_prefix` (string), `owner` (string), `purpose` (string), `registration_date` (string, `format: date`).
   - Create `catalog/extension-registry.json` as a valid, initially empty registry: `{ "format_version": "1.0.0", "extensions": [] }`.
   - Design reference: Section 3.1, Req 10.6.
@@ -163,7 +165,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - The file is present in every release artifact (verified by presence in repository at the correct path).
   - An entry with a missing required field fails validation against the registry schema.
 
-- [ ] 7. Populate `catalog/index.json`
+- [x] 7. Populate `catalog/index.json`
   - Create `catalog/index.json` listing all five schema documents from Tasks 2–6. This file must itself be valid against the catalog index schema (`catalog/schemas/catalog-index/1.0/schema.json`).
   - Each entry in the `schemas` array must specify: `schema_id` (the `$id` URI of the schema), `document_type`, `format_version: "1.0.0"`, `catalog_path` (e.g., `schemas/behavioral-contract/1.0/schema.json`), and `status: "current"`.
   - The five application schemas are behavioral-contract, evidence-record, verification-result, catalog-index and extension-registry. No pack-manifest JSON Schema exists; TOML manifests use programmatic validation. Bundle any additional Draft 2020-12 meta-schema/vocabulary resources required by the actual engine as resolver support material, not project document instances.
@@ -175,7 +177,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - All five schema documents in Tasks 2–6 are represented in the index.
   - Each `catalog_path` entry points to an existing file relative to the catalog root.
 
-- [ ] 8. Implement `CatalogUrlLoader` and catalog embedding
+- [x] 8. Implement `CatalogUrlLoader` and catalog embedding
   - Create `crates/clouddialect-contracts/src/schema/catalog.rs`: define `CatalogIndex` and `CatalogEntry` structs deserializable from `catalog/index.json` using `serde_json`.
   - Create `crates/clouddialect-contracts/src/schema/embedded.rs`: use `include_dir::include_dir!` macro to embed the entire `catalog/` directory at compile time into a static. Expose a function `get_embedded_schema(uri: &str) -> Option<&'static [u8]>` that looks up a URI in the embedded catalog index and returns the corresponding schema bytes.
   - Planning source inspection verified checksum-matched boon 0.6.1: UrlLoader::load returns serde_json::Value or boxed error; Compiler::new() plus use_loader(Box<dyn UrlLoader>), with enable_format_assertions available. Preserve/recheck exact source evidence before coding; compile/offline/date behavior remains unverified. Do not implement the former byte-returning loader wording.
@@ -221,7 +223,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - Consumer signatures agree with P0-E; every BehavioralOutcome is non-accepting; no verification reference/empty test projection in completeness results; projection mismatch is rejected. Type presence alone does not close BG-01.
   - Open question (2026-12-23): no check rejects a projection mismatch. The overview above puts the full `BehavioralResult` implementation out of scope, the [field table](../../../docs/traceability/field-to-requirement.md) gives that comparison to a later verifier, and nothing in this crate fills the projection. This needs an owner decision before the task can close.
 
-- [ ] 10. Implement `validate_structural()`
+- [x] 10. Implement `validate_structural()`
   - Create `crates/clouddialect-contracts/src/validator/structural.rs`.
   - Implement a Validator owning an explicitly constructed CatalogSnapshot (not an ambient unit default), exposing:
     ```rust
@@ -252,7 +254,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - Property 1 round-trip test passes.
   - Caller DocumentKind with absent instance `$schema` succeeds for valid input; unknown/mismatched URI, wrong kind and missing version fail without heuristic or network fallback. Prerelease/build versions are representable; unsupported ones still fail compatibility policy.
 
-- [ ] 11. Implement version compatibility logic
+- [x] 11. Implement version compatibility logic
   - Create `crates/clouddialect-contracts/src/validator/version.rs`.
   - Implement private `check_version_compatibility(format_version: &str, admitted: &[&str]) -> VersionCheckResult` using the trusted caller-kind's admitted document versions, not a MAJOR-only parameter. Internal outcomes are `Supported(index)`, `MinorNewer(base_index)`, `UnsupportedMajor`, `UnsupportedVersion`, `InvalidFormat`; indices select actual admitted entries, not reconstructed URIs (owner-approved initial profile).
   - Logic:
@@ -278,7 +280,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - A document with an unsupported MAJOR returns `category: UnsupportedMajorVersion` with all three required fields (Req 7.4).
   - Property 7: `UnsupportedMajorVersion` result contains no partial validation output.
 
-- [ ] 12. Implement reserved-namespace detection and extension enforcement
+- [x] 12. Implement reserved-namespace detection and extension enforcement
   - Create `crates/clouddialect-contracts/src/validator/extensions.rs`.
   - Implement a compiled static regex (use `once_cell::sync::Lazy` or `std::sync::OnceLock`) matching the reserved namespace family: `^(core|core-[a-z0-9-]*|cdc|cdc-[a-z0-9-]*)$` with case-insensitive flag (Req 10.3).
   - Implement `scan_extension_fields(document: &serde_json::Value) -> (Vec<ValidatorWarning>, Vec<ValidatorError>)`:
@@ -361,7 +363,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - Tampered candidate bytes cause `verify_artifact_hash` to return `false` (Req 4.6).
   - Property 6 test passes.
 
-- [ ] 15. Define manifest struct definitions
+- [x] 15. Define manifest struct definitions
   - Create `crates/clouddialect-contracts/src/manifest/types.rs`.
   - Define the following Rust structs, all derived with `serde::Deserialize` for TOML deserialization:
     - `PackManifest`: top-level struct with fields `pack: PackSection`, `source: SourceSection`, `target: TargetSection`, `schema_refs: SchemaRefsSection`, `compatibility: CompatibilitySection`, `capabilities: CapabilityDeclaration`, `operations: Vec<OperationEntry>`, `toolchain: Vec<ToolchainEntry>`, `contracts: std::collections::HashMap<String, ContractRef>`, `x: Option<toml::Value>`.

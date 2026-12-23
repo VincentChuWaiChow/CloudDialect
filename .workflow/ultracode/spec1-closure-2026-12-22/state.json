@@ -12,7 +12,7 @@
     "path": "plan.md",
     "status": "partly_met",
     "unmet": [
-      "planted defect per task criterion: not run"
+      "task 9: nothing rejects a projection mismatch"
     ]
   },
   "dispatches": 1,
@@ -20,21 +20,10 @@
   "repairs_used": 1,
   "repair_limit": 1,
   "integration_owner": "parent",
-  "numbered_tasks_closed": 0,
+  "numbered_tasks_closed": 11,
   "numbered_tasks_open": {
     "contracts-evidence-foundation": [
-      2,
-      3,
-      4,
-      5,
-      6,
-      7,
-      8,
       9,
-      10,
-      11,
-      12,
-      15,
       21,
       22,
       26
@@ -56,6 +45,7 @@
     "TOML 1.1 acceptance",
     "batch 3.2.47 approval",
     "Req 6.5 identifier creation",
-    "Req 11.3 and BG-02 uncovered operations"
+    "Req 11.3 and BG-02 uncovered operations",
+    "version review of the schema descriptions"
   ]
 }
