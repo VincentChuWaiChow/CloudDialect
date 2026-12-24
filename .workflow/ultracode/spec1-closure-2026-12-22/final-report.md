@@ -5,57 +5,99 @@ open there (9, 21, 22 and 26), and so does every task in Specs 2 and 3. One
 untracked requirement gap is closed, a second is narrowed, and one fixture batch
 is implemented but not admitted.
 
+**Corrected on 2026-12-24.** A second review found a bug behind task 10's tick and
+several claims in this report that went too far. The bug is fixed and the claims
+are corrected below; see [What the first version got wrong](#what-the-first-version-got-wrong).
+
 ## Delivered
 | Item | Result |
 |---|---|
 | Req 8.5 | Every document schema now states that a structurally valid document never, by itself, establishes migration correctness. The test failed first, then passed. |
+| Req 11.1, error positions | When a document repeats a member, `byte_offset` now gives its place in the whole document. It used to count from the start of the object inside, so it was wrong for nested objects and after leading whitespace. The test failed first, then passed. |
 | Req 1.1, NFR-1 (partly) | `cross_validate.py` compares the recorded fixture verdicts with Python `jsonschema` (80 JSON fixtures) and `tomllib` (22 TOML files, syntax only). Ten verdicts differ, each listed with its reason. |
-| Batch 3.2.47 | One fixture shows that JSON validation and the static schema accessor ignore hostile catalog variables. It is an unadmitted candidate: the inventory requires owner approval. |
-| Tasks 2–8, 10–12, 15 | `mutation_audit.py` planted 78 defects, one or more per criterion, and each was caught by the test named for it ([results](results/planted-defects.json)). It also deleted all 729 rules and list entries of the five schemas one at a time. Tests noticed 674; the other 55 are implied by a neighbouring rule. |
-| Tests for tasks 2–6 | The schemas' own test files missed 295 of the 729 deletions at first. One new test damages every field of a complete document of each kind and lists what each schema tolerates. Four older tests were corrected or gained cases: an unknown classification, for example, used to fail for a missing assumption, not for its value. |
-| Tests for tasks 4, 10, 15 | Four loose tests are tighter. Each required `content_hash` is removed in turn, a reported parse offset must be within one byte of the failure (a constant 0 used to pass), a document without a version must give no second error that a guessed schema would add, and fidelity labels are read from TOML values. |
+| Batch 3.2.47 | One fixture shows that structural validation of one evidence record, the embedded catalog and the static schema accessor ignore hostile catalog variables. It is an unadmitted candidate: the inventory requires owner approval. |
+| No network, environment, process or file access | A test checks that the library's source names no such API. This covers what the fixture does not: the loader, semantic validation and manifest validation. Dependencies were only read. |
+| Tasks 2–8, 10–12, 15 | `mutation_audit.py` planted 113 defects against the criteria of tasks 2–12 and 15, and each was caught by the test named for it ([results](results/planted-defects.json)). Two criteria have none: nothing rejects a projection mismatch (task 9), and task 4's review of format migrations is a decision, not code. |
+| The five schemas | The same script deleted all 729 rules and list entries one at a time. Tests noticed 674; the other 55 are implied by a neighbouring rule. It also made 313 edits that turn a rule too generous or too strict, and tests noticed every one. |
+| Schema tests | At the baseline the schemas' own test files missed 305 of the 729 deletions. Before 2026-12-24 they also missed 170 of the 313 looser or stricter edits. New tests damage every field of a complete document of each kind, and try values at the edge of every string rule and closed list. |
+| Other tests | For tasks 4, 10 and 15, three loose tests are tighter and one is new. The review added tests for mandatory extensions on newer minor versions, catalog admission, extension warnings beside errors, root keywords of supplied schemas, and extension fields inside nested objects. |
+| Coverage | 95.0% of the lines of production code run in the tests, 90.9% of its functions. One file is below 80%: `mandatory_extensions.rs`, at 76.7%. The lines it misses guard against declarations that structural validation has already refused ([results](results/coverage-2026-12-24.json)) |
 
-The schemas and the validator were already correct, so none of the tighter tests
-failed first. The planted defects show that they can fail.
+Apart from the position bug, the validator and the schemas were already correct
+where the new tests look, so those tests passed at once. The planted defects show
+that they can fail.
 
 ## Eval contract outcome
 | Criterion | Outcome |
 |---|---|
-| Existing behavior preserved | Met. See the checks below. |
+| Existing behavior preserved | Met. See the checks below. The one intended change is the corrected error position. |
 | Req 8.5 delivered | Met. |
-| 3.2.47 delivered honestly | Met for JSON validation and the static schema accessor. Variants of both that read the environment fail the fixture. A manifest validator that reads it would still go unnoticed ([first variants](results/batch-3.2.47-variants.txt)). |
+| 3.2.47 delivered honestly | Met for what the fixture runs: structural validation, the embedded catalog and the static accessor. Variants of these that read the environment fail it ([first variants](results/batch-3.2.47-variants.txt)). |
 | Two independent validators | Met for the fixture corpus only. |
-| A planted defect per task criterion | Met for tasks 2–8, 10–12 and 15. Task 9's projection criterion has no test to break, so task 9 stays open. |
-| No false gate closure | Met. Only those eleven Spec 1 boxes changed; no box changed in Specs 2 and 3. |
+| A planted defect per task criterion | Met since 2026-12-24 for every criterion of tasks 2–8, 10–12 and 15 that code can break. Task 9's projection criterion has no test to break, so task 9 stays open. |
+| No false gate closure | Met. Only those eleven Spec 1 boxes and unit 2.6 of the implementation plan changed; no box changed in Specs 2 and 3. |
 
 ## Checks on the final tree
 | Check | Result |
 |---|---|
-| Rust suite, `--locked --offline` | 295 tests passed, including doctests; 102 fixtures (101 admitted, 1 candidate) |
+| Rust suite, `--locked --offline` | 302 tests passed, including doctests; 102 fixtures (101 admitted, 1 candidate) |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` | Clean |
-| Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 23, 7, 3, 24 and 17 tests passed |
+| Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 27, 7, 3, 25 and 17 tests passed |
 | `cross_validate.py`; embedded-schema test of `verify-p0.py` | Passed |
-| `mutation_audit.py` | 78 of 78 defects caught; 0 of 729 schema deletions left a gap |
+| `mutation_audit.py` | 113 of 113 defects caught; 0 of 1042 schema edits left a gap |
 
-Not run: coverage, `cargo-deny`, Spec 3's
-`check_docs.py` (it already failed at the baseline), and any native or
-network-disabled probe.
+Not run: `cargo-deny`, Spec 3's `check_docs.py` (it already failed at the
+baseline), and any native or network-disabled probe.
 
-## Independent review
-One read-only reviewer examined the uncommitted tree. It confirmed the Req 8.5
-and 3.2.47 results and refuted part of the second-validator claim. After its
-report, one repair pass followed, plus a guard against TOML 1.1 parsers. The
-tighter tests, the planted-defect audit and the eleven ticks came later still. No
-second review was made, so nobody independent has checked those.
+## Independent reviews
+**First review, 2026-12-22 to 23.** One read-only reviewer examined the uncommitted
+tree. It confirmed the Req 8.5 and 3.2.47 results and refuted part of the
+second-validator claim. One repair pass followed.
 
 | Finding | Disposition |
 |---|---|
 | The TOML comparison never read the oracles; four recorded verdicts contradict `tomllib` | Fixed, test first. The four are now listed. |
 | Two listed divergences were not divergences; the script's date check was too lenient | Fixed, test first. |
 | The comparison notices few schema regressions (the reviewer measured 51 of 302 single-keyword deletions) | Claim narrowed. It is not a schema regression suite; the Rust schema tests now are. |
-| The static accessor and `ManifestValidator` could read the variables unnoticed | Accessor now checked. Manifests stay uncovered, and the claim says so. |
+| The static accessor and `ManifestValidator` could read the variables unnoticed | Both are now checked, the first by the fixture and the second by the source test. |
 | The Spec 2 upstream record, fixture inventory and traceability wording were stale | Corrected. No approval status was changed. |
 | `content_hash.value` has no whitespace guard, so Python accepts a trailing newline that Boon rejects | Left as is: a schema rule change needs a version decision. |
+
+**Second review, 2026-12-24, at the owner's request.** Three reviewers looked at the
+eleven ticks and at everything written about them: one read the changes for bugs,
+one compared each written claim with its evidence, and one tried to refute the
+ticks by planting its own defects. They found no gate closed without cause and no
+approval that was made up. Nobody has reviewed the repairs that followed.
+
+| Finding | Disposition |
+|---|---|
+| `byte_offset` was wrong for repeated members, so task 10's tick did not hold | Fixed, test first. The new test repeats a member in every core object of every document kind. |
+| Three errors in `mutation_audit.py` | Fixed in `aa2fa9a`. |
+| Schema tests missed rules made looser or stricter | Fixed: they missed 170 of 313 such edits, now none. |
+| Nothing noticed if mandatory extensions stopped blocking newer minor versions, if a catalog mapped one URI twice, or if a warning was lost beside an error | Tests added. The code was right. |
+| Four criteria had no planted defect: networking, format migration, an absent `$schema`, build versions | Three added. The fourth is a decision that no test can check. |
+| A document with an unresolvable `$ref` in `inputs` passes, against Req 1.3 | Open: decision 7. |
+| The preflight tests would accept any invented `signal` or `sys` name | Test added. |
+| Preflight approvals did not name what the plan requires | Recorded ([record](results/hosted-preflight-2026-12-24.json)). |
+| Overstated or stale wording, here and in other documents | Corrected. |
+
+## What the first version got wrong
+- It ticked task 10 although the reported position of a repeated member was wrong.
+- It said that every criterion had a planted defect. Four had none.
+- It said that the schema tests first missed 295 of 729 deletions. That was the
+  count after the first new tests; at the baseline it was 305.
+- It said that JSON validation ignores the catalog variables. The fixture runs
+  structural validation only.
+- It said that the owner attested that nothing has been published. The owner's
+  recorded words are narrower; see below.
+
+## Hosted preflight
+The owner approved two metadata-only runs on 2026-12-24. The first failed on a bug
+in the collector and says nothing about KVM. The second found that `/dev/kvm` is
+visible on GitHub's `ubuntu-24.04` runner. Nothing opened it, no gate closed, and a
+hosted runner stays a poor basis for the supported profile
+([details](../../../.kiro/specs/execution-isolation/qualification/isolation-plan.md#runs-on-2026-12-24)).
+`master` still has the broken collector.
 
 ## Why the other numbered tasks are still open
 | Tasks | Reason |
@@ -88,24 +130,45 @@ second review was made, so nobody independent has checked those.
 5. **Req 11.3 and Spec 3 BG-02, uncovered operations.** No method accepts a list of
    the operations the source uses, so `unsupported` cannot be returned for one
    that a pack omits. Task 16 is ticked although its note says this is unfinished.
+   Recommendation: reopen it.
+6. **Schema version review.** `CLAUDE.md` asks for one after a schema change. The
+   five schemas gained one `description` each, which changes no verdict.
+7. **Req 1.3, `$ref` inside a document.** The requirement and the design say that a
+   document with an unresolvable `$ref` is rejected and the URI named. A contract
+   whose `inputs` is `{"$ref": "https://unlisted.invalid/x.json"}` passes both
+   phases without a message. The extension convention and the traceability table
+   call `inputs` and `outputs` opaque, so the documents contradict each other.
+   Nothing fetches the URI. Recommendation: reject it now. Before the first
+   release a stricter rule breaks nobody and can be relaxed later; adding it later
+   would break valid documents. The check must read `$ref` only where JSON Schema
+   gives it meaning, so that a field that is merely named `$ref` still passes.
+   Related: an unlisted `$ref` in a schema that the caller supplies does fail, but
+   the message leaves the URI out, and an existing test requires that.
 
 ## Consequences and disclosures
 - The five schema files changed, so the identities the Spec 2 record binds at
   `8ba032e` no longer match. The current catalog digest is
   `63d19c97a4e746cbe8fde66aa46c953f514ebeb677957aabe8e2192fd623cbfa`.
-- `format_version` stays 1.0.0 because the owner attested that nothing has been
-  published. A `description` is an annotation and changes no verdict. `CLAUDE.md`
-  asks for an explicit version review of a schema change; that review is the owner's.
-- Task 4 asks for a format-migration review before publication. Its tick rests on
-  the same statement: 1.0.0 is the first version, so there is nothing to migrate.
-- Task 8 is closed without a network-disabled run. Its networking criterion was
-  checked in the source and its dependencies only; the run belongs to task 21.
+- `format_version` stays 1.0.0 on the owner's statement of 2026-10-22: this is a
+  new project and its examples are the first MVP versions. The record calls that
+  statement no independent audit of publication. It predates the schemas' merge to
+  `master` on 2026-10-23, and nobody has confirmed it since. Task 4's review of
+  format migrations rests on the same statement.
+- Task 8 is closed without a network-disabled run. That run belongs to task 21.
 - The four schemas embedded in `design.md` differ from the delivered ones, which
-  are stricter in three places: identifiers must be lowercase version 4 UUIDs,
-  index entries need a valid version, and an obligation with evidence fails if it
-  also carries a malformed assumption. The version pattern is written differently
-  too, because the design's uses a look-ahead that the locked `regex` crate does
-  not support. The design was not changed.
+  are stricter in three places. Identifiers must be lowercase version 4 UUIDs.
+  Index entries need a valid version. An obligation with valid evidence fails if it
+  also carries a malformed assumption, and one with a valid assumption fails if it
+  also carries an empty or wrongly typed `evidence_refs`. The version pattern is
+  written differently too, because the design's uses a look-ahead that the locked
+  `regex` crate does not support. Apart from the Req 8.5 descriptions, the design
+  was not changed.
+- Known limits, left as they are and checked by running
+  ([output](results/open-points-2026-12-24.txt)). An extension value of `1e400`, a
+  lone surrogate such as `"\ud800"`, or more than 126 nested arrays makes the whole
+  document `unparseable`. A catalog index with version `1.0.0+build.1` passes
+  structural validation, but no snapshot can be built from it. An approval time with
+  a lowercase `t` passes.
 - `cross_validate.py` needs Python 3.11 to 3.14. From 3.15 `tomllib` parses TOML
   1.1, and the check fails there rather than overstate its result.
 - `rtk` was not installed, so commands ran without the prefix `CLAUDE.md` asks for.

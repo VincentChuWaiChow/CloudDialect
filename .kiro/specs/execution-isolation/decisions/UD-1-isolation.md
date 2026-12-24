@@ -46,8 +46,9 @@ unapproved. The owner subsequently selected **"No paid cloud"**: the paid-VM
 choices are now historical, and a
 [free hosted-runner candidate](../qualification/isolation-plan.md#no-paid-cloud-revision--free-runner-candidate-planning-only)
 is being considered only if repository eligibility and actual KVM can be
-established under separate approval. Two approved metadata-only runs on 2026-12-24
-[found the KVM device visible but did not open it](../qualification/isolation-plan.md#runs-on-2026-12-24).
+established under separate approval. Of two approved metadata-only runs on
+2026-12-24, [the second found the KVM device visible](../qualification/isolation-plan.md#runs-on-2026-12-24);
+the first failed on its own bug. Neither opened the device.
 No other workflow run or visibility change is authorized. An evaluation-direction
 answer is not permission to run that slice. Tooling source/license admission and
 the unresolved dependency/license review remain separate; no allowance or

@@ -1,14 +1,21 @@
 {
   "summary": {
-    "killed": 78,
+    "killed": 113,
     "survived": 0,
     "invalid": 0
   },
-  "schema_keywords": {
-    "deletions": 729,
-    "noticed": 674,
-    "implied": 55,
-    "gaps": []
+  "schema_edits": {
+    "deletions": {
+      "made": 729,
+      "noticed": 674,
+      "implied": 55,
+      "gaps": []
+    },
+    "changes": {
+      "made": 313,
+      "noticed": 313,
+      "gaps": []
+    }
   },
   "cases": [
     {
@@ -279,7 +286,7 @@
       "target": "catalog_schemas",
       "test": "index_requires_nonempty_application_list_and_explicit_resolver_resources",
       "status": "killed",
-      "reason": "tests/catalog_schemas.rs:78:9: assertion failed: !valid(&h, &v)"
+      "reason": "tests/catalog_schemas.rs:81:9: assertion failed: !valid(&h, &v)"
     },
     {
       "task": 5,
@@ -288,7 +295,7 @@
       "target": "catalog_schemas",
       "test": "end_of_life_status_requires_a_valid_date",
       "status": "killed",
-      "reason": "tests/catalog_schemas.rs:113:5: assertion failed: !valid(&h, &v)"
+      "reason": "tests/catalog_schemas.rs:116:5: assertion failed: !valid(&h, &v)"
     },
     {
       "task": 5,
@@ -306,7 +313,7 @@
       "target": "catalog_schemas",
       "test": "empty_registry_seed_is_valid_but_not_identity_authentication",
       "status": "killed",
-      "reason": "tests/catalog_schemas.rs:40:5: assertion failed: valid(&h, &seed)"
+      "reason": "tests/catalog_schemas.rs:43:5: assertion failed: valid(&h, &seed)"
     },
     {
       "task": 6,
@@ -315,7 +322,7 @@
       "target": "catalog_schemas",
       "test": "empty_registry_seed_is_valid_but_not_identity_authentication",
       "status": "killed",
-      "reason": "tests/catalog_schemas.rs:37:5: registry seed missing"
+      "reason": "tests/catalog_schemas.rs:40:5: registry seed missing"
     },
     {
       "task": 6,
@@ -324,16 +331,7 @@
       "target": "catalog_schemas",
       "test": "registry_entries_require_all_metadata_and_real_dates",
       "status": "killed",
-      "reason": "tests/catalog_schemas.rs:49:9: owner"
-    },
-    {
-      "task": 7,
-      "criterion": "index validates against its schema",
-      "file": "catalog/index.json",
-      "target": "catalog_loading",
-      "test": "pinned_engine_compiles_all_embedded_schemas_and_validates_real_catalog_documents",
-      "status": "killed",
-      "reason": "tests/catalog_loading.rs:158:67: called `Result::unwrap()` on an `Err` value: ValidatorError { document_id: None, format_version: None, category: Structural, field_path: None, description: \"Catalog index does not match its schema\", byte_offset: None }"
+      "reason": "tests/catalog_schemas.rs:52:9: owner"
     },
     {
       "task": 7,
@@ -354,6 +352,24 @@
       "reason": "tests/catalog_index.rs:18:57: called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: \"No such file or directory\" }"
     },
     {
+      "task": 7,
+      "criterion": "every entry is current",
+      "file": "catalog/index.json",
+      "target": "catalog_index",
+      "test": "delivered_inventory_contains_all_five_kinds_and_its_own_schema",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:55:5: assertion `left == right` failed"
+    },
+    {
+      "task": 7,
+      "criterion": "index validates against its schema",
+      "file": "catalog/index.json",
+      "target": "catalog_loading",
+      "test": "pinned_engine_compiles_all_embedded_schemas_and_validates_real_catalog_documents",
+      "status": "killed",
+      "reason": "tests/catalog_loading.rs:162:67: called `Result::unwrap()` on an `Err` value: ValidatorError { document_id: None, format_version: None, category: Structural, field_path: None, description: \"Catalog index does not match its schema\", byte_offset: None }"
+    },
+    {
       "task": 8,
       "criterion": "formats are asserted",
       "file": "crates/clouddialect-contracts/src/validator/structural.rs",
@@ -364,12 +380,66 @@
     },
     {
       "task": 8,
+      "criterion": "one URI for two files fails",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "exact_uri_uniqueness_and_path_aliasing_span_both_lists",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:107:9: assertion failed: admit(&duplicate, &material).is_err()"
+    },
+    {
+      "task": 8,
+      "criterion": "two URIs for one file fail",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "exact_uri_uniqueness_and_path_aliasing_span_both_lists",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:114:5: assertion failed: admit(&aliased, &material).is_err()"
+    },
+    {
+      "task": 8,
+      "criterion": "schema at another path fails",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "application_identity_kind_version_and_directory_must_agree",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:173:9: catalog_path"
+    },
+    {
+      "task": 8,
+      "criterion": "path traversal fails",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "noncanonical_paths_and_reserved_index_material_are_rejected",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:153:9: ../outside.json"
+    },
+    {
+      "task": 8,
+      "criterion": "NUL in a path fails",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "noncanonical_paths_and_reserved_index_material_are_rejected",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:153:9: support/\u0000schema.json"
+    },
+    {
+      "task": 8,
+      "criterion": "index error has its position",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "malformed_and_shape_invalid_index_bytes_are_rejected",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:67:5: assertion `left == right` failed"
+    },
+    {
+      "task": 8,
       "criterion": "error names the exact URI",
       "file": "crates/clouddialect-contracts/src/schema/loader.rs",
       "target": "catalog_loading",
       "test": "unknown_uri_errors_include_exact_uri_without_prefix_or_file_fallback",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:147:9: Unresolvable catalog URI"
+      "reason": "tests/catalog_loading.rs:151:9: Unresolvable catalog URI"
     },
     {
       "task": 8,
@@ -378,7 +448,7 @@
       "target": "catalog_loading",
       "test": "unknown_uri_errors_include_exact_uri_without_prefix_or_file_fallback",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:146:38: called `Result::unwrap_err()` on an `Ok` value: Object {\"$id\": String(\"https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json\"), \"$schema\": String(\"https://json-schema.org/draft/2020-12/schema\"), \"description\": String(\"One classified claim and its declared"
+      "reason": "tests/catalog_loading.rs:150:38: called `Result::unwrap_err()` on an `Ok` value: Object {\"$id\": String(\"https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json\"), \"$schema\": String(\"https://json-schema.org/draft/2020-12/schema\"), \"description\": String(\"One classified claim and its declared"
     },
     {
       "task": 8,
@@ -387,7 +457,34 @@
       "target": "catalog_loading",
       "test": "actual_boon_adapter_returns_only_the_owned_snapshot_values",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:118:5: assertion `left == right` failed"
+      "reason": "tests/catalog_loading.rs:122:5: assertion `left == right` failed"
+    },
+    {
+      "task": 8,
+      "criterion": "loader opens no connection",
+      "file": "crates/clouddialect-contracts/src/schema/loader.rs",
+      "target": "catalog_loading",
+      "test": "library_code_names_no_network_environment_process_or_file_api",
+      "status": "killed",
+      "reason": "tests/catalog_loading.rs:327:13: crates/clouddialect-contracts/src/schema/loader.rs names net"
+    },
+    {
+      "task": 8,
+      "criterion": "semantic validation ignores the environment",
+      "file": "crates/clouddialect-contracts/src/validator/semantic.rs",
+      "target": "catalog_loading",
+      "test": "library_code_names_no_network_environment_process_or_file_api",
+      "status": "killed",
+      "reason": "tests/catalog_loading.rs:327:13: crates/clouddialect-contracts/src/validator/semantic.rs names env"
+    },
+    {
+      "task": 8,
+      "criterion": "manifest validation ignores the environment",
+      "file": "crates/clouddialect-contracts/src/manifest/validator.rs",
+      "target": "catalog_loading",
+      "test": "library_code_names_no_network_environment_process_or_file_api",
+      "status": "killed",
+      "reason": "tests/catalog_loading.rs:327:13: crates/clouddialect-contracts/src/manifest/validator.rs names env"
     },
     {
       "task": 8,
@@ -508,6 +605,24 @@
     },
     {
       "task": 10,
+      "criterion": "build version is representable",
+      "file": "crates/clouddialect-contracts/src/validator/version.rs",
+      "target": "structural_validation",
+      "test": "build_metadata_does_not_create_a_new_schema_uri_or_change_reported_version",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:245:9: assertion `left == right` failed: BehavioralContract: [ValidatorError { document_id: Some(\"550e8400-e29b-41d4-a716-446655440000\"), format_version: Some(\"1.0.0+build.001\"), category: UnsupportedVersion, field_path: Some(\"format_version\"), description: \"unsupporte"
+    },
+    {
+      "task": 10,
+      "criterion": "absent $schema passes",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "instance_schema_is_optional_but_must_equal_the_selected_admitted_uri",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:109:9: assertion `left == right` failed"
+    },
+    {
+      "task": 10,
       "criterion": "mismatched $schema fails",
       "file": "crates/clouddialect-contracts/src/validator/structural.rs",
       "target": "structural_validation",
@@ -535,12 +650,57 @@
     },
     {
       "task": 10,
+      "criterion": "contract keeps $schema",
+      "file": "crates/clouddialect-contracts/src/documents/behavioral_contract.rs",
+      "target": "source_document_models",
+      "test": "typed_models_keep_every_member_that_the_schemas_accept",
+      "status": "killed",
+      "reason": "tests/source_document_models.rs:196:17: assertion `left == right` failed: behavioral-contract"
+    },
+    {
+      "task": 10,
+      "criterion": "evidence keeps $schema",
+      "file": "crates/clouddialect-contracts/src/documents/evidence.rs",
+      "target": "source_document_models",
+      "test": "typed_models_keep_every_member_that_the_schemas_accept",
+      "status": "killed",
+      "reason": "tests/source_document_models.rs:196:17: assertion `left == right` failed: evidence-record"
+    },
+    {
+      "task": 10,
       "criterion": "round trip keeps the outcome",
       "file": "crates/clouddialect-contracts/src/documents/evidence.rs",
       "target": "conformance",
       "test": "round-trip/extension-field-preservation/evidence-record",
       "status": "killed",
       "reason": "fixture validator exit status: 1: crates/clouddialect-contracts/fixtures/round-trip/extension-field-preservation/evidence-record: round-trip structural result changed"
+    },
+    {
+      "task": 10,
+      "criterion": "repeated member has its position",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "nested_duplicate_fields",
+      "test": "a_repeated_member_is_reported_where_it_stands_in_the_whole_document",
+      "status": "killed",
+      "reason": "tests/nested_duplicate_fields.rs:158:13: BehavioralContract : offset 1813, repeated name at 1816"
+    },
+    {
+      "task": 10,
+      "criterion": "repeated member of a side effect fails",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "nested_duplicate_fields",
+      "test": "a_repeated_member_is_reported_where_it_stands_in_the_whole_document",
+      "status": "killed",
+      "reason": "tests/nested_duplicate_fields.rs:155:13: assertion `left == right` failed: BehavioralContract /side_effects/0"
+    },
+    {
+      "task": 10,
+      "criterion": "repeated member of approval evidence fails",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "nested_duplicate_fields",
+      "test": "a_repeated_member_is_reported_where_it_stands_in_the_whole_document",
+      "status": "killed",
+      "reason": "tests/nested_duplicate_fields.rs:155:13: assertion `left == right` failed: VerificationResult /acceptance/approval_evidence"
     },
     {
       "task": 10,
@@ -571,6 +731,78 @@
     },
     {
       "task": 11,
+      "criterion": "newer MINOR checks if",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"if\":{\"required\":[\"future\"]},\"then\":{\"required\":[\"absent\"]}}"
+    },
+    {
+      "task": 11,
+      "criterion": "newer MINOR checks anyOf",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"anyOf\":[{\"properties\":{\"future\":{\"type\":\"integer\"}}}]}"
+    },
+    {
+      "task": 11,
+      "criterion": "newer MINOR checks oneOf",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"oneOf\":[{\"properties\":{\"future\":{\"type\":\"integer\"}}}]}"
+    },
+    {
+      "task": 11,
+      "criterion": "newer MINOR checks dependentSchemas",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"dependentSchemas\":{\"extensions\":{\"properties\":{\"future\":{\"type\":\"integer\"}}}}}"
+    },
+    {
+      "task": 11,
+      "criterion": "newer MINOR checks propertyNames",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"propertyNames\":{\"not\":{\"const\":\"future\"}}}"
+    },
+    {
+      "task": 11,
+      "criterion": "newer MINOR checks unevaluatedProperties",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"unevaluatedProperties\":{\"type\":\"integer\"}}"
+    },
+    {
+      "task": 11,
+      "criterion": "newer MINOR checks required",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"if\":{\"required\":[\"future\"]},\"then\":{\"required\":[\"absent\"]}}"
+    },
+    {
+      "task": 11,
+      "criterion": "newer MINOR never guesses a $dynamicRef",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"$defs\":{\"extra\":{\"$dynamicAnchor\":\"extra\",\"properties\":{\"future\":{\"type\":\"integer\"}}}},\"$dynamicRef\":\"#extra\"}"
+    },
+    {
+      "task": 11,
       "criterion": "unsupported MAJOR has its category",
       "file": "crates/clouddialect-contracts/src/validator/structural.rs",
       "target": "structural_validation",
@@ -598,15 +830,6 @@
     },
     {
       "task": 11,
-      "criterion": "unsupported MAJOR cites the policy",
-      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
-      "target": "structural_validation",
-      "test": "actual_production_dispatch_enforces_every_version_disposition",
-      "status": "killed",
-      "reason": "tests/structural_validation.rs:224:13: assertion failed: e.description.contains(\"compatibility-policy\")"
-    },
-    {
-      "task": 11,
       "criterion": "no partial output after unsupported MAJOR",
       "file": "crates/clouddialect-contracts/src/validator/structural.rs",
       "target": "extension_validation",
@@ -624,13 +847,31 @@
       "reason": "tests/version_compatibility.rs:114:5: assertion `left == right` failed"
     },
     {
+      "task": 11,
+      "criterion": "unsupported MAJOR cites the policy",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "actual_production_dispatch_enforces_every_version_disposition",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:224:13: assertion failed: e.description.contains(\"compatibility-policy\")"
+    },
+    {
+      "task": 12,
+      "criterion": "failure does not hide the warning",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "extension_validation",
+      "test": "reserved_warnings_coexist_with_minor_warning_without_promoting_failures",
+      "status": "killed",
+      "reason": "tests/extension_validation.rs:138:5: assertion `left == right` failed: a failure must not hide the warning"
+    },
+    {
       "task": 12,
       "criterion": "reserved match ignores case",
       "file": "crates/clouddialect-contracts/src/validator/extensions.rs",
       "target": "extension_validation",
       "test": "reserved_exact_case_and_family_variants_warn_verbatim_without_failing_structure",
       "status": "killed",
-      "reason": "tests/extension_validation.rs:43:13: assertion `left == right` failed: BehavioralContract: CORE:field"
+      "reason": "tests/extension_validation.rs:44:13: assertion `left == right` failed: BehavioralContract: CORE:field"
     },
     {
       "task": 12,
@@ -639,7 +880,16 @@
       "target": "extension_validation",
       "test": "reserved_exact_case_and_family_variants_warn_verbatim_without_failing_structure",
       "status": "killed",
-      "reason": "tests/extension_validation.rs:43:13: assertion `left == right` failed: BehavioralContract: Cdc-Evidence:field"
+      "reason": "tests/extension_validation.rs:44:13: assertion `left == right` failed: BehavioralContract: Cdc-Evidence:field"
+    },
+    {
+      "task": 12,
+      "criterion": "reserved family may hold digits",
+      "file": "crates/clouddialect-contracts/src/validator/extensions.rs",
+      "target": "extension_validation",
+      "test": "reserved_exact_case_and_family_variants_warn_verbatim_without_failing_structure",
+      "status": "killed",
+      "reason": "tests/extension_validation.rs:44:13: assertion `left == right` failed: BehavioralContract: cdc-2025:field"
     },
     {
       "task": 12,
@@ -648,7 +898,7 @@
       "target": "extension_validation",
       "test": "reserved_exact_case_and_family_variants_warn_verbatim_without_failing_structure",
       "status": "killed",
-      "reason": "tests/extension_validation.rs:44:13: assertion `left == right` failed"
+      "reason": "tests/extension_validation.rs:45:13: assertion `left == right` failed"
     },
     {
       "task": 12,
@@ -657,7 +907,7 @@
       "target": "extension_validation",
       "test": "reserved_exact_case_and_family_variants_warn_verbatim_without_failing_structure",
       "status": "killed",
-      "reason": "tests/extension_validation.rs:41:13: assertion `left == right` failed: BehavioralContract: core:field"
+      "reason": "tests/extension_validation.rs:42:13: assertion `left == right` failed: BehavioralContract: core:field"
     },
     {
       "task": 12,
@@ -666,7 +916,43 @@
       "target": "extension_validation",
       "test": "community_prefixes_and_nonreserved_neighbors_are_allowed_without_warnings",
       "status": "killed",
-      "reason": "tests/extension_validation.rs:75:13: assertion failed: r.errors.is_empty() && r.warnings.is_empty()"
+      "reason": "tests/extension_validation.rs:76:13: assertion failed: r.errors.is_empty() && r.warnings.is_empty()"
+    },
+    {
+      "task": 12,
+      "criterion": "UnresolvedAssumption keeps extensions",
+      "file": "crates/clouddialect-contracts/src/documents/behavioral_contract.rs",
+      "target": "source_document_models",
+      "test": "typed_models_keep_every_member_that_the_schemas_accept",
+      "status": "killed",
+      "reason": "tests/source_document_models.rs:196:17: assertion `left == right` failed: behavioral-contract /obligations/1/unresolved_assumption"
+    },
+    {
+      "task": 12,
+      "criterion": "SideEffect keeps extensions",
+      "file": "crates/clouddialect-contracts/src/documents/behavioral_contract.rs",
+      "target": "source_document_models",
+      "test": "typed_models_keep_every_member_that_the_schemas_accept",
+      "status": "killed",
+      "reason": "tests/source_document_models.rs:196:17: assertion `left == right` failed: behavioral-contract /side_effects/0"
+    },
+    {
+      "task": 12,
+      "criterion": "ResourceDependency keeps extensions",
+      "file": "crates/clouddialect-contracts/src/documents/behavioral_contract.rs",
+      "target": "source_document_models",
+      "test": "typed_models_keep_every_member_that_the_schemas_accept",
+      "status": "killed",
+      "reason": "tests/source_document_models.rs:196:17: assertion `left == right` failed: behavioral-contract /resource_dependencies/0"
+    },
+    {
+      "task": 12,
+      "criterion": "BehavioralNote keeps extensions",
+      "file": "crates/clouddialect-contracts/src/documents/behavioral_contract.rs",
+      "target": "source_document_models",
+      "test": "typed_models_keep_every_member_that_the_schemas_accept",
+      "status": "killed",
+      "reason": "tests/source_document_models.rs:196:17: assertion `left == right` failed: behavioral-contract /behavioral_notes/0"
     },
     {
       "task": 12,
@@ -679,12 +965,30 @@
     },
     {
       "task": 12,
-      "criterion": "payload cannot clear a blocker",
-      "file": "crates/clouddialect-contracts/src/validator/mandatory_extensions.rs",
-      "target": "mandatory_extension_blockers",
-      "test": "registry_membership_payloads_and_ownership_claims_cannot_clear_blockers",
+      "criterion": "malformed prefix fails",
+      "file": "crates/clouddialect-contracts/src/validator/extensions.rs",
+      "target": "extension_validation",
+      "test": "malformed_prefixes_fail_on_closed_open_and_minor_projection_roots",
       "status": "killed",
-      "reason": "tests/mandatory_extension_blockers.rs:53:9: assertion `left == right` failed"
+      "reason": "tests/extension_validation.rs:123:5: BehavioralContract 1.1.0 \"a:field\": Warn"
+    },
+    {
+      "task": 12,
+      "criterion": "prefix error names the document",
+      "file": "crates/clouddialect-contracts/src/validator/extensions.rs",
+      "target": "extension_validation",
+      "test": "malformed_prefixes_fail_on_closed_open_and_minor_projection_roots",
+      "status": "killed",
+      "reason": "tests/extension_validation.rs:114:21: assertion failed: r.errors.iter().all(|e|"
+    },
+    {
+      "task": 12,
+      "criterion": "prefix error names the version",
+      "file": "crates/clouddialect-contracts/src/validator/extensions.rs",
+      "target": "extension_validation",
+      "test": "malformed_prefixes_fail_on_closed_open_and_minor_projection_roots",
+      "status": "killed",
+      "reason": "tests/extension_validation.rs:114:21: assertion failed: r.errors.iter().all(|e|"
     },
     {
       "task": 12,
@@ -693,7 +997,25 @@
       "target": "semantic_validation",
       "test": "unknown_mandatory_extensions_block_all_five_kinds_with_or_without_payloads",
       "status": "killed",
-      "reason": "tests/semantic_validation.rs:366:13: assertion `left == right` failed"
+      "reason": "tests/semantic_validation.rs:372:13: assertion `left == right` failed"
+    },
+    {
+      "task": 12,
+      "criterion": "mandatory extension blocks a newer MINOR",
+      "file": "crates/clouddialect-contracts/src/validator/semantic.rs",
+      "target": "semantic_validation",
+      "test": "unknown_mandatory_extensions_block_all_five_kinds_with_or_without_payloads",
+      "status": "killed",
+      "reason": "tests/semantic_validation.rs:372:13: assertion `left == right` failed"
+    },
+    {
+      "task": 12,
+      "criterion": "payload cannot clear a blocker",
+      "file": "crates/clouddialect-contracts/src/validator/mandatory_extensions.rs",
+      "target": "mandatory_extension_blockers",
+      "test": "registry_membership_payloads_and_ownership_claims_cannot_clear_blockers",
+      "status": "killed",
+      "reason": "tests/mandatory_extension_blockers.rs:53:9: assertion `left == right` failed"
     },
     {
       "task": 15,

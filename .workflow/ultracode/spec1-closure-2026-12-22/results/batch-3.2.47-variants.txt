@@ -8,6 +8,8 @@ Validator::new reads both variables                  FAILS  outcome: expected "p
 get_embedded_schema reads both variables             passes, so not detected
 ManifestValidator::new reads both variables          passes, so not detected
 
-The runner now also compares get_embedded_schema with the repository catalog.
-The last two variants were not planted again, and manifest validation is still
-outside this fixture.
+The runner now also compares get_embedded_schema with the repository catalog, and
+mutation_audit.py plants a variant of it that reads the environment: the fixture
+fails, as it should. Semantic and manifest validation are still outside this
+fixture. Since 2026-12-24 a test in catalog_loading.rs covers them instead: the
+library's source may name no environment, network, process or file API.

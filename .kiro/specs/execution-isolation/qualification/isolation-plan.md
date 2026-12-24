@@ -164,7 +164,8 @@ dump, source checkout/execution, secrets, OIDC, privileged setup, device opening
 KVM ioctl, image download, container/VM boot, cache or artifact upload. Specify
 empty workflow token permissions and no PR/push/schedule trigger in the proposal.
 The owner subsequently approved the two-file local draft and synthetic tests.
-The workflow now exists locally only; no publication or dispatch occurred.
+As of 2026-10-29 the workflow existed locally only; no publication or dispatch
+had occurred.
 Publishing and running still need explicit authorization for the named
 repository/ref and exact reviewed revision.
 
@@ -192,7 +193,7 @@ and offline, not host probes. No checkout, external action, secret/OIDC use,
 download, install, cache, artifact upload, privilege change or workload belongs
 in this draft. The collector is inline to avoid checkout or external actions.
 Its [24 synthetic tests](../../../../scripts/verification/execution-isolation/test_hosted_preflight.py)
-pass, including fail-closed identity/device metadata, output boundaries and
+(25 since 2026-12-24) pass, including fail-closed identity/device metadata, output boundaries and
 definition-time-probe rejection before fake-port-bound execution. One static
 review's two corrections were integrated by the parent: safe synthetic loading
 and explicit collection-only deadline wording. There is no independent
@@ -201,7 +202,8 @@ post-correction reread or live timing/KVM qualification. The
 delivered uncommitted/unpublished. The owner subsequently authorized **"git commit
 and git push everything"** for the current worktree/branch. That publication
 checkpoint permits no default-branch merge, workflow dispatch, paid usage or
-native test; those remain unauthorized. Publication results require Git readback,
+native test; those remained unauthorized as of 2026-10-29 (see the
+[later runs](#runs-on-2026-12-24)). Publication results require Git readback,
 not this pre-publication document snapshot.
 
 Publication is an independent blocker: GitHub documents that a manual workflow
@@ -215,21 +217,24 @@ borrowed disposable KVM-capable Linux target, or keep native work blocked. Do no
 silently fall back to the protected laptop, a paid trial or an assumed free tier.
 UD-1–UD-5/BG-01 and all numbered runtime tasks remain open. These public-document
 facts were checked through Context7 and GitHub's official pages on 2026-10-29;
-no actual runner, KVM or repository eligibility has been verified.
+at that date no actual runner, KVM or repository eligibility had been verified.
 
 ### Runs on 2026-12-24
 
-The owner approved two runs, one at a time
+The owner approved two runs, one at a time. Neither question named the exact
+revision, which this plan requires, and the first did not name the branch either
 ([record](../../../../.workflow/ultracode/spec1-closure-2026-12-22/results/hosted-preflight-2026-12-24.json)).
 Both used image `ubuntu-24.04` version 20261129.29.1.
 
 | Run | Revision | Result |
 |---|---|---|
-| 1 | `6a70dd5` on `master` | `BLOCKED`, `metadata_unavailable`. This says nothing about KVM. The collector read `os.uname().system`, but the field is called `sysname`, so it failed on every host. The 24 synthetic tests passed because their fake host had the same wrong name; the fakes now use Python's real result types. |
-| 2 | `1be2244`, with the fix | `OBSERVED`. `/dev/kvm` is a visible character device, on kernel 7.0.0-1020-azure, x86_64. |
+| 1 | `6a70dd5` on `master` | `BLOCKED`, `metadata_unavailable`. This says nothing about KVM. The collector read `os.uname().system`, but the field is called `sysname`, so it failed on every host. The 24 synthetic tests passed because their fake host had the same wrong name. The fake `uname` and `stat` calls now return Python's real result types, and a further test checks that every module name the collector uses exists. |
+| 2 | `1be2244` on the branch `claude/upbeat-wright-7no1n7`, with the fix | `OBSERVED`. `/dev/kvm` is a visible character device, on kernel 7.0.0-1020-azure, x86_64. |
 
 The hosted runner therefore stays a candidate for the feasibility subset above.
 Whether a job may open the device, and whether a guest boots, is still unknown.
+The collector accepts any character device at `/dev/kvm`; it does not check the
+device number. `master` still has the collector that fails on every host.
 
 It is a poor candidate for the supported profile of checkpoint C, for reasons
 checked on 2026-12-24:
@@ -245,7 +250,10 @@ checked on 2026-12-24:
 - Hosted images and their kernels rotate, as noted above.
 
 A pass there would show feasibility only. Qualification needs another host, or an
-owner decision that accepts these limits. Any further run needs its own approval.
+owner decision that accepts these limits. In both cases checkpoint C also needs
+reviewed results and the recorded security and operations approval. Any further
+run needs its own approval, which must name the repository, the branch and the
+exact revision.
 
 ## Separate disposable lab proposal — planning only, 2026-10-29
 

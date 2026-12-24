@@ -1,0 +1,23 @@
+Behaviour that the second review reported and that is left as it is. Each line was
+checked on 2026-12-24 with a temporary test in a scratch copy of the final code.
+"both" means structural and semantic validation.
+
+$ref and $schema inside a contract (Req 1.3, decision 7 in the final report)
+  "inputs": {"$ref": "https://unlisted.invalid/x.json"}          both pass, no message
+  "outputs": {"$schema": "https://unlisted.invalid/dialect"}     both pass, no message
+
+Extension values that JSON allows but the parser refuses
+  "acme:x": 1e400                                                both fail, unparseable
+  "acme:x": "\ud800"  (a lone surrogate)                         both fail, unparseable
+  "acme:x": 126 nested arrays                                    both pass
+  "acme:x": 127 nested arrays                                    both fail, unparseable
+
+Catalog index with format_version "1.0.0+build.1"
+  validate_structural, validate_semantic                         both pass
+  CatalogSnapshot::from_parts                                    refused: "Unsupported catalog index version"
+
+Approval time "2026-10-22t00:00:00Z", with a lowercase t         both pass
+
+Error positions in TOML manifests, which the review did not reach
+  Each of the 21 "key = value" lines of a valid manifest was repeated in turn. The
+  reported byte offset was the start of the second key every time.

@@ -1,6 +1,27 @@
 {
   "date": "2026-12-24",
-  "authorization": "The owner approved each run separately.",
+  "authorization": {
+    "summary": "The owner approved each run separately. Neither question named the exact revision, which the isolation plan requires.",
+    "questions": [
+      {
+        "run_id": 51494349790,
+        "asked": "Should I run the \"Isolation metadata preflight\" workflow on GitHub?",
+        "approved_at": "2026-12-24T02:38:56Z",
+        "not_named": [
+          "branch",
+          "revision"
+        ]
+      },
+      {
+        "run_id": 51620691414,
+        "asked": "Should I run the fixed \"Isolation metadata preflight\" workflow once on GitHub, from the branch `claude/upbeat-wright-7no1n7`?",
+        "approved_at": "2026-12-24T16:03:03Z",
+        "not_named": [
+          "revision"
+        ]
+      }
+    ]
+  },
   "workflow": ".github/workflows/isolation-preflight.yml",
   "runs": [
     {
@@ -67,10 +88,15 @@
     "cause": "The collector read os.uname().system. The field is called sysname, so every host failed there, before /dev/kvm was looked up.",
     "why_the_tests_passed": "Their fake host was a SimpleNamespace with the same invented field.",
     "red": "With os.uname_result and os.stat_result as fakes, 10 of the 24 tests fail with metadata_unavailable.",
-    "green": "With sysname in the collector, all 24 pass."
+    "green": "With sysname in the collector, all 24 pass.",
+    "guard": "A further test looks up every module name the collector uses in the real modules, so a name that only the fakes know now fails.",
+    "master_still_affected": true
   },
   "kvm_visible": true,
   "kvm_opened": false,
   "qualified_profile": false,
-  "gate_closed": false
+  "gate_closed": false,
+  "limits": [
+    "The collector accepts any character device at /dev/kvm; it does not check the device number."
+  ]
 }
