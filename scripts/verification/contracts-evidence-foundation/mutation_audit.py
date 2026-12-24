@@ -20,7 +20,8 @@ This repository is never edited. The exit status is 0 only if every defect is
 killed and no gap is left.
 
 Usage: mutation_audit.py WORK_DIR [RESULT_JSON]
-WORK_DIR must not exist yet and must lie outside the repository.
+WORK_DIR must not exist yet and must lie outside the repository. Only files that
+git tracks are copied, as they are on disk, so add new test files to git first.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -39,8 +40,6 @@ ROOT = Path(__file__).resolve().parents[3]
 PACKAGE = "clouddialect-contracts"
 CRATE = f"crates/{PACKAGE}"
 WORKERS = min(4, os.cpu_count() or 1)
-ENV = {**os.environ, "CARGO_INCREMENTAL": "0", "CARGO_PROFILE_DEV_DEBUG": "0"}
-ENV.pop("CARGO_TARGET_DIR", None)  # every copy needs its own build
 # These targets read catalog/ when they run, so a schema edit needs no rebuild.
 READS_CATALOG = {"behavioral_schema", "evidence_schema", "verification_schema", "catalog_schemas", "catalog_index"}
 
@@ -373,6 +372,24 @@ def planted(path, defect):
         path.write_text(original, encoding="utf-8")
 
 
+def environment(copy):
+    """Every copy needs its own build, whatever Cargo's settings say about shared directories."""
+    own = str(copy / CRATE / "target")
+    return {
+        **os.environ, "CARGO_INCREMENTAL": "0", "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_TARGET_DIR": own, "CARGO_BUILD_BUILD_DIR": own,
+    }
+
+
+def copy_sources(source, target):
+    """Copy the files that git tracks. Private ones, such as .env, stay behind."""
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=source, check=True, text=True, capture_output=True)
+    for name in filter(None, listed.stdout.split("\0")):
+        if os.path.lexists(source / name) and not name.startswith(".workflow/"):
+            (target / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / name, target / name, follow_symlinks=False)
+
+
 def run(copy, target, test="", binary=None):
     """Return ({test name: "ok" or "FAILED"}, output) for one test target."""
     command = [binary] if binary else ["cargo", "test", "--offline", "--locked"]
@@ -381,7 +398,7 @@ def run(copy, target, test="", binary=None):
     if target == "conformance" and test:
         command += ["--", test]  # its runner takes a fixture path and prints no test lines
     done = subprocess.run(
-        command, cwd=copy / CRATE, env=ENV, timeout=600, text=True, errors="replace",
+        command, cwd=copy / CRATE, env=environment(copy), timeout=600, text=True, errors="replace",
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
     if target == "conformance":
@@ -448,7 +465,7 @@ def implied(schema, path):
         or (key == "not" and "pattern" in node)
         or (key == "format" and node[key] == "uuid" and "pattern" in node)
         # These test for a field that the object itself already requires.
-        or (key == "required" and parents[-1] in {"contains", "if"})
+        or (key == "required" and parents[-1:] in (["contains"], ["if"]))
     )
 
 
@@ -458,7 +475,7 @@ def sweep(copy, deletions):
     for target in {*SCHEMA_TESTS.values()}:
         built = subprocess.run(
             ["cargo", "test", "--offline", "--locked", "--no-run", "--test", target],
-            cwd=copy / CRATE, env=ENV, check=True, text=True, capture_output=True,
+            cwd=copy / CRATE, env=environment(copy), check=True, text=True, capture_output=True,
         )
         binaries[target] = copy / CRATE / re.search(r"Executable .+ \((.+?)\)", built.stderr)[1]
     missed = []
@@ -475,7 +492,7 @@ def main():
     assert not work.is_relative_to(ROOT), "WORK_DIR must lie outside the repository"
     work.mkdir(parents=True)
     first = work / "0"
-    shutil.copytree(ROOT, first, symlinks=True, ignore=shutil.ignore_patterns(".git", ".workflow", "target", "__pycache__"))
+    copy_sources(ROOT, first)
     cases = [(*key, *row) for key, rows in MUST_CATCH.items() for row in rows]
     # Reformat the JSON files as the edits do, so formatting alone kills nothing.
     for path in {first / case[4] for case in cases if case[4].endswith(".json")}:
@@ -490,7 +507,7 @@ def main():
         copy = work / str(number)
         shutil.copytree(first, copy, symlinks=True)
         # Without this, Cargo reuses the crate as built with the first copy's catalog.
-        subprocess.run(["cargo", "clean", "--offline", "--locked", "-p", PACKAGE], cwd=copy / CRATE, env=ENV, check=True, capture_output=True)
+        subprocess.run(["cargo", "clean", "--offline", "--locked", "-p", PACKAGE], cwd=copy / CRATE, env=environment(copy), check=True, capture_output=True)
         copies.put(copy)
     groups = []
     for target in dict.fromkeys(case[0] for case in cases):
