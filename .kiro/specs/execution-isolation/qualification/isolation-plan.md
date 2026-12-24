@@ -217,6 +217,23 @@ UD-1–UD-5/BG-01 and all numbered runtime tasks remain open. These public-docum
 facts were checked through Context7 and GitHub's official pages on 2026-10-29;
 no actual runner, KVM or repository eligibility has been verified.
 
+### First run, 2026-12-24
+
+The owner approved one run. It ran on `master` at `6a70dd5`, on image
+`ubuntu-24.04` version 20261129.29.1, and ended `BLOCKED` with the reason
+`metadata_unavailable`
+([record](../../../../.workflow/ultracode/spec1-closure-2026-12-22/results/hosted-preflight-2026-12-24.json)).
+
+**This says nothing about KVM.** The collector read `os.uname().system`, but the
+field is called `sysname`, so it failed on every host before it looked up
+`/dev/kvm`. The 24 synthetic tests passed because their fake host had the same
+wrong name. The fakes now use Python's real result types and the collector is
+fixed. The run does show that this repository can run a manual job on a standard
+hosted runner.
+
+The fixed version has not run. This plan ties an approval to the exact revision
+and allows no automatic retry, so a second run needs the owner's approval.
+
 ## Separate disposable lab proposal — planning only, 2026-10-29
 
 **Historical paid-VM proposal — superseded by "No paid cloud" above.** Its USD 5

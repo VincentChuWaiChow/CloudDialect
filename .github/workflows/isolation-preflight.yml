@@ -49,7 +49,7 @@ jobs:
               ):
                   raise MetadataBlocked("runner_identity_invalid")
               identity = os.uname()
-              if identity.system != "Linux" or identity.machine != "x86_64":
+              if identity.sysname != "Linux" or identity.machine != "x86_64":
                   raise MetadataBlocked("unsupported_host")
               if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+\-]{0,127}", identity.release):
                   raise MetadataBlocked("kernel_identity_invalid")
@@ -63,7 +63,7 @@ jobs:
                   raise MetadataBlocked("kvm_not_character_device")
               return {
                   "kernel": {
-                      "system": identity.system,
+                      "system": identity.sysname,
                       "release": identity.release,
                       "architecture": identity.machine,
                   },
