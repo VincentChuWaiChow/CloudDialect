@@ -217,22 +217,35 @@ UD-1–UD-5/BG-01 and all numbered runtime tasks remain open. These public-docum
 facts were checked through Context7 and GitHub's official pages on 2026-10-29;
 no actual runner, KVM or repository eligibility has been verified.
 
-### First run, 2026-12-24
+### Runs on 2026-12-24
 
-The owner approved one run. It ran on `master` at `6a70dd5`, on image
-`ubuntu-24.04` version 20261129.29.1, and ended `BLOCKED` with the reason
-`metadata_unavailable`
+The owner approved two runs, one at a time
 ([record](../../../../.workflow/ultracode/spec1-closure-2026-12-22/results/hosted-preflight-2026-12-24.json)).
+Both used image `ubuntu-24.04` version 20261129.29.1.
 
-**This says nothing about KVM.** The collector read `os.uname().system`, but the
-field is called `sysname`, so it failed on every host before it looked up
-`/dev/kvm`. The 24 synthetic tests passed because their fake host had the same
-wrong name. The fakes now use Python's real result types and the collector is
-fixed. The run does show that this repository can run a manual job on a standard
-hosted runner.
+| Run | Revision | Result |
+|---|---|---|
+| 1 | `6a70dd5` on `master` | `BLOCKED`, `metadata_unavailable`. This says nothing about KVM. The collector read `os.uname().system`, but the field is called `sysname`, so it failed on every host. The 24 synthetic tests passed because their fake host had the same wrong name; the fakes now use Python's real result types. |
+| 2 | `1be2244`, with the fix | `OBSERVED`. `/dev/kvm` is a visible character device, on kernel 7.0.0-1020-azure, x86_64. |
 
-The fixed version has not run. This plan ties an approval to the exact revision
-and allows no automatic retry, so a second run needs the owner's approval.
+The hosted runner therefore stays a candidate for the feasibility subset above.
+Whether a job may open the device, and whether a guest boots, is still unknown.
+
+It is a poor candidate for the supported profile of checkpoint C, for reasons
+checked on 2026-12-24:
+
+- GitHub says that nested virtualization on its runners is "technically possible"
+  but "not officially supported"
+  ([source](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners)).
+- Firecracker validates host kernels 5.10, 6.1 and 6.18, not 7.0
+  ([source](https://github.com/firecracker-microvm/firecracker/blob/main/docs/kernel-policy.md)),
+  and calls running inside a virtual machine "a setup Firecracker is not well
+  tested with"
+  ([source](https://github.com/firecracker-microvm/firecracker/blob/main/docs/prod-host-setup.md)).
+- Hosted images and their kernels rotate, as noted above.
+
+A pass there would show feasibility only. Qualification needs another host, or an
+owner decision that accepts these limits. Any further run needs its own approval.
 
 ## Separate disposable lab proposal — planning only, 2026-10-29
 

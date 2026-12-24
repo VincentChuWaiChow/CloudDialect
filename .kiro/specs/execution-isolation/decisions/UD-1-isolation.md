@@ -46,10 +46,12 @@ unapproved. The owner subsequently selected **"No paid cloud"**: the paid-VM
 choices are now historical, and a
 [free hosted-runner candidate](../qualification/isolation-plan.md#no-paid-cloud-revision--free-runner-candidate-planning-only)
 is being considered only if repository eligibility and actual KVM can be
-established under separate approval. No workflow or visibility change is
-authorized. An evaluation-direction answer is not permission to run that slice. Tooling
-source/license admission and the unresolved dependency/license review remain
-separate; no allowance or implementation gate is waived.
+established under separate approval. Two approved metadata-only runs on 2026-12-24
+[found the KVM device visible but did not open it](../qualification/isolation-plan.md#runs-on-2026-12-24).
+No other workflow run or visibility change is authorized. An evaluation-direction
+answer is not permission to run that slice. Tooling source/license admission and
+the unresolved dependency/license review remain separate; no allowance or
+implementation gate is waived.
 
 ## Docker image packaging — proposed, not executed
 
