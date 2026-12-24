@@ -8,10 +8,13 @@ metadata, environment values, devices, signal handlers or CI are inspected.
 import ast
 import io
 import json
+from operator import attrgetter
 import os
 from pathlib import Path
 import re
+import signal
 import stat
+import sys
 import textwrap
 from types import SimpleNamespace
 import unittest
@@ -187,6 +190,17 @@ class WorkflowContractTests(unittest.TestCase):
                 self.assertEqual([(k.arg, ast.literal_eval(k.value)) for k in node.keywords], [("follow_symlinks", False)])
         self.assertEqual(sorted(environment_keys), ["ImageOS", "ImageVersion"])
         self.assertEqual(os_calls.count("os.stat"), 1)
+
+    def test_every_module_name_the_collector_uses_exists(self):
+        """A fake accepts any name it defines, so look the names up in the real modules, calling nothing."""
+        modules = {"json": json, "os": os, "re": re, "signal": signal, "stat": stat, "sys": sys}
+        used = {ast.unparse(node) for node in ast.walk(ast.parse(collector_source())) if isinstance(node, ast.Attribute)}
+        used = {name for name in used if name.split(".")[0] in modules}
+        self.assertLessEqual({"os.environ.get", "signal.SIGALRM", "sys.stdout.write"}, used)
+        for name in sorted(used):
+            module, _, attribute = name.partition(".")
+            with self.subTest(name=name):
+                attrgetter(attribute)(modules[module])
 
     def test_synthetic_loader_rejects_top_level_host_probe(self):
         with self.assertRaisesRegex(AssertionError, "top-level"):
