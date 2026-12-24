@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, process::Command};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use boon::{Compiler, Schemas, UrlLoader};
 use clouddialect_contracts::{CatalogSnapshot, CatalogUrlLoader, schema::get_embedded_schema};
@@ -295,6 +299,34 @@ fn hostile_ambient_catalog_overrides_do_not_select_any_runtime_material() {
         assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
     }
     // This is deterministic library evidence, not approved native zero-network qualification.
+}
+
+/// P0-D: validation reads only the caller's snapshot. These are the names through which std
+/// reaches a network, a variable, a process or a file. Dependencies are outside this check.
+#[test]
+fn library_code_names_no_network_environment_process_or_file_api() {
+    fn sources(directory: &Path) -> Vec<PathBuf> {
+        let paths = std::fs::read_dir(directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().path());
+        paths
+            .flat_map(|path| match path.is_dir() {
+                true => sources(&path),
+                false => vec![path],
+            })
+            .collect()
+    }
+    let files = sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
+    assert!(files.iter().any(|file| file.ends_with("schema/loader.rs")));
+    for file in files {
+        let text = std::fs::read_to_string(&file).unwrap();
+        for word in text.split(|c: char| !c.is_alphanumeric() && c != '_') {
+            let banned = [
+                "net", "env", "process", "fs", "Path", "PathBuf", "os", "unsafe", "extern",
+            ];
+            assert!(!banned.contains(&word), "{} names {word}", file.display());
+        }
+    }
 }
 
 fn false_support(uri: &str) -> Result<CatalogSnapshot, clouddialect_contracts::ValidatorError> {

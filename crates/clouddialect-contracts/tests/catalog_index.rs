@@ -58,12 +58,13 @@ fn delivered_inventory_contains_all_five_kinds_and_its_own_schema() {
 #[test]
 fn malformed_and_shape_invalid_index_bytes_are_rejected() {
     let (mut index, material) = parts();
-    let error = CatalogIndex::from_parts(b"{", &material).unwrap_err();
+    let broken = br#"{"format_version":}"#;
+    let error = CatalogIndex::from_parts(broken, &material).unwrap_err();
     assert_eq!(
         error.category,
         clouddialect_contracts::ErrorCategory::Unparseable
     );
-    assert!(error.byte_offset.is_some());
+    assert_eq!(error.byte_offset, Some(broken.len() - 1));
     index.as_object_mut().unwrap().remove("resolver_resources");
     assert!(admit(&index, &material).is_err());
     let (mut index, material) = parts();
@@ -82,9 +83,13 @@ fn malformed_and_shape_invalid_index_bytes_are_rejected() {
 
 #[test]
 fn exact_uri_uniqueness_and_path_aliasing_span_both_lists() {
-    let (index, material) = parts();
+    let (index, mut material) = parts();
     let mut duplicate = index.clone();
     let first = duplicate["schemas"][0].clone();
+    // Every file exists and names its URI, so nothing but the duplicate is wrong.
+    let same = material[first["catalog_path"].as_str().unwrap()].clone();
+    material.insert("support/other.json".to_owned(), same);
+    material.insert("support/meta.json".to_owned(), b"true".to_vec());
     duplicate["schemas"].as_array_mut().unwrap().push(first);
     assert!(admit(&duplicate, &material).is_err());
     for (uri, path) in [
@@ -101,6 +106,12 @@ fn exact_uri_uniqueness_and_path_aliasing_span_both_lists() {
         duplicate["resolver_resources"] = json!([{"schema_id":uri,"catalog_path":path}]);
         assert!(admit(&duplicate, &material).is_err());
     }
+    let mut aliased = index.clone();
+    aliased["resolver_resources"] = json!([
+        {"schema_id":"https://example.test/one","catalog_path":"support/meta.json"},
+        {"schema_id":"https://example.test/two","catalog_path":"support/meta.json"}
+    ]);
+    assert!(admit(&aliased, &material).is_err());
 }
 
 #[test]
@@ -132,6 +143,7 @@ fn noncanonical_paths_and_reserved_index_material_are_rejected() {
         "support/",
         "index.json",
         "C:/schema.json",
+        "support/\0schema.json",
     ] {
         let mut bad = index.clone();
         bad["resolver_resources"] =
@@ -144,7 +156,12 @@ fn noncanonical_paths_and_reserved_index_material_are_rejected() {
 
 #[test]
 fn application_identity_kind_version_and_directory_must_agree() {
-    let (index, material) = parts();
+    let (index, mut material) = parts();
+    let same = material["schemas/behavioral-contract/1.0/schema.json"].clone();
+    material.insert(
+        "schemas/behavioral-contract/1.0/other.json".to_owned(),
+        same,
+    );
     for (field, value) in [
         ("document_type", "pack-manifest"),
         ("format_version", "1.1.0"),

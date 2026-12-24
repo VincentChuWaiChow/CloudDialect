@@ -1,7 +1,12 @@
+#[path = "support/complete_documents.rs"]
+mod complete;
+
 use clouddialect_contracts::{
-    BehavioralContract, BehavioralFidelity, EvidenceClassification, EvidenceRecord,
-    ResourceBehaviorDimension, ResourceUnresolvedAssumption, UnresolvedAssumption,
+    BehavioralContract, BehavioralFidelity, CatalogSnapshot, DocumentKind, EvidenceClassification,
+    EvidenceRecord, ResourceBehaviorDimension, ResourceUnresolvedAssumption, StructuralOutcome,
+    UnresolvedAssumption, Validator, VerificationResult, schema::CatalogIndex,
 };
+use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 fn contract() -> Value {
@@ -162,6 +167,36 @@ fn extension_values_survive_at_root_and_nested_model_boundaries() {
     let evidence = json!({"id":"evidence-1", "format_version":"1.0.0", "claim":"ordering", "classification":"observed", "provenance":{"source_artifact_identity":"source", "analysis_tool_identity":"tool", "acme:raw":[false]}, "acme:extra":{"x":null}});
     let document: EvidenceRecord = serde_json::from_value(evidence.clone()).unwrap();
     assert_eq!(serde_json::to_value(document).unwrap(), evidence);
+}
+
+fn round_trip<T: Serialize + DeserializeOwned>(document: &Value) -> Value {
+    serde_json::to_value(serde_json::from_value::<T>(document.clone()).unwrap()).unwrap()
+}
+
+#[test]
+fn typed_models_keep_every_member_that_the_schemas_accept() {
+    let validator = Validator::new(CatalogSnapshot::embedded().unwrap());
+    for (name, document, _) in complete::complete_documents() {
+        let kind: DocumentKind = serde_json::from_value(json!(name)).unwrap();
+        let through_model = match kind {
+            DocumentKind::BehavioralContract => round_trip::<BehavioralContract>,
+            DocumentKind::EvidenceRecord => round_trip::<EvidenceRecord>,
+            DocumentKind::VerificationResult => round_trip::<VerificationResult>,
+            DocumentKind::CatalogIndex => round_trip::<CatalogIndex>,
+            DocumentKind::ExtensionRegistry => continue, // it has no typed model
+        };
+        for path in complete::pointers(&document, "") {
+            let mut extended = document.clone();
+            let Value::Object(members) = extended.pointer_mut(&path).unwrap() else {
+                continue;
+            };
+            members.insert("acme:kept".to_owned(), json!({"nested":[null, 1]}));
+            let bytes = serde_json::to_vec(&extended).unwrap();
+            if validator.validate_structural(kind, &bytes).outcome == StructuralOutcome::Pass {
+                assert_eq!(through_model(&extended), extended, "{name} {path}");
+            }
+        }
+    }
 }
 
 #[test]

@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import queue
 import shutil
 import subprocess
 import tempfile
@@ -20,6 +21,18 @@ def load():
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
     return tool
+
+
+def write(folder, files):
+    for name, text in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text, encoding="utf-8")
+
+
+PROBE = {
+    "Cargo.toml": '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2024"\n',
+    "Cargo.lock": 'version = 4\n\n[[package]]\nname = "probe"\nversion = "0.1.0"\n',
+}
 
 
 class MutationAuditTests(unittest.TestCase):
@@ -41,19 +54,31 @@ class MutationAuditTests(unittest.TestCase):
             with self.subTest(setting=setting), tempfile.TemporaryDirectory() as folder:
                 copy, shared = Path(folder, "copy"), Path(folder, "shared")
                 crate = copy / self.tool.CRATE
-                for name, text in {
-                    "Cargo.toml": '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2024"\n',
-                    "Cargo.lock": 'version = 4\n\n[[package]]\nname = "probe"\nversion = "0.1.0"\n',
-                    "src/lib.rs": "",
-                    "tests/probe.rs": "#[test]\nfn passes() {}\n",
-                }.items():
-                    (crate / name).parent.mkdir(parents=True, exist_ok=True)
-                    (crate / name).write_text(text, encoding="utf-8")
+                write(crate, {**PROBE, "src/lib.rs": "", "tests/probe.rs": "#[test]\nfn passes() {}\n"})
                 with mock.patch.dict(os.environ, {setting: str(shared)}):
                     results, output = load().run(copy, "probe")  # as if started with the setting
                 self.assertEqual(results, {"passes": "ok"}, output)
                 self.assertFalse(shared.exists())
                 self.assertTrue((crate / "target").is_dir())
+
+    @unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
+    def test_every_defect_is_judged_by_a_build_with_that_defect_alone(self):
+        rules, source = "catalog/rules.json", f"{self.tool.CRATE}/src/lib.rs"
+        reads = f'std::fs::read_to_string("../../{rules}").unwrap().contains("rule")'
+        with tempfile.TemporaryDirectory() as folder:
+            copy, copies = Path(folder), queue.Queue()
+            copies.put(copy)
+            write(copy / self.tool.CRATE, {
+                **PROBE, "src/lib.rs": "pub const GOOD: bool = true;\n",
+                "tests/catalog_index.rs": f"#[test]\nfn holds() {{\n    assert!(probe::GOOD && {reads});\n}}\n",
+            })
+            write(copy, {rules: '{"rule": 1}\n'})
+            rows = self.tool.evaluate([("catalog_index", "holds", 1, "probe", *edit) for edit in (
+                (source, lambda text: text.replace("true", "false")),
+                (rules, lambda document: document.update(other=2)),
+                (rules, lambda document: document.pop("rule")),
+            )], copies)
+        self.assertEqual([row["status"] for row in rows], ["killed", "survived", "killed"])
 
     def test_only_tracked_files_are_copied_as_they_are_on_disk(self):
         with tempfile.TemporaryDirectory() as folder:

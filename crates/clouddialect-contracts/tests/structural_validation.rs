@@ -544,6 +544,36 @@ fn root_composition_and_local_reference_fields_remain_checked() {
 }
 
 #[test]
+fn every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check() {
+    let integer = json!({"properties":{"future":{"type":"integer"}}});
+    let mut dynamic = json!({"$dynamicRef":"#extra","$defs":{"extra":integer}});
+    dynamic["$defs"]["extra"]["$dynamicAnchor"] = json!("extra");
+    for (rules, expected) in [
+        (
+            json!({"if":{"required":["future"]},"then":{"required":["absent"]}}),
+            O::Fail,
+        ),
+        (json!({"anyOf":[integer]}), O::Fail),
+        (json!({"oneOf":[integer]}), O::Fail),
+        (json!({"dependentSchemas":{"extensions":integer}}), O::Fail),
+        (json!({"propertyNames":{"not":{"const":"future"}}}), O::Fail),
+        (json!({"unevaluatedProperties":{"type":"integer"}}), O::Fail),
+        (dynamic, O::Fail),
+        (json!({"required":["future"]}), O::Warn),
+    ] {
+        let (index, mut material) = parts();
+        let path = "schemas/extension-registry/1.0/schema.json";
+        let mut schema: Value = serde_json::from_slice(&material[path]).unwrap();
+        let root = schema.as_object_mut().unwrap();
+        root.extend(rules.as_object().unwrap().clone());
+        material.insert(path.to_owned(), serde_json::to_vec(&schema).unwrap());
+        let value = json!({"format_version":"1.1.0","extensions":[],"future":"text"});
+        let result = validate(&from_parts(index, material), K::ExtensionRegistry, &value);
+        assert_eq!(result.outcome, expected, "{rules}");
+    }
+}
+
+#[test]
 fn projection_preserves_root_dependent_required_names() {
     let (index, mut material) = parts();
     let path = "schemas/extension-registry/1.0/schema.json";
