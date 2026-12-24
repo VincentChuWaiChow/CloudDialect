@@ -6,6 +6,7 @@ mod behavioral;
 pub(crate) mod document_resolution;
 mod extensions;
 mod fidelity;
+mod fragment_references;
 mod mandatory_extensions;
 mod semantic;
 mod structural;

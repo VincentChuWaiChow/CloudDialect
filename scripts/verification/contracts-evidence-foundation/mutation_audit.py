@@ -53,9 +53,9 @@ BC, ER, VR, CI, XR = (
 )
 SCHEMA_TESTS = {BC: "behavioral_schema", ER: "evidence_schema", VR: "verification_schema", CI: "catalog_schemas", XR: "catalog_schemas"}
 INDEX, SEED = "catalog/index.json", "catalog/extension-registry.json"
-STRUCTURAL, VERSION, RESERVED, MANDATORY, SEMANTIC, COMPLETENESS = (
+STRUCTURAL, REFERENCES, VERSION, RESERVED, MANDATORY, SEMANTIC, COMPLETENESS = (
     f"{CRATE}/src/validator/{name}.rs"
-    for name in ("structural", "version", "extensions", "mandatory_extensions", "semantic", "behavioral")
+    for name in ("structural", "fragment_references", "version", "extensions", "mandatory_extensions", "semantic", "behavioral")
 )
 LOADER, SNAPSHOT, EMBEDDED, CATALOG = (f"{CRATE}/src/schema/{name}.rs" for name in ("loader", "snapshot", "embedded", "catalog"))
 VERIFICATION, EVIDENCE, CONTRACT = (f"{CRATE}/src/documents/{name}.rs" for name in ("verification", "evidence", "behavioral_contract"))
@@ -349,6 +349,46 @@ MUST_CATCH = {
     ],
     ("structural_validation", "missing_or_non_string_versions_never_guess_a_schema"): [
         (10, "missing version is never guessed", STRUCTURAL, swap("= result.format_version.clone() else {", '= result.format_version.clone().or(Some("1.0.0".to_owned())) else {')),
+    ],
+    ("fragment_references", "a_reference_that_leads_nowhere_is_rejected_by_name"): [
+        (10, "$ref is read", REFERENCES, swap('("$ref" | ', "(")),
+        (10, "$dynamicRef is read", REFERENCES, swap('| "$dynamicRef" ', "")),
+        (10, "$recursiveRef is read", REFERENCES, swap('| "$recursiveRef" ', "")),
+        (10, "$schema is read", REFERENCES, swap(' | "$schema", _)', ", _)")),
+        (10, "a field supplies no dialect", REFERENCES, swap('if keyword == "$schema" {', "if false {")),
+        (10, "nothing is read from disk", REFERENCES, swap("        compiler.use_loader(Box::new(CatalogUrlLoader::new(snapshot.clone())));\n", "        let _ = snapshot;\n")),
+        (10, "the target is a schema", REFERENCES, swap("schema.is_some_and(|schema| self.schemas.contains(&ptr::from_ref(schema)))", "schema.is_some()")),
+        (10, "two schemas share no address", REFERENCES, swap("Some(None) => return false,", "Some(None) => return true,")),
+        (10, "two schemas share no anchor", REFERENCES, swap("Some(Some(_)))", "Some(_))")),
+        (10, "an unknown base is not the root", REFERENCES, swap('"/-/-/-/-/#"', '"/#"')),
+    ],
+    ("fragment_references", "a_reference_is_found_wherever_json_schema_puts_a_schema"): [
+        (10, "named schemas are searched", REFERENCES, swap('"$defs" | ', "")),
+        (10, "listed schemas are searched", REFERENCES, swap('| "prefixItems"', "")),
+        (10, "a single schema is searched", REFERENCES, swap('| "contentSchema"', "")),
+    ],
+    ("fragment_references", "a_reference_that_leads_to_a_known_schema_is_accepted"): [
+        (10, "bundled schemas are known", REFERENCES, swap("self.compiler.compile(uri, &mut self.compiled).is_ok()", "false")),
+        (10, "an address counts from its base", REFERENCES, swap('bundled.has(&format!("{address}#{place}"))', "bundled.has(reference)")),
+    ],
+    ("fragment_references", "a_member_that_json_schema_does_not_read_as_a_reference_stays_opaque"): [
+        (10, "plain data is not searched", REFERENCES, swap('| "contentSchema"', '| "contentSchema"\n                        | "default"')),
+    ],
+    ("fragment_references", "repeated_members_cannot_hide_a_reference"): [
+        (10, "repeated member hides no reference", REFERENCES, swap("members.entry(name).or_default().push(value);", "members.insert(name, vec![value]);")),
+    ],
+    ("fragment_references", "nothing_else_is_validated_once_a_reference_fails"): [
+        (10, "no partial validation after a bad reference", STRUCTURAL, swap("            if result.outcome == StructuralOutcome::Fail {\n                return result;\n            }\n", "")),
+    ],
+    ("fragment_references", "the_catalog_in_use_decides_what_a_contract_may_refer_to"): [
+        (10, "references use the catalog in use", REFERENCES, swap("CatalogUrlLoader::new(snapshot.clone())", "CatalogUrlLoader::new(CatalogSnapshot::embedded().unwrap_or(snapshot.clone()))")),
+        (10, "the current directory completes no address", REFERENCES, swap("!scheme.is_empty() && ", "")),
+    ],
+    ("fragment_references", "a_hostile_fragment_costs_neither_the_stack_nor_quadratic_memory"): [
+        (10, "embedded addresses stay short", REFERENCES, swap("if address.len() > LONGEST_ADDRESS {", "if address.len() > usize::MAX - 1 {")),
+    ],
+    ("manifest_semantic", "a_contract_with_an_unresolvable_reference_fails_the_manifest_that_uses_it"): [
+        (10, "contract references are checked", STRUCTURAL, swap("if kind == DocumentKind::BehavioralContract {\n            for", "if false {\n            for")),
     ],
     ("version_compatibility", "prereleases_remain_representable_but_are_not_supported"): [
         (10, "prerelease stays unsupported", VERSION, swap("    if !version.pre.is_empty() {\n        return UnsupportedVersion;\n    }\n", "")),

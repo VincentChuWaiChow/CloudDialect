@@ -47,7 +47,7 @@
     "Req 6.5 identifier creation",
     "Req 11.3 and BG-02 uncovered operations",
     "version review of the schema descriptions",
-    "Req 1.3: $ref inside contract inputs and outputs"
+    "Req 1.3 conformance fixture"
   ],
   "dispatch_note": "The plan allowed one reviewer. The owner asked for a further review by other agents on 2026-12-24; three were used.",
   "repairs_reviewed_independently": false,
@@ -55,11 +55,11 @@
     "2.6"
   ],
   "planted_defects": {
-    "planted": 113,
-    "caught": 113,
+    "planted": 135,
+    "caught": 135,
     "schema_edits": 1042,
     "schema_edits_with_a_gap": 0
   },
-  "line_coverage_percent": 95.0,
+  "line_coverage_percent": 95.4,
   "hosted_metadata_preflight_runs": 2
 }

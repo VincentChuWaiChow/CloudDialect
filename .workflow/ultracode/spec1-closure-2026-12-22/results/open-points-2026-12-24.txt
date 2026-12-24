@@ -1,10 +1,7 @@
-Behaviour that the second review reported and that is left as it is. Each line was
-checked on 2026-12-24 with a temporary test in a scratch copy of the final code.
-"both" means structural and semantic validation.
-
-$ref and $schema inside a contract (Req 1.3, decision 7 in the final report)
-  "inputs": {"$ref": "https://unlisted.invalid/x.json"}          both pass, no message
-  "outputs": {"$schema": "https://unlisted.invalid/dialect"}     both pass, no message
+Behaviour that is left as it is. The second review reported the first three points.
+Each line was checked on 2026-12-24 with a temporary test on the final code. "both"
+means structural and semantic validation. The review's point about $ref and $schema
+inside a contract is settled (req-1.3-references.txt).
 
 Extension values that JSON allows but the parser refuses
   "acme:x": 1e400                                                both fail, unparseable
@@ -21,3 +18,8 @@ Approval time "2026-10-22t00:00:00Z", with a lowercase t         both pass
 Error positions in TOML manifests, which the review did not reach
   Each of the 21 "key = value" lines of a valid manifest was repeated in turn. The
   reported byte offset was the start of the second key every time.
+
+Memory for error messages, found while measuring the reference check
+  Every error repeats the document's id. A contract of 106 KB, with an id of 100,000
+  bytes and 2,000 empty obligations, gives 8,002 errors and takes 800 MB. The size grows
+  with the length of the id times the number of errors.

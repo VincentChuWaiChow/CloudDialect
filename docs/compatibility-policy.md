@@ -73,10 +73,49 @@ acceptance through a warning or an optional extension.
 - An explicit admitted schema URI must match the trusted kind/version selection.
   There is no environment, filesystem or network fallback. Unknown mandatory
   extension semantics block separately, even after structural success.
+- A reference in a contract's `inputs` or `outputs` must lead to a schema that the
+  validator knows ([rules](#references-in-inputs-and-outputs)).
 
 Full SemVer syntax remains representable in documents and manifests; grammar
 validity is not a support promise. Structural/semantic success and
 EvidenceComplete/Deferred are all non-accepting.
+
+### References in inputs and outputs
+
+Both fields of a behavioral contract hold a JSON Schema. The contract fails with
+`unresolvable-reference`, and is not validated any further, if a `$ref`,
+`$dynamicRef`, `$recursiveRef` or `$schema` in one of them leads to none of these:
+
+- a schema in the same field, reached by JSON Pointer, anchor or embedded `$id`.
+  This does not count for `$schema`, because a field cannot supply its own dialect;
+- a schema in the catalog in use;
+- a JSON Schema dialect that the validator has built in: Draft 4, 6, 7, 2019-09
+  or 2020-12.
+
+The error names one such reference per field and where it stands. Nothing is
+fetched. A manifest that refers to such a contract fails semantic validation too.
+
+Some references fail although a value stands where they point:
+
+- The target is in the same field, but not under a JSON Schema keyword. Draft 2020-12
+  calls such targets undefined or says not to rely on them, so
+  `#/components/schemas/Address` fails and `#/$defs/Address` passes. In a catalog
+  schema or a dialect, every value that is itself a valid schema can be a target.
+- Two schemas claim the target's address or anchor, or a member on the way to it is
+  repeated. A schema with two `$id` members fails even if nothing refers to it.
+- The target is known only by `id`, the Draft 4 form of `$id`.
+- The reference spells the address of an `$id` differently. Relative addresses are
+  resolved first, but `HTTPS://` does not match `https://`.
+
+An `$id` that gives an address of more than 512 bytes fails as well.
+
+Nothing else in the two fields is checked: a contract can pass although its `inputs`
+is not a valid JSON Schema. `$ref` and `$schema` are plain data, and are ignored, in
+`const`, `enum`, `default`, `examples` and unknown keywords, as they are in extension
+payloads and in `configuration`.
+
+This rule was added before the first release. After one, making it stricter would be
+a breaking change; making it more lenient would not.
 
 ## Support window and end of life
 

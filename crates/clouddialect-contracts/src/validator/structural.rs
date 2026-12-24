@@ -3,7 +3,10 @@ use std::collections::BTreeSet;
 use boon::{Compiler, ErrorKind, InstanceToken, Schemas, ValidationError};
 use serde_json::{Map, Value, json};
 
-use super::version::{VersionCheckResult, check_version_compatibility};
+use super::{
+    fragment_references::unresolvable_references,
+    version::{VersionCheckResult, check_version_compatibility},
+};
 use crate::documents::RawFields;
 use crate::{
     CatalogSnapshot, CatalogUrlLoader, DocumentKind, ErrorCategory, StructuralOutcome,
@@ -112,6 +115,19 @@ impl Validator {
                     None => "Instance $schema must be a string matching the selected admitted kind/version URI".to_owned(),
                 },
             );
+        }
+        if kind == DocumentKind::BehavioralContract {
+            for (path, problem) in unresolvable_references(document, &self.snapshot) {
+                result = fail(
+                    result,
+                    ErrorCategory::UnresolvableReference,
+                    &path,
+                    &problem,
+                );
+            }
+            if result.outcome == StructuralOutcome::Fail {
+                return result;
+            }
         }
         let mut compiler = Compiler::new();
         compiler.use_loader(Box::new(CatalogUrlLoader::new(self.snapshot.clone())));
@@ -367,6 +383,13 @@ pub(super) fn property_path(parent: &str, key: &str) -> String {
     }
 }
 
+pub(super) fn instance_path(start: String, tokens: &[InstanceToken<'_>]) -> String {
+    tokens.iter().fold(start, |path, token| match token {
+        InstanceToken::Prop(key) => property_path(&path, key),
+        InstanceToken::Item(index) => format!("{path}[{index}]"),
+    })
+}
+
 fn collect_errors(error: &ValidationError<'_, '_>, result: &mut StructuralResult) {
     if !error.causes.is_empty() {
         for cause in &error.causes {
@@ -374,13 +397,7 @@ fn collect_errors(error: &ValidationError<'_, '_>, result: &mut StructuralResult
         }
         return;
     }
-    let mut path = String::new();
-    for token in &error.instance_location.tokens {
-        path = match token {
-            InstanceToken::Prop(key) => property_path(&path, key),
-            InstanceToken::Item(index) => format!("{path}[{index}]"),
-        };
-    }
+    let path = instance_path(String::new(), &error.instance_location.tokens);
     let mut push = |path: String, description: &str| {
         result.errors.push(ValidatorError {
             document_id: result.document_id.clone(),

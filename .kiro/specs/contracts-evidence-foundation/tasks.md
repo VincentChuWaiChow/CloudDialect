@@ -233,6 +233,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     1. Parse `document` as JSON. If parsing fails, return `StructuralResult` with `outcome: Fail` and a `ValidatorError` with `category: Unparseable` and `byte_offset` set to the approximate failure position.
     2. Extract `format_version` from the parsed document. If absent or not a string, fail structurally at `format_version`: no trusted schema can be selected without it, and guessing a default is forbidden.
     3. Select exact admitted catalog schema by trusted DocumentKind plus supported format_version. Optional instance `$schema` must resolve and match that selection; absent is valid, unknown/mismatched blocks. All five instance schemas permit the optional property. Never infer kind from attacker-controlled shape.
+       - Added on 2026-12-24 at the owner's decision (Req 1.3): then reject a behavioral contract if a reference in its `inputs` or `outputs` leads to no schema that the validator knows ([rules](../../../docs/compatibility-policy.md#references-in-inputs-and-outputs)), and do not run the steps below.
     4. Install the snapshot-backed adapter using the actually verified pinned boon compiler API, then compile. No guessed constructor or fallback resolver.
     5. Validate the parsed document against the compiled schema using `boon`. Collect all errors as `ValidatorError` instances with `field_path` in dot-notation.
     6. Scan all field keys for extension prefixes (keys containing `:`). Pass prefixes to the reserved-namespace checker (implemented in Task 12). Collect any warnings.
@@ -244,7 +245,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     - Test: non-JSON bytes return `category: Unparseable`.
     - Test: Property 1 — valid document serialized back and re-validated produces same `outcome` (schema round-trip, Req 2.1, 3.1, 4.1).
   - Design reference: Section 3.4, Key Interaction 5.1.
-  - _Requirements: Req 1.2, Req 2, Req 3, Req 4, Req 8.1, Req 11.1, Req 11.2_
+  - _Requirements: Req 1.2, Req 1.3, Req 2, Req 3, Req 4, Req 8.1, Req 11.1, Req 11.2_
 
   **Acceptance criteria:**
   - A valid minimal behavioral contract passes with `outcome: Pass`.
