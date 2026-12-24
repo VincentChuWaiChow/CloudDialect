@@ -35,14 +35,24 @@ fn delivered_inventory_contains_all_five_kinds_and_its_own_schema() {
     let admitted = admit(&index, &material).unwrap();
     assert_eq!(admitted.format_version, "1.0.0");
     assert_eq!(admitted.schemas.len(), 5);
-    assert!(
-        admitted
-            .schemas
-            .iter()
-            .any(|e| e.schema_id
-                == "https://schemas.clouddialect.io/catalog-index/1.0.0/schema.json")
-    );
     assert!(admitted.resolver_resources.is_empty());
+    let entries = [
+        "behavioral-contract",
+        "evidence-record",
+        "verification-result",
+        "catalog-index",
+        "extension-registry",
+    ]
+    .map(|kind| {
+        json!({
+            "schema_id": format!("https://schemas.clouddialect.io/{kind}/1.0.0/schema.json"),
+            "document_type": kind,
+            "format_version": "1.0.0",
+            "catalog_path": format!("schemas/{kind}/1.0/schema.json"),
+            "status": "current"
+        })
+    });
+    assert_eq!(index["schemas"], json!(entries));
 }
 
 #[test]

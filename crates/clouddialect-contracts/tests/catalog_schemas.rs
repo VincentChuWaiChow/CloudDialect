@@ -166,7 +166,9 @@ fn complete_documents() -> Vec<(&'static str, Value, &'static str)> {
                 "side_effects":[{"description":"writes","evidence_ref":"e1"}],
                 "resource_dependencies":[{"identity":"store","permissions":["write"],"configuration":{},
                     "known_behavior":{"ordering":"per key","consistency":"strong"},
-                    "unresolved_assumptions":[dimension("retry"),dimension("failure")]}],
+                    "unresolved_assumptions":[dimension("retry"),dimension("failure")]},
+                    {"identity":"cache","permissions":["read"],"configuration":{},
+                    "known_behavior":{"ordering":"none","consistency":"none","retry":"none","failure":"none"}}],
                 "obligations":[
                     {"obligation_id":"o1","behavioral_fidelity":"unknown","evidence_refs":["e1"]},
                     {"obligation_id":"o2","behavioral_fidelity":"unknown","unresolved_assumption":assumption}],
@@ -179,6 +181,8 @@ fn complete_documents() -> Vec<(&'static str, Value, &'static str)> {
                 /side_effects /side_effects/0/description /side_effects/0/evidence_ref
                 /resource_dependencies /resource_dependencies/0/identity
                 /resource_dependencies/0/permissions /resource_dependencies/0/permissions/0
+                /resource_dependencies/1/identity
+                /resource_dependencies/1/permissions /resource_dependencies/1/permissions/0
                 /obligations /obligations/0/obligation_id /obligations/0/evidence_refs/0
                 /obligations/1/obligation_id /obligations/1/unresolved_assumption/assumption_id
                 /obligations/1/unresolved_assumption/description
@@ -186,11 +190,13 @@ fn complete_documents() -> Vec<(&'static str, Value, &'static str)> {
                 /behavioral_notes /behavioral_notes/0/note_type
                 /behavioral_notes/0/description /behavioral_notes/0/evidence_ref
              repeat /operation_identity/wrapper_chain /side_effects /resource_dependencies
-                /resource_dependencies/0/permissions
+                /resource_dependencies/0/permissions /resource_dependencies/1/permissions
                 /resource_dependencies/0/unresolved_assumptions
                 /obligations /obligations/0/evidence_refs /behavioral_notes
              extra /operation_identity /inputs /outputs /side_effects/0 /resource_dependencies/0
                 /resource_dependencies/0/configuration /resource_dependencies/0/known_behavior
+                /resource_dependencies/1
+                /resource_dependencies/1/configuration /resource_dependencies/1/known_behavior
                 /resource_dependencies/0/unresolved_assumptions/0
                 /resource_dependencies/0/unresolved_assumptions/1
                 /obligations/0 /obligations/1 /obligations/1/unresolved_assumption
@@ -344,10 +350,178 @@ fn every_declared_field_rejects_damage_except_the_listed_tolerances() {
             }
         }
         assert_eq!(accepted, expected, "{kind}");
-        if document.get("id").is_some() {
-            let mut v = document;
-            v["id"] = json!("550e8400-e29b-11d4-a716-446655440000"); // UUID v1
-            assert!(!valid(&h, &v), "{kind}: identifiers are UUID v4");
+    }
+}
+/// Strings that the rule for the field at `path` must accept, then ones it must reject.
+/// None means a closed list.
+fn edges(path: &str) -> Option<(Vec<String>, Vec<String>)> {
+    let (good, bad): (&[&str], &[&str]) =
+        match path.rsplit('/').find(|k| k.parse::<u8>().is_err())? {
+            "behavioral_fidelity"
+            | "behavior"
+            | "classification"
+            | "outcome"
+            | "algorithm"
+            | "document_type"
+            | "status" => return None,
+            "id" if path == "/id" => (
+                &[
+                    "550e8400-e29b-41d4-8716-446655440000",
+                    "550e8400-e29b-41d4-9716-446655440000",
+                    "ffffffff-ffff-4fff-bfff-ffffffffffff",
+                ],
+                &[
+                    "550e8400-e29b-41d4-7716-446655440000", // not the RFC 4122 variant
+                    "550e8400-e29b-41d4-c716-446655440000",
+                    "550e8400-e29b-11d4-a716-446655440000", // version 1
+                    "550e8400-e29b-51d4-a716-446655440000", // version 5
+                    "550E8400-e29b-41d4-a716-446655440000",
+                    "550e8400-e29b-41d4-A716-446655440000",
+                    "550e8400e29b41d4a716446655440000",
+                ],
+            ),
+            "format_version" | "version" => (
+                &["0.0.1", "10.20.30", "1.0.0-rc.1+build.5", "1.0.0-RC.1+B-5"],
+                &["1.0", "01.0.0", "1.0.0-01", "1.0.0-", "v1.0.0", "1.0.0 "],
+            ),
+            "required_extensions" | "namespace_prefix" => (
+                &["a1", "Ab-9", "z-"],
+                &["a", "1a", "-a", "a_b", "a b", "\u{e9}a", "acme:"],
+            ),
+            "timestamp" => (
+                &["2026-10-22T23:59:59Z", "2026-10-22T00:00:00.123Z"],
+                &[
+                    "2026-10-22T00:00:00z",
+                    "2026-10-22T00:00:00+00:00",
+                    "2026-10-22T00:00:00",
+                    "2026-02-30T00:00:00Z",
+                    "2026-10-22",
+                ],
+            ),
+            "end_of_life_date" | "registration_date" => (
+                &["2028-02-29"],
+                &["2026-02-30", "2026-10-22T00:00:00Z", "22-10-2026"],
+            ),
+            "value" => (&["0", "0123456789abcdef"], &["0A", "0x1", "0g", "0 "]),
+            "detail" => {
+                let text = |length| "\u{e9}".repeat(length);
+                return Some((vec![text(1), text(2000)], vec![text(0), text(2001)]));
+            }
+            _ => return Some((vec!["x".into(), "x y\n".repeat(2000)], vec![])),
+        };
+    let owned = |list: &[&str]| list.iter().map(|&text| text.into()).collect();
+    Some((owned(good), owned(bad)))
+}
+#[test]
+fn every_string_accepts_and_rejects_values_at_the_edge_of_its_rule() {
+    for (kind, document, _) in complete_documents() {
+        let h = harness(kind);
+        let set = |path: &str, value: Value| {
+            let mut copy = document.clone();
+            *copy.pointer_mut(path).unwrap() = value;
+            valid(&h, &copy)
+        };
+        for path in pointers(&document, "") {
+            match document.pointer(&path).unwrap() {
+                Value::String(_) => {
+                    let Some((good, bad)) = edges(&path) else {
+                        assert!(!set(&path, json!("unlisted")), "{kind} {path}");
+                        continue;
+                    };
+                    for text in good {
+                        assert!(set(&path, json!(text)), "{kind} {path} accepts {text:.40?}");
+                    }
+                    for text in bad {
+                        assert!(
+                            !set(&path, json!(text)),
+                            "{kind} {path} rejects {text:.40?}"
+                        );
+                    }
+                }
+                // No list of names is limited to one.
+                Value::Array(items) if items[0].is_string() => {
+                    assert!(set(&path, json!([items[0], "other"])), "{kind} {path}");
+                }
+                _ => {}
+            }
+        }
+    }
+}
+#[test]
+fn closed_lists_hold_exactly_the_specified_values() {
+    for (kind, specified) in [
+        (
+            "behavioral-contract",
+            json!({
+                "/$defs/resource_unresolved_assumption/properties/behavior/enum":
+                    ["ordering","consistency","retry","failure"],
+                "/properties/obligations/items/properties/behavioral_fidelity/enum":
+                    ["equivalent-within-contract","adaptation-required",
+                        "architectural-change-required","unsupported","unknown"]
+            }),
+        ),
+        (
+            "evidence-record",
+            json!({"/properties/classification/enum":["observed","inferred","unknown"]}),
+        ),
+        (
+            "verification-result",
+            json!({
+                "/$defs/content_hash/properties/algorithm/enum":
+                    ["sha-256","sha-384","sha-512","sha3-256","sha3-512"],
+                "/properties/tests/items/if/properties/outcome/enum":["fail","skip","error"],
+                "/properties/tests/items/properties/outcome/enum":["pass","fail","skip","error"]
+            }),
+        ),
+        (
+            "catalog-index",
+            json!({
+                "/properties/schemas/items/properties/document_type/enum":
+                    ["behavioral-contract","evidence-record","verification-result",
+                        "catalog-index","extension-registry"],
+                "/properties/schemas/items/properties/status/enum":
+                    ["current","supported","end-of-life-declared"]
+            }),
+        ),
+        ("extension-registry", json!({})),
+    ] {
+        let path = format!("../../catalog/schemas/{kind}/1.0/schema.json");
+        let bytes = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
+        let schema: Value = serde_json::from_slice(&bytes).unwrap();
+        let found: serde_json::Map<_, _> = pointers(&schema, "")
+            .into_iter()
+            .filter(|path| path.ends_with("/enum"))
+            .map(|path| (path.clone(), schema.pointer(&path).unwrap().clone()))
+            .collect();
+        assert_eq!(Value::Object(found), specified, "{kind}");
+    }
+}
+#[test]
+fn extension_keys_follow_the_prefix_grammar_and_carry_any_value() {
+    for (kind, document, _) in complete_documents() {
+        let h = harness(kind);
+        let with = |key: &str, value: Value| {
+            let mut copy = document.clone();
+            copy[key] = value;
+            valid(&h, &copy)
+        };
+        for value in [
+            json!(null),
+            json!(true),
+            json!(1.5),
+            json!("s"),
+            json!([]),
+            json!({}),
+        ] {
+            for key in ["a1:x", "Ab-9:x"] {
+                assert!(with(key, value.clone()), "{kind} {key} {value}");
+            }
+        }
+        // The index and the registry are open at the root.
+        if !matches!(kind, "catalog-index" | "extension-registry") {
+            for key in ["a:x", "1a:x", "-a:x", "a_b:x", "\u{e9}a:x", "ab"] {
+                assert!(!with(key, json!(1)), "{kind} {key}");
+            }
         }
     }
 }

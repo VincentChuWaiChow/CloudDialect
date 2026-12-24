@@ -12,9 +12,11 @@ Every target must first pass on the unmodified copy. Two criteria have no case:
 nothing rejects a projection mismatch (task 9), and "the loader never calls any
 networking code" (task 8) is static.
 
-It then deletes every keyword and list entry of the five schemas, one at a time.
-A deletion that no schema test notices is a gap, unless a neighbouring rule
-already implies the deleted one.
+It then edits the five schemas, one rule at a time. First it deletes every keyword
+and list entry. Then it makes rules too generous or too strict: a closed list
+gains a value, a bound moves by one, a pattern is loosened or tightened, an
+optional field becomes required. An edit that no schema test notices is a gap,
+unless it is a deletion that a neighbouring rule already implies.
 
 This repository is never edited. The exit status is 0 only if every defect is
 killed and no gap is left.
@@ -230,6 +232,7 @@ MUST_CATCH = {
         (5, "index lists its own schema", INDEX, drop("schemas", 3)),
         (7, "all five schemas are listed", INDEX, drop("schemas", 4)),
         (7, "listed paths exist", INDEX, put("schemas/evidence-record/1.1/schema.json", "schemas", 1, "catalog_path")),
+        (7, "every entry is current", INDEX, put("supported", "schemas", 0, "status")),
     ],
     ("catalog_loading", "pinned_engine_compiles_all_embedded_schemas_and_validates_real_catalog_documents"): [
         (7, "index validates against its schema", INDEX, put("retired", "schemas", 0, "status")),
@@ -469,8 +472,70 @@ def implied(schema, path):
     )
 
 
-def sweep(copy, deletions):
-    """Return the deletions that neither the schema's own tests nor catalog_schemas notice."""
+def subschemas(node, path=()):
+    """Yield (path, schema) for every declaration. Conditions (if, contains, not) declare nothing."""
+    yield path, node
+    for key, value in node.items():
+        if key in {"properties", "patternProperties", "$defs"}:
+            children = value.items()
+        elif key in {"allOf", "anyOf", "oneOf"}:
+            children = enumerate(value)
+        elif key in {"items", "then", "else"}:
+            yield from subschemas(value, (*path, key))
+            continue
+        else:
+            continue
+        for name, child in children:
+            yield from subschemas(child, (*path, key, name))
+
+
+def variants(pattern):
+    """Return the pattern made too generous or too strict in every way that fits it."""
+    edits = [
+        ("[89ab]", "[0-9a-f]"), ("[89ab]", "[89a]"), ("-4[", "-[0-9a-f]["),  # UUID variant and version
+        ("0-9a-f", "0-9a-fA-F"), ("0-9a-f", "0-9a-e"),  # hexadecimal digits
+        ("0|[1-9][0-9]*", "[0-9]+"), ("(?:-", "(?:_"), ("(?:\\+", "(?:_"),  # leading zeros, pre-release, build
+        ("^[A-Za-z]", "^[A-Za-z0-9]"), ("^[a-zA-Z]", "^[a-zA-Z0-9]"),  # a prefix starts with a letter
+        ("A-Za-z", "a-z"), ("a-zA-Z", "a-z"), ("a-zA-Z0-9", "a-zA-Z"), ("A-Za-z0-9", "A-Za-z"),
+        ("0-9-]", "0-9]"), ("0-9\\-]", "0-9]"), ("]+$", "]*$"), ("]+:", "]*:"),
+        ("Z$", "[Zz]$"), ("Z$", "(Z|\\+00:00)$"),
+    ]
+    return {pattern.replace(old, new) for old, new in edits if old in pattern}
+
+
+def changes(schema):
+    """Yield (description, edit) for every rule that can be made too generous or too strict."""
+    for path, node in subschemas(schema):
+        where = "/".join(map(str, path))
+        fields, kind = node.get("properties", {}), node.get("type")
+        if "enum" in node:
+            yield f"{where}/enum gains a value", enlist("unlisted", *path, "enum")
+        for key in sorted(node.keys() & {"minLength", "maxLength", "minItems"}):
+            for bound in (node[key] - 1, node[key] + 1):
+                yield f"{where}/{key} becomes {bound}", put(bound, *path, key)
+        for name in fields.keys() - {*node.get("required", [])}:
+            if kind == "object":
+                yield f"{where} requires {name}", put([*node.get("required", []), name], *path, "required")
+        limits = {}
+        if kind == "array":
+            limits = {"maxItems": 1, "uniqueItems": True}
+        elif kind == "string" and not node.keys() & {"enum", "format", "pattern"}:
+            limits = {"minLength": 2, "maxLength": 4000}
+        for key, limit in limits.items():
+            if key not in node:
+                yield f"{where} gains {key}", put(limit, *path, key)
+        if "pattern" in node:
+            assert variants(node["pattern"]), f"no variant for {node['pattern']}"
+            for pattern in sorted(variants(node["pattern"])):
+                yield f"{where}/pattern becomes {pattern}", put(pattern, *path, "pattern")
+        for key in node.get("patternProperties", {}):
+            for pattern in sorted(variants(key)):
+                yield f"{where}/patternProperties become {pattern}", rename(key, pattern, *path, "patternProperties")
+            yield f"{where}/patternProperties bar null", put({"not": {"type": "null"}}, *path, "patternProperties", key)
+
+
+def sweep(copy, edits):
+    """Return the (file, label) of the edits that neither the schema's own tests nor catalog_schemas notice."""
     binaries = {}
     for target in {*SCHEMA_TESTS.values()}:
         built = subprocess.run(
@@ -479,11 +544,11 @@ def sweep(copy, deletions):
         )
         binaries[target] = copy / CRATE / re.search(r"Executable .+ \((.+?)\)", built.stderr)[1]
     missed = []
-    for file, path in deletions:
-        with planted(copy / file, drop(*path)):
+    for file, label, edit in edits:
+        with planted(copy / file, edit):
             targets = dict.fromkeys((SCHEMA_TESTS[file], "catalog_schemas"))
             if not any("FAILED" in run(copy, target, binary=binaries[target])[0].values() for target in targets):
-                missed.append((file, path))
+                missed.append((file, label))
     return missed
 
 
@@ -515,10 +580,12 @@ def main():
         groups += [rows[start:start + 8] for start in range(0, len(rows), 8)]
     groups.sort(key=len, reverse=True)
     schemas = {file: json.loads((first / file).read_text(encoding="utf-8")) for file in SCHEMA_TESTS}
-    deletions = [(file, path) for file, schema in schemas.items() for path in keywords(schema)]
+    deletions = [(file, path, drop(*path)) for file, schema in schemas.items() for path in keywords(schema)]
+    changed = [(file, label, edit) for file, schema in schemas.items() for label, edit in changes(schema)]
+    edits = deletions + changed
     with ThreadPoolExecutor(WORKERS) as pool:
         rows = [row for group in pool.map(lambda group: evaluate(group, copies), groups) for row in group]
-        shares = [deletions[start::WORKERS] for start in range(WORKERS)]
+        shares = [edits[start::WORKERS] for start in range(WORKERS)]
         missed = [each for share in pool.map(sweep, sorted(copies.queue), shares) for each in share]
     rows.sort(key=lambda row: row["task"])
     for row in rows:
@@ -527,11 +594,17 @@ def main():
             print(row["detail"])
     summary = {status: sum(row["status"] == status for row in rows) for status in ("killed", "survived", "invalid")}
     print(json.dumps(summary))
-    gaps = [f"{file} {'/'.join(map(str, path))}" for file, path in missed if not implied(schemas[file], path)]
-    sweeping = {"deletions": len(deletions), "noticed": len(deletions) - len(missed), "implied": len(missed) - len(gaps), "gaps": gaps}
+    kept = [(file, path) for file, path in missed if isinstance(path, tuple)]
+    gaps = [f"{file} {'/'.join(map(str, path))}" for file, path in kept if not implied(schemas[file], path)]
+    loose = [f"{file} {label}" for file, label in missed if isinstance(label, str)]
+    sweeping = {
+        "deletions": {"made": len(deletions), "noticed": len(deletions) - len(kept), "implied": len(kept) - len(gaps), "gaps": gaps},
+        "changes": {"made": len(changed), "noticed": len(changed) - len(loose), "gaps": loose},
+    }
+    gaps += loose
     print(json.dumps(sweeping, indent=2))
     if len(sys.argv) > 2:
-        Path(sys.argv[2]).write_text(dump({"summary": summary, "schema_keywords": sweeping, "cases": rows}), encoding="utf-8")
+        Path(sys.argv[2]).write_text(dump({"summary": summary, "schema_edits": sweeping, "cases": rows}), encoding="utf-8")
     return 0 if summary["killed"] == len(rows) and not gaps else 1
 
 
