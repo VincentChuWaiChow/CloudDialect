@@ -2,9 +2,8 @@
 
 **Status: partial.** Eleven Spec 1 tasks are closed: 2–8, 10–12 and 15. Four stay
 open there (9, 21, 22 and 26), and so does every task in Specs 2 and 3. Two
-untracked requirement gaps are closed, a third is narrowed, and one fixture batch
-is implemented but not admitted. Of the two, Req 1.3 still lacks the conformance
-fixture that it names (decision 7).
+untracked requirement gaps are closed and a third is narrowed. One fixture batch
+is admitted, and another is implemented but not admitted.
 
 **Corrected on 2026-12-24.** A second review found a bug behind task 10's tick and
 several claims in this report that went too far. The bug is fixed and the claims
@@ -14,19 +13,22 @@ are corrected below; see [What the first version got wrong](#what-the-first-vers
 contract must be rejected. They now are; see
 [References inside a contract](#references-inside-a-contract).
 
+**Extended on 2026-12-25.** The owner approved the conformance fixture that Req 1.3
+names. It is batch 3.2.61 ([record](results/batch-3.2.61.json)).
+
 ## Delivered
 | Item | Result |
 |---|---|
 | Req 8.5 | Every document schema now states that a structurally valid document never, by itself, establishes migration correctness. The test failed first, then passed. |
 | Req 11.1, error positions | When a document repeats a member, `byte_offset` now gives its place in the whole document. It used to count from the start of the object inside, so it was wrong for nested objects and after leading whitespace. The test failed first, then passed. |
-| Req 1.3, references inside a contract | A contract fails if a reference in its `inputs` or `outputs` leads to no schema that the validator knows. The tests failed first, then passed. |
-| Req 1.1, NFR-1 (partly) | `cross_validate.py` compares the recorded fixture verdicts with Python `jsonschema` (80 JSON fixtures) and `tomllib` (22 TOML files, syntax only). Ten verdicts differ, each listed with its reason. |
+| Req 1.3, references inside a contract | A contract fails if a reference in its `inputs` or `outputs` leads to no schema that the validator knows. The tests failed first, then passed. The conformance fixture that the requirement names was added later as batch 3.2.61; it fails on the old code and passes on the new. |
+| Req 1.1, NFR-1 (partly) | `cross_validate.py` compares the recorded fixture verdicts with Python `jsonschema` (81 JSON fixtures) and `tomllib` (22 TOML files, syntax only). Eleven verdicts differ, each listed with its reason. |
 | Batch 3.2.47 | One fixture shows that structural validation of one evidence record, the embedded catalog and the static schema accessor ignore hostile catalog variables. It is an unadmitted candidate: the inventory requires owner approval. |
 | No network, environment, process or file access | A test checks that the library's source names no such API. This covers what the fixture does not: the loader, semantic validation and manifest validation. Dependencies were only read. |
-| Tasks 2–8, 10–12, 15 | `mutation_audit.py` planted 135 defects against the criteria of tasks 2–12 and 15, and each was caught by the test named for it ([results](results/planted-defects.json)). Two criteria have none: nothing rejects a projection mismatch (task 9), and task 4's review of format migrations is a decision, not code. |
+| Tasks 2–8, 10–12, 15 | `mutation_audit.py` planted 138 defects against the criteria of tasks 2–12 and 15, and each was caught by the test named for it ([results](results/planted-defects.json)). Two criteria have none: nothing rejects a projection mismatch (task 9), and task 4's review of format migrations is a decision, not code. |
 | The five schemas | The same script deleted all 729 rules and list entries one at a time. Tests noticed 674; the other 55 are implied by a neighbouring rule. It also made 313 edits that turn a rule too generous or too strict, and tests noticed every one. |
 | Schema tests | At the baseline the schemas' own test files missed 305 of the 729 deletions. Before 2026-12-24 they also missed 170 of the 313 looser or stricter edits. New tests damage every field of a complete document of each kind, and try values at the edge of every string rule and closed list. |
-| Other tests | For tasks 4, 10 and 15, three loose tests are tighter and one is new. The review added tests for mandatory extensions on newer minor versions, catalog admission, extension warnings beside errors, root keywords of supplied schemas, and extension fields inside nested objects. |
+| Other tests | For tasks 4, 10 and 15, three loose tests are tighter and one is new. The review added tests for mandatory extensions on newer minor versions, catalog admission, extension warnings beside errors, root keywords of supplied schemas, and extension fields inside nested objects. Work on batch 3.2.61 showed that no test noticed when validation went on after an unresolvable `$schema`; one does now. |
 | Coverage | 95.4% of the lines of production code run in the tests, 91.4% of its functions. One file is below 80%: `mandatory_extensions.rs`, at 76.7%. The lines it misses guard against declarations that structural validation has already refused ([results](results/coverage-2026-12-24.json)) |
 
 Apart from the position bug and the missing reference check, the validator and the
@@ -41,16 +43,16 @@ that they can fail.
 | 3.2.47 delivered honestly | Met for what the fixture runs: structural validation, the embedded catalog and the static accessor. Variants of these that read the environment fail it ([first variants](results/batch-3.2.47-variants.txt)). |
 | Two independent validators | Met for the fixture corpus only. |
 | A planted defect per task criterion | Met since 2026-12-24 for every criterion of tasks 2–8, 10–12 and 15 that code can break. Task 9's projection criterion has no test to break, so task 9 stays open. |
-| No false gate closure | Met. Only those eleven Spec 1 boxes and unit 2.6 of the implementation plan changed; no box changed in Specs 2 and 3. |
+| No false gate closure | Met. Only those eleven Spec 1 boxes and unit 2.6 of the implementation plan changed, and batch 3.2.61 was added as delivered. No box changed in Specs 2 and 3. |
 
 ## Checks on the final tree
 | Check | Result |
 |---|---|
-| Rust suite, `--locked --offline` | 314 tests passed, including doctests; 102 fixtures (101 admitted, 1 candidate) |
+| Rust suite, `--locked --offline` | 315 tests passed, including doctests; 103 fixtures (102 admitted, 1 candidate) |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` | Clean |
 | Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 27, 7, 3, 25 and 17 tests passed |
 | `cross_validate.py`; embedded-schema test of `verify-p0.py` | Passed |
-| `mutation_audit.py` | 135 of 135 defects caught; 0 of 1042 schema edits left a gap |
+| `mutation_audit.py` | 138 of 138 defects caught; 0 of 1042 schema edits left a gap |
 
 Not run: `cargo-deny`, Spec 3's `check_docs.py` (it already failed at the
 baseline), and any native or network-disabled probe.
@@ -73,8 +75,10 @@ second-validator claim. One repair pass followed.
 eleven ticks and at everything written about them: one read the changes for bugs,
 one compared each written claim with its evidence, and one tried to refute the
 ticks by planting its own defects. They found no gate closed without cause and no
-approval that was made up. Nobody has reviewed the repairs that followed, nor the
-reference check added after them.
+approval that was made up. No review by a person or a separate agent is recorded for the
+repairs that followed, the reference check or its fixture. An automated Codex review of
+[pull request 6](https://github.com/VincentChuWaiChow/CloudDialect/pull/6) reported no
+findings at `736fb1e`; its comment does not say what it looked at.
 
 | Finding | Disposition |
 |---|---|
@@ -102,8 +106,11 @@ reference check added after them.
 The owner's decision of 2026-12-24 was to reject unresolvable references. The
 [compatibility policy](../../../docs/compatibility-policy.md#references-in-inputs-and-outputs)
 states the rules, and the [evidence](results/req-1.3-references.txt) shows how they were
-tested. No dependency, schema or fixture changed. Three points are readings or choices
-of this run, not the owner's words:
+tested. No dependency, schema or earlier fixture changed. The fixture of batch 3.2.61
+shows that the contract fails and that the error names the URI. It cannot show that
+nothing else is validated, because the rest of its contract is valid; a Rust test does.
+
+Three points are readings or choices of this run, not the owner's words:
 
 - **What counts as resolvable.** Req 1.2 says "exclusively from the Bundled Schema
   Catalog". Taken literally, that rejects `#/$defs/x` and JSON Schema's own dialects,
@@ -162,12 +169,6 @@ hosted runner stays a poor basis for the supported profile
    Recommendation: reopen it.
 6. **Schema version review.** `CLAUDE.md` asks for one after a schema change. The
    five schemas gained one `description` each, which changes no verdict.
-7. **Req 1.3, fixture.** The requirement names a conformance fixture with an
-   unresolvable `$ref` as its check. The corpus has one for `$schema` only, and a new
-   batch needs approval, so none was added. The Rust tests cover the rule.
-   Recommendation: approve one pair, the minimal contract with
-   `"inputs": {"$ref": "https://example.com/unknown-schema"}`, which must fail with
-   `unresolvable-reference` at `inputs.$ref` and name the URI.
 
 ## Consequences and disclosures
 - The five schema files changed, so the identities the Spec 2 record binds at

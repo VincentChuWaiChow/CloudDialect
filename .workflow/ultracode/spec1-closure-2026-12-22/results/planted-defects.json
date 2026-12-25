@@ -1,6 +1,6 @@
 {
   "summary": {
-    "killed": 135,
+    "killed": 138,
     "survived": 0,
     "invalid": 0
   },
@@ -376,7 +376,7 @@
       "target": "structural_validation",
       "test": "schema_formats_are_assertions_not_only_annotations",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:492:5: assertion `left == right` failed"
+      "reason": "tests/structural_validation.rs:513:5: assertion `left == right` failed"
     },
     {
       "task": 8,
@@ -574,7 +574,7 @@
       "target": "structural_validation",
       "test": "required_errors_have_child_paths_context_and_no_private_input_values",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:371:5: assertion `left == right` failed"
+      "reason": "tests/structural_validation.rs:392:5: assertion `left == right` failed"
     },
     {
       "task": 10,
@@ -583,7 +583,7 @@
       "target": "structural_validation",
       "test": "required_errors_have_child_paths_context_and_no_private_input_values",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:373:9: tests[0].test_id: [ValidatorError { document_id: Some(\"550e8400-e29b-41d4-a716-446655440000\"), format_version: Some(\"1.0.0\"), category: Structural, field_path: Some(\"binding\"), description: \"Required field is missing\", byte_offset: None }, ValidatorError { docum"
+      "reason": "tests/structural_validation.rs:394:9: tests[0].test_id: [ValidatorError { document_id: Some(\"550e8400-e29b-41d4-a716-446655440000\"), format_version: Some(\"1.0.0\"), category: Structural, field_path: Some(\"binding\"), description: \"Required field is missing\", byte_offset: None }, ValidatorError { docum"
     },
     {
       "task": 10,
@@ -592,7 +592,7 @@
       "target": "structural_validation",
       "test": "malformed_json_reports_bounded_approximate_offsets_and_scalars_fail_structurally",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:399:9: assertion `left == right` failed"
+      "reason": "tests/structural_validation.rs:420:9: assertion `left == right` failed"
     },
     {
       "task": 10,
@@ -601,7 +601,7 @@
       "target": "structural_validation",
       "test": "malformed_json_reports_bounded_approximate_offsets_and_scalars_fail_structurally",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:403:9: offset 0, failure at 43"
+      "reason": "tests/structural_validation.rs:424:9: offset 0, failure at 43"
     },
     {
       "task": 10,
@@ -610,7 +610,16 @@
       "target": "structural_validation",
       "test": "build_metadata_does_not_create_a_new_schema_uri_or_change_reported_version",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:245:9: assertion `left == right` failed: BehavioralContract: [ValidatorError { document_id: Some(\"550e8400-e29b-41d4-a716-446655440000\"), format_version: Some(\"1.0.0+build.001\"), category: UnsupportedVersion, field_path: Some(\"format_version\"), description: \"unsupporte"
+      "reason": "tests/structural_validation.rs:266:9: assertion `left == right` failed: BehavioralContract: [ValidatorError { document_id: Some(\"550e8400-e29b-41d4-a716-446655440000\"), format_version: Some(\"1.0.0+build.001\"), category: UnsupportedVersion, field_path: Some(\"format_version\"), description: \"unsupporte"
+    },
+    {
+      "task": 10,
+      "criterion": "no partial validation after an unresolvable $schema",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "nothing_else_is_validated_once_the_instance_schema_is_unresolvable",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:192:9: EvidenceRecord"
     },
     {
       "task": 10,
@@ -646,7 +655,7 @@
       "target": "structural_validation",
       "test": "missing_or_non_string_versions_never_guess_a_schema",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:190:9: assertion `left == right` failed"
+      "reason": "tests/structural_validation.rs:211:9: assertion `left == right` failed"
     },
     {
       "task": 10,
@@ -812,6 +821,33 @@
     },
     {
       "task": 10,
+      "criterion": "round trip keeps the outcome",
+      "file": "crates/clouddialect-contracts/src/documents/evidence.rs",
+      "target": "conformance",
+      "test": "round-trip/extension-field-preservation/evidence-record",
+      "status": "killed",
+      "reason": "fixture validator exit status: 1: crates/clouddialect-contracts/fixtures/round-trip/extension-field-preservation/evidence-record: round-trip structural result changed"
+    },
+    {
+      "task": 10,
+      "criterion": "the fixture needs the reference check",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "conformance",
+      "test": "integration/offline-resolution/unresolvable-ref-in-inputs",
+      "status": "killed",
+      "reason": "fixture validator exit status: 1: crates/clouddialect-contracts/fixtures/integration/offline-resolution/unresolvable-ref-in-inputs: outcome: expected \"fail\", actual \"pass\""
+    },
+    {
+      "task": 10,
+      "criterion": "the fixture needs the URI in the message",
+      "file": "crates/clouddialect-contracts/src/validator/fragment_references.rs",
+      "target": "conformance",
+      "test": "integration/offline-resolution/unresolvable-ref-in-inputs",
+      "status": "killed",
+      "reason": "fixture validator exit status: 1: crates/clouddialect-contracts/fixtures/integration/offline-resolution/unresolvable-ref-in-inputs: errors: expected [Object {\"category\": String(\"unresolvable-reference\"), \"description_contains\": String(\"https://example.com/unknown-schema\"), \"field_path\": String(\"inpu"
+    },
+    {
+      "task": 10,
       "criterion": "repeated member hides no reference",
       "file": "crates/clouddialect-contracts/src/validator/fragment_references.rs",
       "target": "fragment_references",
@@ -854,15 +890,6 @@
       "test": "a_hostile_fragment_costs_neither_the_stack_nor_quadratic_memory",
       "status": "killed",
       "reason": "tests/fragment_references.rs:44:9: assertion `left == right` failed: {\"$id\":\"https://example.com////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////"
-    },
-    {
-      "task": 10,
-      "criterion": "round trip keeps the outcome",
-      "file": "crates/clouddialect-contracts/src/documents/evidence.rs",
-      "target": "conformance",
-      "test": "round-trip/extension-field-preservation/evidence-record",
-      "status": "killed",
-      "reason": "fixture validator exit status: 1: crates/clouddialect-contracts/fixtures/round-trip/extension-field-preservation/evidence-record: round-trip structural result changed"
     },
     {
       "task": 10,
@@ -916,7 +943,7 @@
       "target": "structural_validation",
       "test": "newer_minor_projects_only_root_additions_and_warns_with_unambiguous_paths",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:265:9: assertion `left == right` failed: BehavioralContract: []"
+      "reason": "tests/structural_validation.rs:286:9: assertion `left == right` failed: BehavioralContract: []"
     },
     {
       "task": 11,
@@ -925,7 +952,7 @@
       "target": "structural_validation",
       "test": "newer_minor_projects_only_root_additions_and_warns_with_unambiguous_paths",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:269:9: assertion failed: r.warnings.iter().any(|w|"
+      "reason": "tests/structural_validation.rs:290:9: assertion failed: r.warnings.iter().any(|w|"
     },
     {
       "task": 11,
@@ -934,7 +961,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"if\":{\"required\":[\"future\"]},\"then\":{\"required\":[\"absent\"]}}"
+      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"if\":{\"required\":[\"future\"]},\"then\":{\"required\":[\"absent\"]}}"
     },
     {
       "task": 11,
@@ -943,7 +970,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"anyOf\":[{\"properties\":{\"future\":{\"type\":\"integer\"}}}]}"
+      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"anyOf\":[{\"properties\":{\"future\":{\"type\":\"integer\"}}}]}"
     },
     {
       "task": 11,
@@ -952,7 +979,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"oneOf\":[{\"properties\":{\"future\":{\"type\":\"integer\"}}}]}"
+      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"oneOf\":[{\"properties\":{\"future\":{\"type\":\"integer\"}}}]}"
     },
     {
       "task": 11,
@@ -961,7 +988,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"dependentSchemas\":{\"extensions\":{\"properties\":{\"future\":{\"type\":\"integer\"}}}}}"
+      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"dependentSchemas\":{\"extensions\":{\"properties\":{\"future\":{\"type\":\"integer\"}}}}}"
     },
     {
       "task": 11,
@@ -970,7 +997,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"propertyNames\":{\"not\":{\"const\":\"future\"}}}"
+      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"propertyNames\":{\"not\":{\"const\":\"future\"}}}"
     },
     {
       "task": 11,
@@ -979,7 +1006,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"unevaluatedProperties\":{\"type\":\"integer\"}}"
+      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"unevaluatedProperties\":{\"type\":\"integer\"}}"
     },
     {
       "task": 11,
@@ -988,7 +1015,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"if\":{\"required\":[\"future\"]},\"then\":{\"required\":[\"absent\"]}}"
+      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"if\":{\"required\":[\"future\"]},\"then\":{\"required\":[\"absent\"]}}"
     },
     {
       "task": 11,
@@ -997,7 +1024,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:572:9: assertion `left == right` failed: {\"$defs\":{\"extra\":{\"$dynamicAnchor\":\"extra\",\"properties\":{\"future\":{\"type\":\"integer\"}}}},\"$dynamicRef\":\"#extra\"}"
+      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"$defs\":{\"extra\":{\"$dynamicAnchor\":\"extra\",\"properties\":{\"future\":{\"type\":\"integer\"}}}},\"$dynamicRef\":\"#extra\"}"
     },
     {
       "task": 11,
@@ -1006,7 +1033,7 @@
       "target": "structural_validation",
       "test": "actual_production_dispatch_enforces_every_version_disposition",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:217:9: assertion `left == right` failed"
+      "reason": "tests/structural_validation.rs:238:9: assertion `left == right` failed"
     },
     {
       "task": 11,
@@ -1015,16 +1042,7 @@
       "target": "structural_validation",
       "test": "actual_production_dispatch_enforces_every_version_disposition",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:223:13: assertion failed: e.description.contains(declared)"
-    },
-    {
-      "task": 11,
-      "criterion": "unsupported MAJOR names the category",
-      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
-      "target": "structural_validation",
-      "test": "actual_production_dispatch_enforces_every_version_disposition",
-      "status": "killed",
-      "reason": "tests/structural_validation.rs:225:13: assertion failed: e.description.contains(if category == E::UnsupportedVersion {"
+      "reason": "tests/structural_validation.rs:244:13: assertion failed: e.description.contains(declared)"
     },
     {
       "task": 11,
@@ -1037,12 +1055,12 @@
     },
     {
       "task": 11,
-      "criterion": "unsupported MAJOR never falls back",
-      "file": "crates/clouddialect-contracts/src/validator/version.rs",
-      "target": "version_compatibility",
-      "test": "unsupported_major_and_missing_profiles_never_get_a_fallback",
+      "criterion": "unsupported MAJOR names the category",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "actual_production_dispatch_enforces_every_version_disposition",
       "status": "killed",
-      "reason": "tests/version_compatibility.rs:114:5: assertion `left == right` failed"
+      "reason": "tests/structural_validation.rs:246:13: assertion failed: e.description.contains(if category == E::UnsupportedVersion {"
     },
     {
       "task": 11,
@@ -1051,7 +1069,16 @@
       "target": "structural_validation",
       "test": "actual_production_dispatch_enforces_every_version_disposition",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:224:13: assertion failed: e.description.contains(\"compatibility-policy\")"
+      "reason": "tests/structural_validation.rs:245:13: assertion failed: e.description.contains(\"compatibility-policy\")"
+    },
+    {
+      "task": 11,
+      "criterion": "unsupported MAJOR never falls back",
+      "file": "crates/clouddialect-contracts/src/validator/version.rs",
+      "target": "version_compatibility",
+      "test": "unsupported_major_and_missing_profiles_never_get_a_fallback",
+      "status": "killed",
+      "reason": "tests/version_compatibility.rs:114:5: assertion `left == right` failed"
     },
     {
       "task": 12,

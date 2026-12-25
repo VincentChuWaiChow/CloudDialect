@@ -48,3 +48,5 @@ Measured on 2026-12-24 with rustc 1.97.0. The rules are in docs/compatibility-po
    rejected even when it was read. It now uses a schema of the catalog.
 
 The programs for 2 to 4 and the run in 5 were temporary and are not kept.
+
+The conformance fixture was added on 2026-12-25: see batch-3.2.61.json.

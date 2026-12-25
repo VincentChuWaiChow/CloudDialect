@@ -1706,6 +1706,7 @@ The conformance fixture suite maps to requirements as follows:
 | `integration/artifact-hash-mismatch/tampered-candidate` | Req 4.6 — acceptance result reported invalid |
 | `integration/offline-resolution/network-disabled` | Req 1.2, 9.1 — validation succeeds with outbound network disabled |
 | `integration/offline-resolution/unresolvable-ref` | Req 1.3, 9.3 — error identifies unresolvable URI, no partial validation |
+| `integration/offline-resolution/unresolvable-ref-in-inputs` | Req 1.3 — error identifies the unresolvable URI of a `$ref` inside a contract's `inputs` |
 
 ---
 
