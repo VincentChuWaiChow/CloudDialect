@@ -575,7 +575,9 @@ fn one_wrong_fixture_fails_the_whole_run() {
     fixture("a/right", "pass");
     fixture("c/right", "pass");
     run(&["--fixture-root", root]).unwrap();
-    let wrong = fixture("b/wrong", "fail");
+    fixture("b/wrong", "fail");
+    // In two steps, because Windows would keep a "/" as it is.
+    let wrong = tree.0.join("b").join("wrong");
     let error = run(&["--fixture-root", root]).unwrap_err();
     assert!(error.contains(wrong.to_str().unwrap()), "{error}");
     assert!(error.contains("outcome"), "{error}");
