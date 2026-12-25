@@ -10,20 +10,18 @@
   "eval_contract": {
     "level": "inline",
     "path": "plan.md",
-    "status": "partly_met",
-    "unmet": [
-      "task 9: nothing rejects a projection mismatch"
-    ]
+    "status": "met",
+    "unmet": []
   },
   "dispatches": 4,
   "dispatch_limit": 4,
   "repairs_used": 2,
   "repair_limit": 2,
   "integration_owner": "parent",
-  "numbered_tasks_closed": 11,
+  "numbered_tasks_closed": 12,
   "numbered_tasks_open": {
     "contracts-evidence-foundation": [
-      9,
+      16,
       21,
       22,
       26
@@ -33,20 +31,16 @@
   },
   "conformance": {
     "fixtures_executed": 103,
-    "fixtures_admitted": 102,
-    "unadmitted_candidates": [
-      "3.2.47"
-    ]
+    "fixtures_admitted": 103,
+    "unadmitted_candidates": []
   },
   "native_probes_run": false,
   "release_authorized": false,
   "awaiting_owner": [
-    "task 9 projection criterion",
-    "TOML 1.1 acceptance",
-    "batch 3.2.47 approval",
-    "Req 6.5 identifier creation",
-    "Req 11.3 and BG-02 uncovered operations",
-    "version review of the schema descriptions"
+    "serde 1.0.230 and toml_parser 1.1.7 (G-DEPS)",
+    "confirmation that nobody was given version 1.0.0",
+    "fixtures for competing addresses and TOML 1.1",
+    "exact versions in Cargo.toml"
   ],
   "dispatch_note": "The plan allowed one reviewer. The owner asked for a further review by other agents on 2026-12-24; three were used.",
   "repairs_reviewed_independently": false,
@@ -54,11 +48,22 @@
     "2.6"
   ],
   "planted_defects": {
-    "planted": 138,
-    "caught": 138,
+    "planted": 174,
+    "caught": 174,
     "schema_edits": 1042,
     "schema_edits_with_a_gap": 0
   },
-  "line_coverage_percent": 95.4,
-  "hosted_metadata_preflight_runs": 2
+  "line_coverage_percent": 95.6,
+  "hosted_metadata_preflight_runs": 2,
+  "numbered_tasks_reopened": [
+    16
+  ],
+  "rulings_of_2026_12_25": {
+    "D1": "done",
+    "D2": "done without the pins",
+    "D3": "done",
+    "D4": "done",
+    "D5": "done",
+    "D6": "done except for the owner's confirmation"
+  }
 }
