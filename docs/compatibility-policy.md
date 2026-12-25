@@ -5,7 +5,9 @@
 The maintainer attests that this is a new project and approves document/catalog
 **1.0.0** and crate API **0.1.0** as the first MVP versions. This is an owner
 publication-history statement, not an independent registry audit or a release
-receipt. No publication, successor or end-of-life date is invented here.
+receipt. No publication, successor or end-of-life date is invented here. A
+[version review](../.workflow/ultracode/spec1-closure-2026-12-22/version-review.md) of
+2026-12-25 found nothing on GitHub that contradicts it and lists what was not checked.
 
 The source-tested format profile is deliberately narrow:
 
