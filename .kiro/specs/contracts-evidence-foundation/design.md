@@ -1241,7 +1241,7 @@ format_version = "<SemVer>"                       # required
 }
 ```
 
-The index validates against its own schema. Application schema entries and P0-D resolver_resources are separate; the latter records meta-schema/vocabulary support without inventing a TOML manifest schema. URI keys across both sets must be unique, paths/material immutable and complete. Empty support entries require verified offline engine built-ins, not an assumed network resolver. Traceability: Requirement 1.6, 9.4–9.5; P0-D.
+The index validates against its own schema. Application schema entries and P0-D resolver_resources are separate; the latter records meta-schema/vocabulary support without inventing a TOML manifest schema. URI keys across both sets must be unique, paths/material immutable and complete. Admission refuses a schema in which an `$id` or anchor is repeated, cannot be read, or takes the address of another indexed schema or of a built-in dialect. It does not check a schema with an unknown `$schema`, which the engine can never use. Empty support entries require verified offline engine built-ins, not an assumed network resolver. Traceability: Requirement 1.6, 9.4–9.5; P0-D.
 
 ### 4.6 Fidelity Enum Mapping
 

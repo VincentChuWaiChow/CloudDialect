@@ -272,11 +272,16 @@ fn check_resource_identities(
         compiler
             .add_resource(uri, probe)
             .map_err(|_| invalid("Catalog resource identity could not be probed"))?;
-        // Other compilation errors retain the existing lazy schema-validity
-        // boundary. Probe copies/compiled output never become snapshot material.
+        // The engine reads members in random order and stops at the first problem, so any problem
+        // with a name can hide a collision, and such a resource never compiles anyway. Other
+        // compilation errors retain the existing lazy schema-validity boundary. Probe
+        // copies/compiled output never become snapshot material.
         if matches!(
             compiler.compile(uri, &mut Schemas::new()),
-            Err(CompileError::DuplicateId { .. })
+            Err(CompileError::DuplicateId { .. }
+                | CompileError::DuplicateAnchor { .. }
+                | CompileError::ParseIdError { .. }
+                | CompileError::ParseAnchorError { .. })
         ) {
             return Err(invalid(
                 "Catalog contains a conflicting schema resource identity",

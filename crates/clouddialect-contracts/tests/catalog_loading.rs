@@ -9,8 +9,10 @@ use clouddialect_contracts::{CatalogSnapshot, CatalogUrlLoader, schema::get_embe
 use serde_json::{Value, json};
 
 const EVIDENCE: &str = "https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json";
+const CONTRACT: &str = "https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json";
 const SUPPORT: &str = "urn:clouddialect:test:support";
 const META: &str = "https://json-schema.org/draft/2020-12/schema";
+const DRAFT_7: &str = "http://json-schema.org/draft-07/schema";
 const INDEX: &[u8] = include_bytes!("../../../catalog/index.json");
 // Exact pinned Boon 0.6.1 STD_METAFILES plus its latest-draft alias.
 const BUILTIN_PATHS: [&str; 20] = [
@@ -451,6 +453,40 @@ fn nested_resource_ids_cannot_shadow_a_dialect_that_the_engine_has_built_in() {
             );
         }
     }
+}
+
+/// The pinned engine reads the members of a schema in random order and stops at the first problem.
+#[test]
+fn an_unreadable_or_repeated_name_cannot_hide_a_shadowing_resource_id() {
+    let admitted = |dialect: &str, schemas: &Value| {
+        let (index, mut material) = parts();
+        let schema = json!({"$id": EVIDENCE, "$schema": dialect, "definitions": schemas});
+        let path = "schemas/evidence-record/1.0/schema.json".to_owned();
+        material.insert(path, serde_json::to_vec(&schema).unwrap());
+        CatalogSnapshot::from_parts(index, material)
+            .map(|_| ())
+            .map_err(|error| error.description)
+    };
+    for (dialect, broken) in [
+        (META, json!({"x": {"$anchor": "a"}, "y": {"$anchor": "a"}})),
+        (META, json!({"x": {"$id": "x"}, "y": {"$id": "x"}})),
+        (META, json!({"x": {"$id": "http://["}})),
+        (DRAFT_7, json!({"x": {"$id": "#%FF"}})),
+    ] {
+        for claim in [None, Some(CONTRACT), Some(META)] {
+            let mut schemas = broken.clone();
+            if let Some(address) = claim {
+                schemas["claim"] = json!({"$id": address});
+            }
+            for _ in 0..10 {
+                let error = admitted(dialect, &schemas).expect_err("the order must not matter");
+                assert!(error.contains("resource identity"), "{schemas}: {error}");
+            }
+        }
+    }
+    // The engine can use no schema whose dialect it does not know, so a claim there has no effect.
+    let claim = json!({"claim": {"$id": CONTRACT}});
+    assert!(admitted("urn:unlisted", &claim).is_ok());
 }
 
 #[test]
