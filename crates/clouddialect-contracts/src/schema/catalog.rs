@@ -173,6 +173,32 @@ impl CatalogIndex {
     }
 }
 
+/// The JSON Schema dialects that the pinned engine has built in, with the documents they consist
+/// of. It knows each one under both prefixes, and no catalog can replace one.
+const DIALECT_PREFIXES: [&str; 2] = ["http://json-schema.org/", "https://json-schema.org/"];
+const DIALECTS: [&str; 20] = [
+    "schema",
+    "draft-04/schema",
+    "draft-06/schema",
+    "draft-07/schema",
+    "draft/2019-09/schema",
+    "draft/2019-09/meta/applicator",
+    "draft/2019-09/meta/content",
+    "draft/2019-09/meta/core",
+    "draft/2019-09/meta/format",
+    "draft/2019-09/meta/meta-data",
+    "draft/2019-09/meta/validation",
+    "draft/2020-12/schema",
+    "draft/2020-12/meta/applicator",
+    "draft/2020-12/meta/content",
+    "draft/2020-12/meta/core",
+    "draft/2020-12/meta/format-annotation",
+    "draft/2020-12/meta/format-assertion",
+    "draft/2020-12/meta/meta-data",
+    "draft/2020-12/meta/unevaluated",
+    "draft/2020-12/meta/validation",
+];
+
 struct IdentityProbeLoader(Rc<BTreeMap<String, Value>>);
 
 impl UrlLoader for IdentityProbeLoader {
@@ -201,6 +227,10 @@ fn check_resource_identities(
             .map(|(uri, path)| Ok((uri.clone(), parse_json(&material[path])?)))
             .collect::<Result<BTreeMap<_, _>, ValidatorError>>()?,
     );
+    let dialects: Vec<_> = DIALECT_PREFIXES
+        .iter()
+        .flat_map(|prefix| DIALECTS.map(|path| format!("{prefix}{path}")))
+        .collect();
     for (uri, original) in resources.iter() {
         let mut probe = original.clone();
         let Some(object) = probe.as_object_mut() else {
@@ -219,7 +249,8 @@ fn check_resource_identities(
             *definitions = Value::Object(Default::default());
         }
         let definitions = definitions.as_object_mut().unwrap();
-        for (position, other_uri) in resources.keys().filter(|id| *id != uri).enumerate() {
+        let others = resources.keys().filter(|id| *id != uri).chain(&dialects);
+        for (position, other_uri) in others.enumerate() {
             let mut key = format!("__clouddialect_identity_probe_{position}");
             while definitions.contains_key(&key) {
                 key.push('_');

@@ -427,6 +427,33 @@ fn nested_resource_ids_cannot_shadow_indexed_application_or_support_material() {
 }
 
 #[test]
+fn nested_resource_ids_cannot_shadow_a_dialect_that_the_engine_has_built_in() {
+    for scheme in ["http", "https"] {
+        for path in BUILTIN_PATHS {
+            let uri = format!("{scheme}://json-schema.org/{path}");
+            let (index, mut material) = parts();
+            material.insert(
+                "schemas/evidence-record/1.0/schema.json".to_owned(),
+                serde_json::to_vec(&json!({
+                    "$id": EVIDENCE,
+                    "$schema": META,
+                    "$defs": {"shadow": {"$id": uri, "type": "null"}},
+                    "$ref": uri,
+                }))
+                .unwrap(),
+            );
+            let error = CatalogSnapshot::from_parts(index, material)
+                .map(|_| ())
+                .expect_err("a dialect must keep its meaning inside every catalog schema");
+            assert!(
+                error.description.contains("resource identity"),
+                "{uri}: {error:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn nonconflicting_bundles_and_schema_looking_instance_data_remain_supported() {
     let (index, mut material) = parts();
     let mut index: Value = serde_json::from_slice(&index).unwrap();

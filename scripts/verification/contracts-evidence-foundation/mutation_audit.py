@@ -279,6 +279,9 @@ MUST_CATCH = {
         (8, "embedded catalog ignores the environment", EMBEDDED, swap(FROM_PARTS, READ_CATALOG + FROM_PARTS)),
         (8, "static accessor ignores the environment", EMBEDDED, swap(ACCESSOR, ACCESSOR + READ_SCHEMA)),
     ],
+    ("catalog_loading", "nested_resource_ids_cannot_shadow_a_dialect_that_the_engine_has_built_in"): [
+        (8, "no catalog schema takes a dialect address", CATALOG, swap(".chain(&dialects)", ".chain(&dialects[..39])")),
+    ],
     ("catalog_loading", "library_code_names_no_network_environment_process_or_file_api"): [
         (8, "loader opens no connection", LOADER, swap(
             "        let bytes = self.snapshot", "        let _ = std::net::TcpStream::connect::<&str>;\n        let bytes = self.snapshot")),
