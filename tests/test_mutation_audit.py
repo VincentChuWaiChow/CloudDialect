@@ -1,10 +1,12 @@
 """The mutation audit can judge every schema rule and keeps its copies apart and clean."""
 
+from collections import Counter
 import importlib.util
 import json
 import os
 from pathlib import Path
 import queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -47,6 +49,20 @@ class MutationAuditTests(unittest.TestCase):
                     implied = self.tool.implied(schema, path)
                     if path[0] == "required":
                         self.assertFalse(implied)
+
+    def test_no_planted_defect_opens_a_connection_or_starts_a_process(self):
+        # The defects are compiled and run, so one may name such an interface but not call it.
+        call = re.compile(r"\b(?:net|process)::[\w:]*(?:<[^>]*>)?\(|\b(?:connect|bind|spawn|output|status)\(")
+        self.assertTrue(call.search('std::net::TcpStream::connect("127.0.0.1:9")'))
+        self.assertTrue(call.search('let run = Command::new("true"); run.spawn()'))
+        for (target, test), rows in self.tool.MUST_CATCH.items():
+            for _, criterion, file, defect in rows:
+                if not file.endswith(".rs"):
+                    continue
+                with self.subTest(target=target, criterion=criterion):
+                    before = (ROOT / file).read_text(encoding="utf-8")
+                    added = Counter(defect(before).splitlines()) - Counter(before.splitlines())
+                    self.assertIsNone(call.search("\n".join(added)))
 
     @unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
     def test_a_copy_builds_in_its_own_directory_whatever_cargo_is_told(self):

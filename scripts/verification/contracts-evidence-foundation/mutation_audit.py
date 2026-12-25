@@ -18,7 +18,8 @@ gains a value, a bound moves by one, a pattern is loosened or tightened, an
 optional field becomes required. An edit that no schema test notices is a gap,
 unless it is a deletion that a neighbouring rule already implies.
 
-This repository is never edited. The exit status is 0 only if every defect is
+This repository is never edited. The defects are compiled and run, but none opens a
+connection or starts a process. The exit status is 0 only if every defect is
 killed and no gap is left.
 
 Usage: mutation_audit.py WORK_DIR [RESULT_JSON]
@@ -280,7 +281,7 @@ MUST_CATCH = {
     ],
     ("catalog_loading", "library_code_names_no_network_environment_process_or_file_api"): [
         (8, "loader opens no connection", LOADER, swap(
-            "        let bytes = self.snapshot", '        let _ = std::net::TcpStream::connect("127.0.0.1:9");\n        let bytes = self.snapshot')),
+            "        let bytes = self.snapshot", "        let _ = std::net::TcpStream::connect::<&str>;\n        let bytes = self.snapshot")),
         (8, "semantic validation ignores the environment", SEMANTIC, swap(
             "        let structural = self.validate_structural", READ_VARIABLE + "        let structural = self.validate_structural")),
         (8, "manifest validation ignores the environment", MANIFEST_VALIDATOR, swap(
