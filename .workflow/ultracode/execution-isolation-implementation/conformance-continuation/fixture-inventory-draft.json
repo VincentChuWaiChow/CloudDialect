@@ -1,5 +1,5 @@
 {
-  "status": "102cases/58fullbatches+1partialbatch delivered;3native/backend/trusted-setupcases gated; candidate 3.2.47 awaits owner approval",
+  "status": "103cases/59fullbatches+1partialbatch delivered;2native/backendcases gated",
   "source": "canonical tasks18-21 plus named P0/VC1 follow-ons",
   "case_count": 105,
   "batch_count": 61,
@@ -7811,16 +7811,28 @@
       "phase": "structural",
       "outcome": "pass",
       "oracle": {
-        "boundary": "trusted harness setup for named catalog variables; exact frozen snapshot identity"
+        "phase": "structural",
+        "document_kind": "evidence-record",
+        "outcome": "pass",
+        "hostile_catalog_environment": true,
+        "errors": [],
+        "warnings": [],
+        "blockers": []
       },
-      "notes": "Current metadata does not model startup environment; plan a bounded control extension rather than fake proof.",
+      "notes": "Written on 2026-12-22, committed in fbb65bb and unchanged since that commit. Admitted on 2026-12-25 under ruling D3, after the runner's time limit and paths were put right. No native isolation claim.",
       "gate": "runner-setup-amendment",
-      "status": "draft-not-approved",
-      "candidate_report": "../../spec1-closure-2026-12-22/final-report.md",
+      "status": "delivered-approved-frozen-fixture",
       "files": [
         "input.json",
         "expected.json"
-      ]
+      ],
+      "frozen_draft_sha256": {
+        "input.json": "f61e1e2ad775c7df927ef94b46d9966b7d2b81bd0d455f801e30a32d3bd7589b",
+        "expected.json": "556ae5c066af438bc4b2eecd821fd88cfed040b7db70cf1c785a8c9c7065cba9"
+      },
+      "commit": "48f9bc40f90e202e0a0984caa8f35502e19e1ec0",
+      "delivery_report": "../../spec1-closure-2026-12-22/final-report.md",
+      "verification": "../../spec1-closure-2026-12-22/results/batch-3.2.47.json"
     },
     {
       "path": "integration/digest-vectors/sha-256/empty",
@@ -9682,12 +9694,14 @@
         "crates/clouddialect-contracts/fixtures/integration/catalog/snapshot-environment-immunity/input.json",
         "crates/clouddialect-contracts/fixtures/integration/catalog/snapshot-environment-immunity/expected.json"
       ],
-      "status": "draft-not-approved",
+      "status": "delivered-approved-frozen-fixture",
       "dependencies": [
         "3.1",
         "exact-oracle-freeze",
         "owner-approval"
-      ]
+      ],
+      "commit": "48f9bc40f90e202e0a0984caa8f35502e19e1ec0",
+      "verification": "../../spec1-closure-2026-12-22/results/batch-3.2.47.json"
     },
     {
       "id": "3.2.48",
@@ -9989,17 +10003,17 @@
     }
   ],
   "known_gates": [
-    "All102locally testable cases are delivered; three qualification/setup cases remain gated, so corpus105/fullqualification is incomplete.",
+    "All103locally testable cases are delivered; two qualification cases remain gated, so corpus105/fullqualification is incomplete.",
     "Namespace local-nontrust clarification is approved; A/Bclaims never prove collision detection/authenticated ownership.",
     "Native network-disabled qualification requires approved observed execution and positive observer control; no note/mock substitution.",
     "Same-tenant cross-project denial requires real trusted backend/Spec2 evidence; synthetic missing-store result is not auth.",
-    "Snapshot environment-immunity needs explicitly trusted harness setup; no metadata-only proof.",
+    "Snapshot environment immunity has its trusted harness setup since 2026-12-25 (batch 3.2.47); it is no native isolation proof.",
     "Forged/replayed/prohibited-action claims distinguish valid local declarations from actual Spec2 admission/authentication."
   ],
-  "delivered_case_count": 102,
-  "delivered_batch_count": 58,
-  "approval_ready_draft_cases": 1,
-  "approval_ready_draft_batches": 1,
+  "delivered_case_count": 103,
+  "delivered_batch_count": 59,
+  "approval_ready_draft_cases": 0,
+  "approval_ready_draft_batches": 0,
   "partially_ready_batches": [],
   "partially_delivered_batches": [
     "3.2.41"
