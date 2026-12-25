@@ -15,6 +15,9 @@ use serde_json::{Value, json, value::RawValue};
 
 pub const FIXTURE_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// The parent reads `expected.json` too, where no time limit could stop it. The largest has 16 KB.
+const LONGEST_ORACLE: u64 = 1 << 20;
+
 /// Historical override names that the library must never read.
 pub const CATALOG_VARIABLES: [&str; 2] =
     ["CLOUDDIALECT_SCHEMA_CATALOG", "CLOUDDIALECT_CATALOG_DIR"];
@@ -119,6 +122,21 @@ pub fn write_decoy_catalog(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn read_oracle(directory: &Path) -> Result<Vec<u8>, String> {
+    let file = fs::File::open(directory.join("expected.json")).map_err(|e| e.to_string())?;
+    let mut oracle = Vec::new();
+    let length = file
+        .take(LONGEST_ORACLE + 1)
+        .read_to_end(&mut oracle)
+        .map_err(|e| e.to_string())?;
+    if length as u64 > LONGEST_ORACLE {
+        return Err(format!(
+            "expected.json has more than {LONGEST_ORACLE} bytes"
+        ));
+    }
+    Ok(oracle)
+}
+
 /// Runs one fixture. `child` starts this program again to do one job on a path:
 /// "fixture" validates, and "decoy" first writes a catalog that the validator's
 /// environment then names, if the oracle asks for it. A parent cannot stop work
@@ -129,7 +147,7 @@ pub fn run_fixture(
     child: impl Fn(&str, &Path) -> Command,
 ) -> Result<(), String> {
     let started = Instant::now();
-    let oracle = fs::read(directory.join("expected.json")).map_err(|e| e.to_string())?;
+    let oracle = read_oracle(directory)?;
     let oracle: Value =
         serde_json::from_slice(&oracle).map_err(|e| format!("invalid expected.json: {e}"))?;
     let name = format!("clouddialect-decoy-{}", uuid::Uuid::new_v4());
@@ -331,7 +349,7 @@ pub fn check_fixture(directory: &Path) -> Result<(), String> {
 }
 
 fn check(directory: &Path) -> Result<(), String> {
-    let oracle = fs::read(directory.join("expected.json")).map_err(|e| e.to_string())?;
+    let oracle = read_oracle(directory)?;
     let expected: Expected =
         serde_json::from_slice(&oracle).map_err(|e| format!("invalid expected.json: {e}"))?;
     let raw: Value = serde_json::from_slice(&oracle).map_err(|e| e.to_string())?;
@@ -448,10 +466,7 @@ fn check(directory: &Path) -> Result<(), String> {
         ("outcome", json!(expected.outcome.as_deref().unwrap()))
     };
     if actual.get(field) != Some(&wanted) {
-        return Err(format!(
-            "{field}: expected {wanted}, actual {}",
-            actual.get(field).unwrap_or(&Value::Null)
-        ));
+        return Err(format!("{field}: expected {wanted}, actual {actual}"));
     }
     for (label, wanted, actual_field) in [
         ("errors", &expected.errors, "errors"),

@@ -1,13 +1,16 @@
+//! The runner of the conformance corpus:
+//! `cargo test --test conformance -- [DIRECTORY PREFIX] [--fixture-root DIRECTORY]`.
+
 #[path = "support/fixtures.rs"]
-mod fixtures;
+pub mod fixtures;
 
 use std::{
     path::Path,
     process::{Command, ExitCode},
 };
 
-fn run() -> Result<(), String> {
-    let arguments: Vec<_> = std::env::args().skip(1).collect();
+/// `child` starts this program again to do one job on a path.
+pub fn run(arguments: &[String], child: impl Fn(&str, &Path) -> Command) -> Result<(), String> {
     match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["--fixture", directory] => return fixtures::check_fixture(Path::new(directory)),
         ["--decoy", root] => return fixtures::write_decoy_catalog(Path::new(root)),
@@ -32,14 +35,8 @@ fn run() -> Result<(), String> {
         }
     }
     let selected = fixtures::discover(&root, prefix)?;
-    let executable = std::env::current_exe().map_err(|e| e.to_string())?;
-    let child = |job: &str, path: &Path| {
-        let mut command = Command::new(&executable);
-        command.arg(format!("--{job}")).arg(path);
-        command
-    };
     for directory in &selected {
-        fixtures::run_fixture(directory, fixtures::FIXTURE_TIMEOUT, child)
+        fixtures::run_fixture(directory, fixtures::FIXTURE_TIMEOUT, &child)
             .map_err(|e| format!("{}: {e}", directory.display()))?;
         println!("PASS {}", fixtures::portable_name(&root, directory)?);
     }
@@ -48,7 +45,14 @@ fn run() -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
-    match run() {
+    let arguments: Vec<_> = std::env::args().skip(1).collect();
+    let executable = std::env::current_exe().expect("the path of this program");
+    let child = |job: &str, path: &Path| {
+        let mut command = Command::new(&executable);
+        command.arg(format!("--{job}")).arg(path);
+        command
+    };
+    match run(&arguments, child) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{}", error.chars().take(2048).collect::<String>());

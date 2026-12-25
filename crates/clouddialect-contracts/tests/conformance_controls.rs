@@ -12,8 +12,11 @@ use serde_json::{Value, json};
 
 #[path = "support/documents.rs"]
 mod documents;
-#[path = "support/fixtures.rs"]
-mod fixtures;
+#[path = "conformance.rs"]
+#[allow(dead_code)]
+mod runner;
+
+use runner::fixtures;
 
 struct Tree(PathBuf);
 
@@ -251,7 +254,10 @@ fn wrong_oracles_missing_extra_diagnostics_and_invalid_unions_fail_with_context(
         expected("structural", "evidence-record", "pass"),
     );
     let error = fixtures::check_fixture(&path).unwrap_err();
-    assert!(error.contains("outcome") && error.contains("pass") && error.contains("fail"));
+    // It also says why the document failed.
+    for part in ["outcome", "pass", "fail", "unknown-schema"] {
+        assert!(error.contains(part), "{error}");
+    }
 }
 
 #[test]
@@ -495,18 +501,31 @@ fn hostile_catalog_environment_must_be_observed_effective_and_ignored() {
     let (mode, decoy) = &children[0];
     assert!(mode == "decoy" && !decoy.exists());
 
-    let mut unset = child("fixture", &path);
+    // Each variable must name a catalog that would change the verdict, and the real one would not.
+    let hostile = tree.0.join("decoy");
+    fixtures::write_decoy_catalog(&hostile).unwrap();
+    let with = |variable: &str, value: Option<PathBuf>| {
+        let mut command = child("fixture", &path);
+        command.envs(fixtures::CATALOG_VARIABLES.map(|name| (name, &hostile)));
+        match value {
+            Some(value) => command.env(variable, value),
+            None => command.env_remove(variable),
+        };
+        run(command)
+    };
     for variable in fixtures::CATALOG_VARIABLES {
-        unset.env_remove(variable);
+        with(variable, Some(hostile.clone())).unwrap();
+        for (value, problem) in [
+            (None, "not observed"),
+            (Some(fixtures::repository_catalog()), "vacuous"),
+        ] {
+            let error = with(variable, value).unwrap_err();
+            assert!(
+                error.contains(problem) && error.contains(variable),
+                "{error}"
+            );
+        }
     }
-    assert!(run(unset).unwrap_err().contains("not observed"));
-
-    // The real catalog would not change the verdict, so it is not a control.
-    let mut benign = child("fixture", &path);
-    for variable in fixtures::CATALOG_VARIABLES {
-        benign.env(variable, fixtures::repository_catalog());
-    }
-    assert!(run(benign).unwrap_err().contains("vacuous"));
 
     // The setup writes into no directory that is there already.
     let own = Tree::new();
@@ -537,6 +556,54 @@ fn hostile_catalog_environment_must_be_observed_effective_and_ignored() {
     );
     run_fixture(&ordinary).unwrap();
     assert_eq!(started.take(), [("fixture".to_owned(), ordinary)]);
+}
+
+#[test]
+fn one_wrong_fixture_fails_the_whole_run() {
+    let tree = Tree::new();
+    let fixture = |name: &str, outcome: &str| {
+        let oracle = expected("structural", "evidence-record", outcome);
+        tree.fixture(name, &bytes(&evidence()), oracle)
+    };
+    let root = tree.0.to_str().unwrap();
+    let run = |arguments: &[&str]| {
+        runner::run(
+            &arguments.iter().map(|&a| a.to_owned()).collect::<Vec<_>>(),
+            child,
+        )
+    };
+    fixture("a/right", "pass");
+    fixture("c/right", "pass");
+    run(&["--fixture-root", root]).unwrap();
+    let wrong = fixture("b/wrong", "fail");
+    let error = run(&["--fixture-root", root]).unwrap_err();
+    assert!(error.contains(wrong.to_str().unwrap()), "{error}");
+    assert!(error.contains("outcome"), "{error}");
+    run(&["a", "--fixture-root", root]).unwrap();
+    assert!(run(&["b", "--fixture-root", root]).is_err());
+}
+
+/// The parent reads this file, and nothing could stop it there.
+#[test]
+fn an_oversized_oracle_is_refused_before_anything_starts() {
+    let tree = Tree::new();
+    let path = tree.fixture(
+        "case",
+        &bytes(&evidence()),
+        expected("structural", "evidence-record", "pass"),
+    );
+    let oracle = path.join("expected.json");
+    let mut text = fs::read(&oracle).unwrap();
+    text.resize(1 << 20, b' ');
+    fs::write(&oracle, &text).unwrap();
+    fixtures::run_fixture(&path, fixtures::FIXTURE_TIMEOUT, child).unwrap();
+    text.push(b' ');
+    fs::write(&oracle, &text).unwrap();
+    let error = fixtures::run_fixture(&path, fixtures::FIXTURE_TIMEOUT, |_, _| {
+        panic!("nothing may start")
+    })
+    .unwrap_err();
+    assert!(error.contains("expected.json"), "{error}");
 }
 
 /// The parent could not stop work of its own, so the setup runs in a child too.
