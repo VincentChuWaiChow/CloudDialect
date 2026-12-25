@@ -19,8 +19,8 @@ pub const FIXTURE_TIMEOUT: Duration = Duration::from_secs(5);
 pub const CATALOG_VARIABLES: [&str; 2] =
     ["CLOUDDIALECT_SCHEMA_CATALOG", "CLOUDDIALECT_CATALOG_DIR"];
 
-/// A disposable, loadable catalog whose schemas reject every document.
-pub struct DecoyCatalog(PathBuf);
+/// The place of a disposable, loadable catalog whose schemas reject every document.
+struct DecoyCatalog(PathBuf);
 
 impl Drop for DecoyCatalog {
     fn drop(&mut self) {
@@ -28,11 +28,32 @@ impl Drop for DecoyCatalog {
     }
 }
 
-fn repository_catalog() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog")
+/// The crate that is being tested. Cargo names it when it runs a test. The path
+/// that was compiled in belongs to another checkout if this one reuses its build.
+pub fn crate_root() -> PathBuf {
+    std::env::var_os("CARGO_MANIFEST_DIR")
+        .map_or_else(|| env!("CARGO_MANIFEST_DIR").into(), PathBuf::from)
 }
 
-fn catalog_files(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+pub fn repository_catalog() -> PathBuf {
+    crate_root().join("../../catalog")
+}
+
+/// The path below `root` with `/` between its parts on every platform, as the
+/// catalog index and the runner's directory prefixes are written.
+pub fn portable_name(root: &Path, path: &Path) -> Result<String, String> {
+    let parts: Option<Vec<_>> = path
+        .strip_prefix(root)
+        .map_err(|e| format!("{}: {e}", path.display()))?
+        .iter()
+        .map(|part| part.to_str())
+        .collect();
+    parts
+        .map(|parts| parts.join("/"))
+        .ok_or_else(|| format!("path is not UTF-8: {}", path.display()))
+}
+
+pub fn catalog_files(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let mut files = BTreeMap::new();
     let mut pending = vec![root.to_owned()];
     while let Some(directory) = pending.pop() {
@@ -41,8 +62,8 @@ fn catalog_files(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
             if path.is_dir() {
                 pending.push(path);
             } else {
-                let name = path.strip_prefix(root).unwrap().to_str().unwrap();
-                files.insert(name.to_owned(), fs::read(&path).map_err(|e| e.to_string())?);
+                let name = portable_name(root, &path)?;
+                files.insert(name, fs::read(&path).map_err(|e| e.to_string())?);
             }
         }
     }
@@ -83,20 +104,10 @@ pub fn check_static_accessor(
     Ok(())
 }
 
-/// Trusted parent setup for a child validator. The caller keeps the returned
-/// catalog alive until that child has exited; other fixtures get no variables.
-pub fn prepare_environment(
-    directory: &Path,
-    command: &mut Command,
-) -> Result<Option<DecoyCatalog>, String> {
-    let oracle = fs::read(directory.join("expected.json")).map_err(|e| e.to_string())?;
-    let oracle: Value =
-        serde_json::from_slice(&oracle).map_err(|e| format!("invalid expected.json: {e}"))?;
-    if oracle.get("hostile_catalog_environment") != Some(&json!(true)) {
-        return Ok(None);
-    }
-    let root = std::env::temp_dir().join(format!("clouddialect-decoy-{}", uuid::Uuid::new_v4()));
-    let decoy = DecoyCatalog(root.clone());
+/// Trusted setup, in a child of its own. It never writes into a directory that
+/// exists already.
+pub fn write_decoy_catalog(root: &Path) -> Result<(), String> {
+    fs::create_dir(root).map_err(|e| format!("decoy catalog {}: {e}", root.display()))?;
     for (name, mut bytes) in catalog_files(&repository_catalog())? {
         if name.starts_with("schemas/") {
             bytes = rejecting_schema(&name, &bytes)?;
@@ -105,10 +116,32 @@ pub fn prepare_environment(
         fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
         fs::write(path, bytes).map_err(|e| e.to_string())?;
     }
-    for variable in CATALOG_VARIABLES {
-        command.env(variable, &root);
+    Ok(())
+}
+
+/// Runs one fixture. `child` starts this program again to do one job on a path:
+/// "fixture" validates, and "decoy" first writes a catalog that the validator's
+/// environment then names, if the oracle asks for it. A parent cannot stop work
+/// of its own, so both are children, and one time limit covers the two.
+pub fn run_fixture(
+    directory: &Path,
+    limit: Duration,
+    child: impl Fn(&str, &Path) -> Command,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let oracle = fs::read(directory.join("expected.json")).map_err(|e| e.to_string())?;
+    let oracle: Value =
+        serde_json::from_slice(&oracle).map_err(|e| format!("invalid expected.json: {e}"))?;
+    let name = format!("clouddialect-decoy-{}", uuid::Uuid::new_v4());
+    let decoy = DecoyCatalog(std::env::temp_dir().join(name));
+    let mut validator = child("fixture", directory);
+    if oracle.get("hostile_catalog_environment") == Some(&json!(true)) {
+        run_bounded(child("decoy", &decoy.0), started, limit)?;
+        for variable in CATALOG_VARIABLES {
+            validator.env(variable, &decoy.0);
+        }
     }
-    Ok(Some(decoy))
+    run_bounded(validator, started, limit)
 }
 
 /// Observer control: the child must see a loadable catalog that would change
@@ -613,12 +646,12 @@ fn extension_values(
     Ok(())
 }
 
-pub fn run_bounded(mut command: Command, timeout: Duration) -> Result<(), String> {
+/// Kills and reaps the child once `limit` has passed since `started`.
+pub fn run_bounded(mut command: Command, started: Instant, limit: Duration) -> Result<(), String> {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    let started = Instant::now();
     let mut child = command
         .spawn()
         .map_err(|e| format!("could not start fixture validator: {e}"))?;
@@ -646,7 +679,7 @@ pub fn run_bounded(mut command: Command, timeout: Duration) -> Result<(), String
                 return Err(format!("could not observe fixture validator: {error}"));
             }
         }
-        if started.elapsed() >= timeout {
+        if started.elapsed() >= limit {
             if let Err(error) = child.kill()
                 && child.try_wait().map_err(|e| e.to_string())?.is_none()
             {
@@ -658,7 +691,7 @@ pub fn run_bounded(mut command: Command, timeout: Duration) -> Result<(), String
                 .wait()
                 .map_err(|e| format!("fixture timeout; child reaping failed: {e}"))?;
             return Err(format!(
-                "fixture timed out after {timeout:?}; child terminated and reaped"
+                "fixture timed out after {limit:?}; child terminated and reaped"
             ));
         }
         std::thread::sleep(Duration::from_millis(10));

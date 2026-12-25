@@ -442,6 +442,8 @@ fixtures/
 
 P0-E expectation union: structural uses pass/warn/fail; semantic uses pass/fail; behavioral completeness uses deferred/evidence-complete/blocked exactly, never pass/fail normalization. Artifact-hash fixtures omit outcome and require expected_match boolean matching verify_artifact_hash. JSON fixtures declare the trusted DocumentKind; manifest selects TOML. Unsupported phase/outcome pairs and deliberately wrong expectations must fail the runner. Descriptions use substring checks; categories and phase-specific values use exact checks. No runner pass implies behavioral acceptance.
 
+**Hostile catalog variables (batch 3.2.47, 2026-12-25):** `"hostile_catalog_environment": true` is allowed only for a JSON fixture that structural validation accepts. A child process first writes a decoy catalog: the repository's catalog, with schemas that load but reject every document. The validator then starts with `CLOUDDIALECT_SCHEMA_CATALOG` and `CLOUDDIALECT_CATALOG_DIR` naming that decoy. The fixture fails unless the validator sees both variables, the catalog that each names would have rejected the input, and the embedded snapshot and `get_embedded_schema` equal the repository's catalog. One limit of five seconds covers both processes. A runner in another language has to do the same. This shows which catalog the library reads. It does not show that a process is isolated.
+
 **CI integration:** The fixture suite runs as a Cargo test (`cargo test --test conformance`) that walks the `fixtures/` directory, loads each `input.json` + `expected.json` pair, runs the appropriate validator phase, and asserts the actual output matches the expectation. Traceability: all requirements marked "Conformance fixture" as their verification method.
 
 ---
@@ -1708,6 +1710,7 @@ The conformance fixture suite maps to requirements as follows:
 | `integration/blocking-gap/unknown-evidence-mandatory-obligation` | Req 3.6, 11.4 — blocking-gap report has required fields, acceptance prevented |
 | `integration/semantic-resolution-failure/manifest-bad-contract-ref` | Req 8.3 — SemanticResult contains resolution-failure error |
 | `integration/artifact-hash-mismatch/tampered-candidate` | Req 4.6 — acceptance result reported invalid |
+| `integration/catalog/snapshot-environment-immunity` | Req 9.5 — structural validation keeps to the embedded catalog while environment variables name another |
 | `integration/offline-resolution/network-disabled` | Req 1.2, 9.1 — validation succeeds with outbound network disabled |
 | `integration/offline-resolution/unresolvable-ref` | Req 1.3, 9.3 — error identifies unresolvable URI, no partial validation |
 | `integration/offline-resolution/unresolvable-ref-in-inputs` | Req 1.3 — error identifies the unresolvable URI of a `$ref` inside a contract's `inputs` |

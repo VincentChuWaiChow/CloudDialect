@@ -2,19 +2,21 @@
 mod fixtures;
 
 use std::{
-    path::PathBuf,
+    path::Path,
     process::{Command, ExitCode},
 };
 
 fn run() -> Result<(), String> {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
-    if arguments.first().is_some_and(|arg| arg == "--fixture") {
-        if arguments.len() != 2 {
+    match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["--fixture", directory] => return fixtures::check_fixture(Path::new(directory)),
+        ["--decoy", root] => return fixtures::write_decoy_catalog(Path::new(root)),
+        ["--fixture" | "--decoy", ..] => {
             return Err("invalid internal fixture arguments".to_owned());
         }
-        return fixtures::check_fixture(&PathBuf::from(&arguments[1]));
+        _ => {}
     }
-    let mut root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let mut root = fixtures::crate_root().join("fixtures");
     let mut prefix = None;
     let mut arguments = arguments.iter();
     while let Some(argument) = arguments.next() {
@@ -31,14 +33,15 @@ fn run() -> Result<(), String> {
     }
     let selected = fixtures::discover(&root, prefix)?;
     let executable = std::env::current_exe().map_err(|e| e.to_string())?;
-    for directory in &selected {
+    let child = |job: &str, path: &Path| {
         let mut command = Command::new(&executable);
-        command.arg("--fixture").arg(directory);
-        let _decoy = fixtures::prepare_environment(directory, &mut command)
+        command.arg(format!("--{job}")).arg(path);
+        command
+    };
+    for directory in &selected {
+        fixtures::run_fixture(directory, fixtures::FIXTURE_TIMEOUT, child)
             .map_err(|e| format!("{}: {e}", directory.display()))?;
-        fixtures::run_bounded(command, fixtures::FIXTURE_TIMEOUT)
-            .map_err(|e| format!("{}: {e}", directory.display()))?;
-        println!("PASS {}", directory.strip_prefix(&root).unwrap().display());
+        println!("PASS {}", fixtures::portable_name(&root, directory)?);
     }
     println!("{} conformance fixtures passed", selected.len());
     Ok(())
