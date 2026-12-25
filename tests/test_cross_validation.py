@@ -64,7 +64,7 @@ class CrossValidationTests(unittest.TestCase):
             _, failures = self.tool.check(self.tool.schemas())
         self.assertTrue(any("TOML 1.1" in failure for failure in failures), failures)
 
-    def test_formats_are_not_more_lenient_than_rfc3339(self):
+    def test_formats_follow_rfc_3339(self):
         day = "2026-01-01T00:00:00"
         for name, value in (("date", "20260101"), ("date", "2026-W01-1"),
                             ("date-time", "2026-01-01"), ("date-time", "2026-02-30T00:00:00Z"),
@@ -74,9 +74,19 @@ class CrossValidationTests(unittest.TestCase):
                                 "+01:99", "+01:60", "-01:60", "+24:00", "-24:00", "+99:00", "+1:00", "+0100", "+01"))):
             with self.subTest(value=value):
                 self.assertFalse(self.tool.FORMATS.conforms(value, name))
-        for end in ("Z", ".123456789Z", "+00:00", "-00:00", "+23:59", "-23:59", "+05:30", "+20:00"):
+        for end in ("Z", ".123456789Z", "+00:00", "-00:00", "+23:59", "-23:59", "+05:30", "+20:00", "z"):
             with self.subTest(end=end):
                 self.assertTrue(self.tool.FORMATS.conforms(day + end, "date-time"))
+        self.assertTrue(self.tool.FORMATS.conforms(day.replace("T", "t") + "Z", "date-time"))
+        # A leap second ends a day in UTC, wherever the clock stands.
+        for value, holds in (("2016-12-31T23:59:60Z", True), ("2016-12-31T23:59:60.5z", True),
+                             ("2016-12-31T15:59:60-08:00", True), ("2017-01-01T05:29:60+05:30", True),
+                             ("0001-01-01T00:00:60+00:01", True), ("9999-12-31T23:58:60-00:01", True),
+                             ("2016-12-31T23:59:61Z", False), ("2016-12-31T23:58:60Z", False),
+                             ("2016-12-31T22:59:60Z", False), ("2016-12-31T23:59:60+01:00", False),
+                             ("2016-02-30T23:59:60Z", False)):
+            with self.subTest(value=value):
+                self.assertEqual(self.tool.FORMATS.conforms(value, "date-time"), holds)
 
 
 if __name__ == "__main__":

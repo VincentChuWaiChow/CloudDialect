@@ -18,7 +18,7 @@ suite. `date-time` verdicts come from `_date_time` below, because `jsonschema`
 has no such check without an optional package.
 """
 
-from datetime import datetime
+from datetime import date
 import json
 from pathlib import Path
 import re
@@ -56,14 +56,26 @@ DIVERGENCES = {
 TOML_1_1 = "this Python's tomllib accepts TOML 1.1; use Python 3.11 to 3.14"
 
 FORMATS = FormatChecker()
-RFC3339 = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)", re.ASCII)
+RFC3339 = re.compile(
+    r"(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):([0-5]\d):([0-5]\d|60)(?:\.\d+)?(?:Z|([+-])([01]\d|2[0-3]):([0-5]\d))",
+    re.ASCII | re.IGNORECASE,
+)
 
 
 @FORMATS.checks("date-time", raises=ValueError)
 def _date_time(value):
     if not isinstance(value, str):
         return True
-    return bool(RFC3339.fullmatch(value) and datetime.fromisoformat(value))
+    parts = RFC3339.fullmatch(value)
+    if not parts:
+        return False
+    day, hour, minute, second, sign, *offset = parts.groups()
+    date.fromisoformat(day)  # raises ValueError if there is no such day
+    if second != "60":
+        return True
+    # A leap second ends a day in UTC. Whether that day had one is not checked.
+    ahead = sum(int(number) * unit for number, unit in zip(offset, (60, 1))) if sign else 0
+    return (int(hour) * 60 + int(minute) - (-ahead if sign == "-" else ahead)) % 1440 == 1439
 
 
 def schemas():
