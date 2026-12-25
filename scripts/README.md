@@ -10,6 +10,7 @@ scripts/
       cross_validate.py
       measure-domain-coverage.py
       mutation_audit.py
+      reference_cases.py
       verify-p0.py
       verify-planning.py
     execution-isolation/
@@ -39,6 +40,19 @@ rtk proxy python3 scripts/verification/contracts-evidence-foundation/measure-dom
 from 3.15, and the already-installed developer tool `jsonschema`; without
 `jsonschema` its unit tests are skipped. It compares fixture verdicts only and is
 not a schema regression suite.
+`reference_cases.py` writes random JSON Schemas with the expected answer to Req 1.3,
+which it gets from Python's `referencing` (installed with `jsonschema`) and not from
+our code. After changing it or the catalog, run it without arguments. That rewrites
+the cases that `cargo test --test reference_cases` compares with the validator and
+with Boon. For a larger run, write other cases to a file and name it in
+`REFERENCE_CASES`:
+
+```sh
+rtk proxy python3 scripts/verification/contracts-evidence-foundation/reference_cases.py /tmp/cases.jsonl 6000 21
+cd crates/clouddialect-contracts
+REFERENCE_CASES=/tmp/cases.jsonl rtk proxy cargo test --locked --offline --test reference_cases
+```
+
 `mutation_audit.py` is the check that the tests themselves can fail. It plants
 defects against the criteria of Spec 1 tasks 2–12 and 15; its docstring names the
 two criteria that have none. Then it edits the five schemas one rule at a time:

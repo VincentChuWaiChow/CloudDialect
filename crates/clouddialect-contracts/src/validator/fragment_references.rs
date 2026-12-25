@@ -523,7 +523,7 @@ fn percent_decode(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::join;
+    use super::{external_address, join, remove_dot_segments};
 
     #[test]
     fn references_resolve_as_in_the_rfc_3986_examples() {
@@ -584,6 +584,24 @@ mod tests {
         ] {
             let address = join(base, reference);
             assert_eq!(address.as_deref(), Some(expected), "{base} {reference}");
+        }
+    }
+
+    #[test]
+    fn dot_segments_go_as_in_the_engine() {
+        let mut paths = vec!["/".to_owned()];
+        // Every path of up to ten characters from "/", "." and "a".
+        for from in 0..9841 {
+            paths.extend(["/", ".", "a"].map(|next| format!("{}{next}", paths[from])));
+        }
+        assert_eq!(paths.last().unwrap(), "/aaaaaaaaa");
+        for path in paths {
+            let ours = format!("https://a{}", remove_dot_segments(&path));
+            assert_eq!(
+                external_address(&format!("https://a{path}")),
+                Some(ours),
+                "{path}"
+            );
         }
     }
 

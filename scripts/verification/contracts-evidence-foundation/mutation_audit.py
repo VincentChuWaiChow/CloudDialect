@@ -419,6 +419,10 @@ MUST_CATCH = {
         (10, "a long place cannot use up the stack", REFERENCES, swap("place.matches('/').count() <= DEEPEST_PLACE", "true")),
         (10, "a schema is compiled once", REFERENCES, swap(".compile(reference, &mut self.compiled)", ".compile(reference, &mut Schemas::new())")),
     ],
+    ("reference_cases", "the_validator_agrees_with_two_other_implementations"): [
+        (10, "a wrong acceptance differs from them", REFERENCES, swap("schema.is_some_and(|schema| self.schemas.contains(&ptr::from_ref(schema)))", "schema.is_some()")),
+        (10, "a wrong rejection differs from them", REFERENCES, swap("if place.is_empty() || place.starts_with('/') {", "if place.starts_with('/') {")),
+    ],
     ("conformance", "integration/offline-resolution/unresolvable-ref-in-inputs"): [
         (10, "the fixture needs the reference check", STRUCTURAL, swap("if kind == DocumentKind::BehavioralContract {\n            for", "if false {\n            for")),
         (10, "the fixture needs the URI in the message", REFERENCES, swap('"{reference:?} leads to', '"A reference leads to')),

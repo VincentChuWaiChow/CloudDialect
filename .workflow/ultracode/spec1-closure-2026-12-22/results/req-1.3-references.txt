@@ -1,52 +1,65 @@
 Req 1.3: references inside a contract's inputs and outputs
-Measured on 2026-12-24 with rustc 1.97.0. The rules are in docs/compatibility-policy.md.
+Measured on 2026-12-25 with rustc 1.97.0. The rules are in docs/compatibility-policy.md.
 
-1. The final tests on the code before the change (4138e55)
-   tests/fragment_references.rs   7 of 10 fail, because the contract passes
-   tests/manifest_semantic.rs     the new test fails, because the manifest passes
-   The other three new tests check what must not be rejected, so they pass on both.
+A review of cb9131c found that a schema in a contract could take the address of a catalog
+schema, and that relative addresses were completed from an invented one. This file describes
+the corrected resolver. Commit cb9131c holds the file for the first one.
+
+1. The final tests on the resolver of cb9131c
+   tests/fragment_references.rs   7 of 13 fail, one with a stack overflow that ends the process
+   tests/catalog_loading.rs       1 of 19 fails: a catalog schema could take a dialect's address
+   tests/reference_cases.rs       147 of its 400 cases have another result
 
 2. Comparison with two other implementations
-   24,000 random schemas, each with at least one $ref among $id, $anchor,
-   $dynamicAnchor, $defs, properties, allOf and an unknown keyword. Python's
-   `referencing` 0.37.0 gave the expected answer. Two rules of ours were added to it:
-   the target must stand under a JSON Schema keyword, and a name that two schemas
-   claim leads to neither.
-                                                          schemas   validator differs
-   every reference leads to one schema                      3,915   0
-   Python resolves all, but an added rule is broken         1,585   0
-   Python cannot resolve a reference                       18,500   0
-   Boon 0.6.1, the pinned engine, was asked about the 6,782 schemas without a repeated
-   name. The validator accepts nothing that Boon rejects. It rejects 234 schemas that
-   Boon accepts, all because a target stands under an unknown keyword.
-   An earlier round found one bug: a local reference passed inside a schema whose address
-   another schema claims too. Reading the specifications found two more: a reference to an
-   anchor that two schemas claim passed, and "urn:a/../b" was not shortened. All three
-   were fixed test first. Addresses such as "HTTP:a" and "a:b" were left out of the final
-   round, because Python's urljoin does not join them as RFC 3986 says.
-   The rule about keywords does not hold for targets in the catalog, where Boon decides.
-   The five catalog schemas contain 752 values. The rule accepts 227 of them as targets,
-   and Boon accepts these and 49 more, such as "/$defs".
+   reference_cases.py in scripts/verification/contracts-evidence-foundation/ writes random
+   schemas with the answers of Python's `referencing` 0.37.0 and of the rules that our policy
+   adds, written a second time in Python. tests/reference_cases.rs checks that the validator
+   accepts the same schemas and names a value that is at fault. For each accepted one it also
+   checks that Boon 0.6.1 follows every $ref to the same schema as Python does.
+   400 cases are committed and run with the other tests. The larger run took the seeds 21 to 24:
+
+      python3 scripts/verification/contracts-evidence-foundation/reference_cases.py /tmp/21.jsonl 6000 21
+      cd crates/clouddialect-contracts
+      REFERENCE_CASES=/tmp/21.jsonl cargo test --locked --offline --test reference_cases
+
+                                                              validator differs
+   what is wrong with the schema               schemas        now     at cb9131c
+   nothing                                       9,600          0              0
+   an $id is relative without a base             1,440          0          1,440
+   an $id is not in normal form                  1,440          0          1,440
+   an $id takes a catalog or dialect address     1,440          0          1,440
+   two schemas have the same $id                 1,440          0          1,440
+   two schemas have the same anchor              1,440          0          1,440
+   a reference leads nowhere                     2,160          0             19
+   a reference leads to something else           1,440          0            460
+   a reference is not in normal form             1,200          0            488
+   $schema names an unknown dialect              1,200          0              0
+   several of these                              1,200          0            546
+   all                                          24,000          0          8,713
+
+   The comparison of 2026-12-24 found no difference in the resolver of cb9131c, because it made
+   the same mistakes. It gave Python and Boon the validator's invented base, it wrote no schema
+   with an address of the catalog or a dialect, and it counted a repeated name only where a
+   reference used it. Now nothing is taken from the validator, and every schema is read with two
+   different bases that must not matter.
 
 3. Relative paths
-   For all 797,161 texts of up to 12 characters from "a", "." and "/", the result
-   equals that of a literal transcription of the algorithm in RFC 3986, section 5.2.4.
+   A unit test compares our result with that of the engine's URL parser for all 29,524 paths of
+   up to 10 characters from "/", "." and "a". One run with all 265,720 of up to 12 found no
+   difference either.
 
 4. Cost, release build, one contract each
-   Half as many take about half as long and half the memory.
-                                              size      time    peak memory   JSON parse alone
-   100,000 local pointers                     3.32 MB   0.6 s   355 MB        249 MB
-   100,000 references into the catalog        9.06 MB   0.4 s   342 MB        253 MB
-   100,000 relative references, long base     1.24 MB   1.4 s   303 MB        218 MB
-   100,000 embedded addresses, long base      1.52 MB   1.1 s   416 MB        219 MB
+   100,000 local references                                 0.17 s
+   100,000 references into the catalog                      0.41 s
+   100,000 references into a dialect                        0.38 s
+   100,000 $schema                                          0.31 s
+   100,000 $id                                              0.25 s
+   100,000 relative $id with a base of the longest size     0.53 s
+   100,000 anchors                                          0.15 s
+   one JSON Pointer of 8 MB                                 0.08 s
 
 5. Can the tests fail?
-   103 changes were planted in the new code, one at a time. The tests first noticed 93.
-   Of the other ten, one has no effect; cases were added for the other nine, and all are
-   now noticed. 22 defects stay in mutation_audit.py. Adding them showed that the test
-   for "nothing is read from disk" proved nothing: its file was no schema, so it was
-   rejected even when it was read. It now uses a schema of the catalog.
-
-The programs for 2 to 4 and the run in 5 were temporary and are not kept.
-
-The conformance fixture was added on 2026-12-25: see batch-3.2.61.json.
+   mutation_audit.py plants 37 defects in the resolver, one at a time, and the test named for
+   each one notices it. The comparison in 2 alone notices 24 of the 35 that are meant for other
+   tests. The other 11 concern what it leaves out: repeated members, lists in place of a schema,
+   an empty $id, another catalog, the spelling of an index, cost and the text of the message.
