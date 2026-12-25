@@ -21,6 +21,18 @@ pub struct DocumentRef {
     pub format_version: String,
 }
 
+/// Creates the `id` of one new contract, evidence record or verification result (Req 6.5).
+///
+/// It is a version 4 UUID in lowercase, hyphenated form. The other 122 bits are random, so two
+/// documents sharing one is possible but vanishingly unlikely. An identifier proves nothing about
+/// who created the document.
+///
+/// # Panics
+/// If the operating system cannot supply random bytes.
+pub fn new_document_id() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
 /// An unverified digest claim. Validators must check algorithm, length and bytes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

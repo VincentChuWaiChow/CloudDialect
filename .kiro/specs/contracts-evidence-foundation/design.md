@@ -1505,6 +1505,8 @@ See Section 4.6 for the full resolution. The key design decision is that the map
 
 UUID v4 was selected for its standardization (RFC 4122), universal tooling support, and deterministic bit-layout that makes the entropy claim provable. Traceability: Requirement 6.5.
 
+**Creation (2026-12-25):** `new_document_id()` in `documents/references.rs` creates the identifier, so that producers in Rust need no scheme of their own. The random bits come from the operating system through the existing `uuid` dependency. Uniqueness is a matter of probability: among a billion documents, the chance that any two share an identifier is about 1 in 10^19.
+
 ---
 
 ## Error Taxonomy
@@ -1778,6 +1780,9 @@ pub struct ManifestValidationResult { ... }
 // Error types
 pub struct ValidatorError { ... }
 pub enum ErrorCategory { ... }
+
+// Creates the `id` of a new document (Req 6.5, DR-7)
+pub fn new_document_id() -> String;
 
 // Gap report
 pub struct BlockingGap {

@@ -214,13 +214,15 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     - `ManifestOutcome` enum: `Pass`, `Fail`.
   - No `From`/`Into` implementations between `StructuralResult`, `SemanticResult`, and `BehavioralResult` — these types are non-interchangeable (Req 8.1).
   - Design reference: Section 3.4.
-  - _Requirements: Req 8.1, Req 8.2, Req 11.1_
+  - `new_document_id() -> String` creates the identifier of a new document. Added on 2026-12-25 ([ruling D4](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)), because no task named Req 6.5.
+  - _Requirements: Req 6.5, Req 8.1, Req 8.2, Req 11.1_
 
   **Acceptance criteria:**
   - `cargo check` passes on the error module.
   - No `From` or `Into` trait implementations exist between `StructuralResult`, `SemanticResult`, and `BehavioralResult`.
   - `StructuralResult` has no field whose name contains "semantic", "behavioral", "accepted", or "correct" (Req 8.2).
   - Consumer signatures agree with P0-E; every BehavioralOutcome is non-accepting; no verification reference/empty test projection in completeness results. Type presence alone does not close BG-01.
+  - `new_document_id()` returns a lowercase, hyphenated version 4 UUID that the schemas accept, and 10,000 documents created in separate processes share none (Req 6.5).
   - Changed on 2026-12-25 ([ruling D1](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)): "projection mismatch is rejected" moved to TASK-015 of the [execution plan](../execution-isolation/tasks.md), because nothing in this crate fills the projection. With it went the last open criterion of this task.
 
 - [x] 10. Implement `validate_structural()`
@@ -670,4 +672,4 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
 - `BehavioralResult` full implementation (running independently controlled tests) is Spec2scope; Tasks14/22 implement only non-accepting completeness (`Blocked` / `EvidenceComplete`, or owner-approved `Deferred` for an invalid source or valid empty scope). Empty-scope mandatory blockers remain separate semantic diagnostics; no outcome asserts behavioral correctness or acceptance.
 - The conformance fixture runner (Task 22) must be implemented before the release tooling gate (Task 26) since `cargo test --test conformance` is part of the pre-release gate sequence.
 - All JSON Schema documents use `unevaluatedProperties: false` combined with `patternProperties` for extension fields per DDR-06.
-- UUID v4 (hyphenated lowercase) is the required identifier format for all CloudDialect JSON document `id` fields per DDR-07.
+- UUID v4 (hyphenated lowercase) is the required identifier format for all CloudDialect JSON document `id` fields per DDR-07. `new_document_id()` creates one.

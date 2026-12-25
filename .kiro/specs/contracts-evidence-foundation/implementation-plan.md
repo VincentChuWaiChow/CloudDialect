@@ -125,7 +125,7 @@ Verified declaration delivery: [EX-1 report](../../../.workflow/ultracode/execut
     - Cases: embedded/explicit snapshot; parsed Value adapter; unknown/file/HTTP URI deny; pinned-engine built-ins; both ambient overrides ignored; format assertions enabled; malformed schema maps safe errors. Target: `catalog_loading`.
     - Done: real checksum-source-matching adapter before compilation; no byte-returning stub, ambient file loader or mock-only qualified-offline claim. Estimate: 3–4h. Dependencies: 2.2.
   - [x] 2.4 Version grammar/compatibility helper
-    - Spec1: task 11 logic subset. Requirements: 6.1–6.5, 7.1–7.4.
+    - Spec1: task 11 logic subset. Requirements: 6.1–6.4, 7.1–7.4. Req 6.5, identifier creation, was listed here but never delivered in this unit; task 9 has it since 2026-12-25.
     - Owned: `src/validator/version.rs`, `tests/version_compatibility.rs`. Test-includes the exact private source; production registration in mod.rs belongs with its actual structural consumer2.5, not an unused public placeholder.
     - Cases: full SemVer suffixes; invalid leading-zero/empty IDs; supported/unsupported major; minor-newer warning; distinct pack/document/dialect spaces; safe unsupported-security-version handling. Target: `version_compatibility`.
     - Done: explicit compatibility dispositions, no implicit format fallback. Estimate: 2–3h. Dependencies: 1.2. Gates: G-VERSION, G-DEPS (version/range strategy).

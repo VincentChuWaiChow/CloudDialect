@@ -4,7 +4,7 @@
 
 This is the field-level table required by NFR-2.1 and canonical Task 25, not a
 migration acceptance decision. It covers **148 declared JSON instance paths**
-across five schemas, **40 nested TOML manifest paths**, and a **30-entry Rust API
+across five schemas, **40 nested TOML manifest paths**, and a **31-entry Rust API
 appendix**. Container declarations and conditional-only fields are included;
 shared local schema references are expanded at each consuming instance path.
 Requirement mappings identify the introducing obligation and relevant constraints,
@@ -296,7 +296,7 @@ Paths follow the actual nested Rust manifest declarations. Req 5.8/P0-B requests
 
 ## Rust API appendix: ports, results and frozen schema context
 
-These 30 named API keys supplement, rather than pretend to be fields of, a sixth JSON schema. P0-A result projections and P0-E resolution ports remain non-accepting.
+These 31 named API keys supplement, rather than pretend to be fields of, a sixth JSON schema. P0-A result projections and P0-E resolution ports remain non-accepting.
 
 | Schema | Field path | Requirement | Notes |
 |---|---|---|---|
@@ -321,6 +321,7 @@ These 30 named API keys supplement, rather than pretend to be fields of, a sixth
 | rust-api | `check_fidelity_mapping` | Req 2.3, Req 5.2, Req 8.3, Req 8.7 | P0-E explicit manifest/store/active-validator helper maps full/partial to detailed obligation fidelity; unsupported entries remain declarations and errors grant no authority. |
 | rust-api | `check_evidence_completeness` | Req 3.6, Req 8.6, Req 11.4 | P0-A/P0-E non-accepting Deferred/EvidenceComplete/Blocked projection with verification_result=None and empty test_results; gaps retain candidate/obligation/assumption text. |
 | rust-api | `verify_artifact_hash` | Req 4.2, Req 4.6 | Candidate exact-byte digest equality only; a boolean match is not provenance, origin, approval, freshness or acceptance. |
+| rust-api | `new_document_id` | Req 6.5 | Creates the `id` of one new document: a lowercase version 4 UUID with 122 random bits. It is not a registry entry and proves nothing about who created the document. |
 | rust-api | `CatalogSnapshot` | Req 1.2, Req 9.1, Req 9.4, Req 9.5 | P0-D embedded or explicitly supplied frozen indexed bytes and digest; constructor/digest is not signer admission, environment selection or network-loader authority. |
 | rust-api | `CatalogSnapshot::embedded` | Req 1.2, Req 9.1, Req 9.5 | P0-D constructs the bundled frozen snapshot; constructor success does not prove signed release provenance or actual network-disabled observation. |
 | rust-api | `CatalogSnapshot::from_parts` | Req 1.2, Req 9.4, Req 9.5 | P0-D admits explicit index/schema bytes and validates their complete local relationships; the caller still establishes trusted provenance before supplying them. |

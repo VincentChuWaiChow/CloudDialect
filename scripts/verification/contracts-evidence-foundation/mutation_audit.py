@@ -58,7 +58,9 @@ STRUCTURAL, REFERENCES, VERSION, RESERVED, MANDATORY, SEMANTIC, COMPLETENESS = (
     for name in ("structural", "fragment_references", "version", "extensions", "mandatory_extensions", "semantic", "behavioral")
 )
 LOADER, SNAPSHOT, EMBEDDED, CATALOG = (f"{CRATE}/src/schema/{name}.rs" for name in ("loader", "snapshot", "embedded", "catalog"))
-VERIFICATION, EVIDENCE, CONTRACT = (f"{CRATE}/src/documents/{name}.rs" for name in ("verification", "evidence", "behavioral_contract"))
+VERIFICATION, EVIDENCE, CONTRACT, IDENTITY = (
+    f"{CRATE}/src/documents/{name}.rs" for name in ("verification", "evidence", "behavioral_contract", "references")
+)
 MANIFEST, MANIFEST_VALIDATOR = (f"{CRATE}/src/manifest/{name}.rs" for name in ("types", "validator"))
 PHASE = f"{CRATE}/src/errors/phase.rs"
 
@@ -315,6 +317,18 @@ MUST_CATCH = {
             "test_results: Vec::new(),",
             "test_results: vec![crate::TestResult { test_id: String::new(), obligation_ids: Vec::new(), "
             "outcome: crate::TestOutcome::Pass, origin_identity: String::new(), failure_description: None }],")),
+    ],
+    ("document_identifiers", "ten_thousand_documents_from_four_processes_have_distinct_random_identifiers"): [
+        (9, "identifiers differ between processes", IDENTITY, swap("    uuid::Uuid::new_v4()", """\
+    static CREATED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let number = CREATED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    uuid::Builder::from_random_bytes(u128::from(number).to_be_bytes()).into_uuid()""")),
+        (9, "identifiers have 122 random bits", IDENTITY, swap("    uuid::Uuid::new_v4()", """\
+    let (high, _) = uuid::Uuid::new_v4().as_u64_pair();
+    uuid::Builder::from_random_bytes((u128::from(high) << 64).to_be_bytes()).into_uuid()""")),
+    ],
+    ("document_identifiers", "a_new_identifier_is_valid_in_every_kind_of_document_that_has_one"): [
+        (9, "identifiers are lowercase", IDENTITY, swap("new_v4().to_string()", "new_v4().to_string().to_uppercase()")),
     ],
     ("structural_validation", "all_five_trusted_kinds_pass_and_round_trip_without_other_phase_claims"): [
         (10, "valid document passes", STRUCTURAL, swap("            StructuralOutcome::Pass\n        };", "            StructuralOutcome::Warn\n        };")),
