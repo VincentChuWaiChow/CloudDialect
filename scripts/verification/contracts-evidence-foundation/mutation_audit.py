@@ -338,7 +338,7 @@ MUST_CATCH = {
             "pub fn digest(&self) -> &ContentHash {\n        &self.digest", "pub fn digest(&self) -> ContentHash {\n        self.digest.clone()")),
         (9, "a new completeness outcome needs a review", VERIFICATION, swap("    EvidenceComplete,\n", "    EvidenceComplete,\n    Accepted,\n")),
     ],
-    ("document_identifiers", "ten_thousand_documents_from_four_processes_have_distinct_random_identifiers"): [
+    ("document_identifiers", "ten_thousand_identifiers_from_four_processes_are_distinct_and_random"): [
         (9, "identifiers differ between processes", IDENTITY, swap("    uuid::Uuid::new_v4()", """\
     static CREATED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let number = CREATED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

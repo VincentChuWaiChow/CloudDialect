@@ -13,7 +13,7 @@ const EACH: usize = 2_500;
 
 /// Separate processes, because within one a counter or a fixed seed would look unique.
 #[test]
-fn ten_thousand_documents_from_four_processes_have_distinct_random_identifiers() {
+fn ten_thousand_identifiers_from_four_processes_are_distinct_and_random() {
     const CHILD: &str = "CLOUDDIALECT_TEST_IDENTIFIER_CHILD";
     if std::env::var_os(CHILD).is_some() {
         for _ in 0..EACH {
@@ -26,7 +26,7 @@ fn ten_thousand_documents_from_four_processes_have_distinct_random_identifiers()
         let output = Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                "ten_thousand_documents_from_four_processes_have_distinct_random_identifiers",
+                "ten_thousand_identifiers_from_four_processes_are_distinct_and_random",
                 "--nocapture",
             ])
             .env(CHILD, "1")
