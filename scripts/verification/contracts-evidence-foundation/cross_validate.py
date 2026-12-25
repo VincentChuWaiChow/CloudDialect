@@ -38,6 +38,8 @@ DIVERGENCES = {
     # Schema-valid, rejected by a CloudDialect rule outside the schema.
     "integration/offline-resolution/unresolvable-ref":
         "instance $schema must equal the admitted URI; a schema sees only a string",
+    "integration/offline-resolution/unresolvable-ref-in-inputs":
+        "Req 1.3 resolves references inside `inputs`; the schema accepts any object there",
     "integration/version-profile/core-overflow": "version admission (valid SemVer syntax)",
     "integration/version-profile/prerelease": "version admission (valid SemVer syntax)",
     "integration/version-profile/unindexed-patch": "version admission (valid SemVer syntax)",

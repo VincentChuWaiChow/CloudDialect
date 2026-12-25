@@ -175,6 +175,27 @@ fn unresolvable_instance_schema_identifies_only_the_escaped_uri_not_other_payloa
 }
 
 #[test]
+fn nothing_else_is_validated_once_the_instance_schema_is_unresolvable() {
+    let v = validator();
+    for (kind, mut value) in documents() {
+        value["format_version"] = json!("1.1.0");
+        value["future_field"] = json!(true);
+        value["required_extensions"] = json!("wrong type");
+        value.as_object_mut().unwrap().remove("$schema");
+        let complete = validate(&v, kind, &value);
+        assert!(!complete.errors.is_empty(), "{kind:?}");
+        assert!(!complete.warnings.is_empty(), "{kind:?}");
+
+        value["$schema"] = json!("https://example.com/unknown-schema");
+        let result = validate(&v, kind, &value);
+        assert_eq!(result.outcome, O::Fail);
+        assert!(result.warnings.is_empty(), "{kind:?}");
+        assert_eq!(result.errors.len(), 1, "{kind:?}: {:?}", result.errors);
+        assert_eq!(result.errors[0].field_path.as_deref(), Some("$schema"));
+    }
+}
+
+#[test]
 fn missing_or_non_string_versions_never_guess_a_schema() {
     let v = validator();
     for bad in [None, Some(json!(null)), Some(json!(1)), Some(json!({}))] {

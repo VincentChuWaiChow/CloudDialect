@@ -340,6 +340,11 @@ MUST_CATCH = {
     ("structural_validation", "build_metadata_does_not_create_a_new_schema_uri_or_change_reported_version"): [
         (10, "build version is representable", VERSION, swap("if !version.pre.is_empty() {", "if !version.pre.is_empty() || !version.build.is_empty() {")),
     ],
+    ("structural_validation", "nothing_else_is_validated_once_the_instance_schema_is_unresolvable"): [
+        (10, "no partial validation after an unresolvable $schema", STRUCTURAL, swap(
+            '            return fail(\n                result,\n                ErrorCategory::UnresolvableReference,\n                "$schema",',
+            '            result = fail(\n                result,\n                ErrorCategory::UnresolvableReference,\n                "$schema",')),
+    ],
     ("structural_validation", "instance_schema_is_optional_but_must_equal_the_selected_admitted_uri"): [
         (10, "absent $schema passes", STRUCTURAL, swap('= parsed.get("$schema")\n', '= Some(parsed.get("$schema").unwrap_or(&Value::Null))\n')),
         (10, "mismatched $schema fails", STRUCTURAL, swap("&& uri.as_str() != Some(selected.schema_id.as_str())", "&& uri.as_str().is_none()")),
@@ -386,6 +391,10 @@ MUST_CATCH = {
     ],
     ("fragment_references", "a_hostile_fragment_costs_neither_the_stack_nor_quadratic_memory"): [
         (10, "embedded addresses stay short", REFERENCES, swap("if address.len() > LONGEST_ADDRESS {", "if address.len() > usize::MAX - 1 {")),
+    ],
+    ("conformance", "integration/offline-resolution/unresolvable-ref-in-inputs"): [
+        (10, "the fixture needs the reference check", STRUCTURAL, swap("if kind == DocumentKind::BehavioralContract {\n            for", "if false {\n            for")),
+        (10, "the fixture needs the URI in the message", REFERENCES, swap('"{reference:?} leads to', '"A reference leads to')),
     ],
     ("manifest_semantic", "a_contract_with_an_unresolvable_reference_fails_the_manifest_that_uses_it"): [
         (10, "contract references are checked", STRUCTURAL, swap("if kind == DocumentKind::BehavioralContract {\n            for", "if false {\n            for")),
