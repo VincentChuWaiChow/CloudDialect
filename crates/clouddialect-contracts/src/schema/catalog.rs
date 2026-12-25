@@ -1,7 +1,6 @@
 //! Catalog inventory/identity checks. This is neither provenance nor a schema resolver.
 
 use std::{
-    cell::Cell,
     collections::{BTreeMap, BTreeSet},
     error::Error,
     io,
@@ -166,7 +165,11 @@ impl CatalogIndex {
                 &mut paths,
                 false,
             )?;
-            check_external_resource_uri(&entry.schema_id)?;
+            if external_address(&entry.schema_id).as_ref() != Some(&entry.schema_id) {
+                return Err(invalid(
+                    "Resolver URI cannot be dispatched as an exact external resource",
+                ));
+            }
         }
         check_resource_identities(&parsed, material)?;
         Ok(parsed)
@@ -198,6 +201,13 @@ const DIALECTS: [&str; 20] = [
     "draft/2020-12/meta/unevaluated",
     "draft/2020-12/meta/validation",
 ];
+
+pub(crate) fn is_dialect(address: &str) -> bool {
+    let mut paths = DIALECT_PREFIXES
+        .iter()
+        .filter_map(|prefix| address.strip_prefix(prefix));
+    paths.any(|path| DIALECTS.contains(&path))
+}
 
 struct IdentityProbeLoader(Rc<BTreeMap<String, Value>>);
 
@@ -276,36 +286,23 @@ fn check_resource_identities(
     Ok(())
 }
 
-// Boon normalizes resource URLs and resolves its bundled meta-schemas before
-// calling UrlLoader. Do not admit an exact mapping it would silently bypass.
-struct ExactResourceProbe {
-    expected: String,
-    reached: Rc<Cell<bool>>,
-}
-
-impl UrlLoader for ExactResourceProbe {
-    fn load(&self, url: &str) -> Result<Value, Box<dyn Error>> {
-        self.reached.set(url == self.expected);
-        Err(io::Error::new(io::ErrorKind::NotFound, "Resource probe denies acquisition").into())
+/// The address that the pinned engine would have to load, in its normal form. `None` if it loads
+/// nothing: it has that dialect built in, or it cannot read the address.
+///
+/// A schema needs an address that comes back unchanged; the engine would replace any other.
+pub(crate) fn external_address(uri: &str) -> Option<String> {
+    struct LoadsNothing;
+    impl UrlLoader for LoadsNothing {
+        fn load(&self, _: &str) -> Result<Value, Box<dyn Error>> {
+            Err(io::Error::new(io::ErrorKind::NotFound, "Only the address counts").into())
+        }
     }
-}
-
-fn check_external_resource_uri(uri: &str) -> Result<(), ValidatorError> {
-    let reached = Rc::new(Cell::new(false));
     let mut compiler = Compiler::new();
-    compiler.use_loader(Box::new(ExactResourceProbe {
-        expected: uri.to_owned(),
-        reached: Rc::clone(&reached),
-    }));
-    // Only engine-owned built-ins can load here. The probe never returns or
-    // compiles caller-supplied content, and never opens files or network URLs.
-    let _ = compiler.compile(uri, &mut Schemas::new());
-    if !reached.get() {
-        return Err(invalid(
-            "Resolver URI cannot be dispatched as an exact external resource",
-        ));
+    compiler.use_loader(Box::new(LoadsNothing));
+    match compiler.compile(uri, &mut Schemas::new()) {
+        Err(CompileError::LoadUrlError { url, .. }) => Some(url),
+        _ => None,
     }
-    Ok(())
 }
 
 fn kind_name(kind: DocumentKind) -> &'static str {

@@ -1,36 +1,39 @@
 //! Req 1.3 for the two JSON Schemas that a behavioral contract holds, `inputs` and `outputs`.
 //!
-//! A reference must lead to a schema in its own field, in the catalog, or in a JSON Schema
-//! dialect that the pinned engine has built in. Nothing is fetched. Inside a field, only a value
-//! that a JSON Schema keyword marks as a schema counts: Draft 2020-12, section 9.4.2, calls other
-//! targets undefined or says not to rely on them.
+//! The policy stands in docs/compatibility-policy.md under "References in inputs and outputs". In
+//! short: a field is a JSON Schema document without an address, every address belongs to one
+//! schema, and a reference must lead to a schema in the field, in the catalog or in a JSON Schema
+//! dialect that the pinned engine has built in. Nothing is fetched.
 //!
-//! The engine only looks up the bundled schemas, and there it takes every value that is a valid
-//! schema. It never compiles a field, because it stops at its first error, skips definitions that
-//! nothing uses, refuses valid patterns that Rust cannot run, and takes quadratic time.
+//! The engine decides what an address is and looks up the schemas outside the field. It never
+//! compiles a field, because it stops at its first error, skips definitions that nothing uses,
+//! refuses valid patterns that Rust cannot run, and takes quadratic time.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt, ptr,
+    rc::Rc,
 };
 
-use boon::{Compiler, InstanceToken, Schemas};
+use boon::{CompileError, Compiler, InstanceToken, Schemas};
 use serde::{
     Deserialize, Deserializer,
     de::{MapAccess, SeqAccess, Visitor},
 };
 
 use super::structural::instance_path;
-use crate::{CatalogSnapshot, CatalogUrlLoader};
+use crate::{
+    CatalogSnapshot, CatalogUrlLoader,
+    schema::{external_address, is_dialect},
+};
 
 /// Every relative address is joined to a copy of its base, so without a limit a small document
 /// could take gigabytes. The catalog's own addresses have about 70 bytes.
 const LONGEST_ADDRESS: usize = 512;
 
-/// A contract has no address, so its relative addresses can only match each other. This stand-in
-/// has no scheme, it is deep enough to keep `/a`, `a` and `../a` apart, and its `#` keeps every
-/// `$id` from equalling it.
-const UNKNOWN_BASE: &str = "/-/-/-/-/#";
+/// `serde_json` reads no document that nests deeper, so a JSON Pointer with more steps leads
+/// nowhere. The engine recurses for each step and would overflow the stack.
+const DEEPEST_PLACE: usize = 128;
 
 /// The first problem in each field, as its path and description. A path can be as long as the
 /// document, so a list of every problem could be far longer than the document.
@@ -61,10 +64,14 @@ pub(super) fn unresolvable_references(
 /// The value at fault and what is wrong with it.
 type Problem<'a> = (&'a Node, String);
 
-fn check<'a>(field: &'a Node, bundled: &mut Bundled) -> Result<(), Problem<'a>> {
+fn check<'a, 's: 'a>(field: &'a Node, bundled: &mut Bundled<'s>) -> Result<(), Problem<'a>> {
     let mut found = Found {
-        resources: vec![(UNKNOWN_BASE.to_owned(), field)],
-        ..Found::default()
+        snapshot: bundled.snapshot,
+        schemas: BTreeSet::new(),
+        resources: vec![("".into(), field)],
+        addresses: BTreeMap::new(),
+        anchors: BTreeMap::new(),
+        references: Vec::new(),
     };
     found.walk(field, 0)?;
     for &(keyword, value, resource) in &found.references {
@@ -89,25 +96,45 @@ fn check<'a>(field: &'a Node, bundled: &mut Bundled) -> Result<(), Problem<'a>> 
 }
 
 /// The schemas that the validator brings along.
-struct Bundled {
+struct Bundled<'s> {
+    snapshot: &'s CatalogSnapshot,
     compiler: Compiler,
     compiled: Schemas,
 }
 
-impl Bundled {
-    fn new(snapshot: &CatalogSnapshot) -> Self {
+impl<'s> Bundled<'s> {
+    fn new(snapshot: &'s CatalogSnapshot) -> Self {
         let mut compiler = Compiler::new();
         compiler.use_loader(Box::new(CatalogUrlLoader::new(snapshot.clone())));
         Self {
+            snapshot,
             compiler,
             compiled: Schemas::new(),
         }
     }
 
-    fn has(&mut self, uri: &str) -> bool {
-        // The engine would look for a text without a scheme in the current directory.
-        let [scheme, ..] = split(uri);
-        !scheme.is_empty() && self.compiler.compile(uri, &mut self.compiled).is_ok()
+    fn has(&mut self, reference: &str) -> bool {
+        let (address, fragment) = reference.split_once('#').unwrap_or((reference, ""));
+        // Left alone, the engine accepts other spellings of an address, and it completes a relative
+        // one from the current directory.
+        if self.snapshot.schema_bytes(address).is_none() && !is_dialect(address) {
+            return false;
+        }
+        let Some(place) = percent_decode(fragment).filter(|place| is_marked(place)) else {
+            return false;
+        };
+        if self
+            .compiler
+            .compile(reference, &mut self.compiled)
+            .is_err()
+        {
+            return false;
+        }
+        // Up to Draft 2019-09 a list can stand in place of a schema. The engine takes it for one.
+        let first = self
+            .compiler
+            .compile(&format!("{reference}/0"), &mut self.compiled);
+        !place.starts_with('/') || matches!(first, Err(CompileError::JsonPointerNotFound(_)))
     }
 }
 
@@ -190,11 +217,7 @@ impl Node {
                     _ => None,
                 }
             }
-            Self::Array(items) => {
-                let index: usize = token.parse().ok()?;
-                // "+1" and "01" are numbers but not indices.
-                items.get(index).filter(|_| index.to_string() == token)
-            }
+            Self::Array(items) => items.get(index(token)?),
             _ => None,
         })
     }
@@ -219,28 +242,75 @@ impl Node {
     }
 }
 
-/// What a walk finds wherever Draft 2020-12 or an earlier draft puts a schema.
-#[derive(Default)]
-struct Found<'a> {
-    schemas: BTreeSet<*const Node>,
-    /// Address and top of the whole field and of every schema with its own `$id`.
-    resources: Vec<(String, &'a Node)>,
-    /// The position in `resources` that each `$id` leads to, or `None` if two schemas claim it.
-    addresses: BTreeMap<String, Option<usize>>,
-    /// The same for each anchor, by the position in `resources` that it counts for and its name.
-    anchors: BTreeMap<(usize, &'a str), Option<*const Node>>,
-    /// Keyword, value and the position in `resources` that it counts from.
-    references: Vec<(&'a str, &'a Node, usize)>,
+/// The array index that a step of a JSON Pointer gives. "+1" and "01" are numbers but not indices.
+fn index(step: &str) -> Option<usize> {
+    let index: usize = step.parse().ok()?;
+    (index.to_string() == step).then_some(index)
 }
 
-/// Two different schemas with one name leave it to neither.
-fn claim<Name: Ord, Schema: Copy + PartialEq>(
-    names: &mut BTreeMap<Name, Option<Schema>>,
-    name: Name,
-    schema: Schema,
-) {
-    let named = names.entry(name).or_insert(Some(schema));
-    *named = named.take().filter(|first| *first == schema);
+/// How a keyword of Draft 2020-12 or an earlier draft holds schemas.
+enum Holds {
+    One,
+    Named,
+    Listed,
+    OneOrListed,
+}
+
+fn holds(keyword: &str) -> Option<Holds> {
+    Some(match keyword {
+        "$defs" | "definitions" | "dependencies" | "dependentSchemas" | "patternProperties"
+        | "properties" => Holds::Named,
+        "allOf" | "anyOf" | "oneOf" | "prefixItems" => Holds::Listed,
+        "items" => Holds::OneOrListed,
+        "additionalItems"
+        | "additionalProperties"
+        | "contains"
+        | "contentSchema"
+        | "else"
+        | "if"
+        | "not"
+        | "propertyNames"
+        | "then"
+        | "unevaluatedItems"
+        | "unevaluatedProperties" => Holds::One,
+        _ => return None,
+    })
+}
+
+/// Whether keywords mark this place as a schema. Draft 2020-12, section 9.4.2, calls other targets
+/// undefined or says not to rely on them. An anchor always names a schema.
+fn is_marked(place: &str) -> bool {
+    let mut steps = place.split('/').skip(1).peekable();
+    while let Some(keyword) = steps.next() {
+        let marked = match holds(keyword) {
+            Some(Holds::One) => true,
+            Some(Holds::Named) => steps.next().is_some(),
+            Some(Holds::Listed) => steps.next().and_then(index).is_some(),
+            Some(Holds::OneOrListed) => {
+                steps.next_if(|step| index(step).is_some());
+                true
+            }
+            None => false,
+        };
+        if !marked {
+            return false;
+        }
+    }
+    place.matches('/').count() <= DEEPEST_PLACE
+}
+
+/// What a walk finds in a field, wherever a keyword puts a schema.
+struct Found<'a> {
+    snapshot: &'a CatalogSnapshot,
+    schemas: BTreeSet<*const Node>,
+    /// Address and top of the field itself, which has none, and of each schema with its own `$id`.
+    resources: Vec<(Rc<str>, &'a Node)>,
+    /// The position in `resources` that each `$id` leads to.
+    addresses: BTreeMap<Rc<str>, usize>,
+    /// The schema that each anchor names, by the position in `resources` that it counts for.
+    anchors: BTreeMap<(usize, &'a str), &'a Node>,
+    /// Keyword, value and the position in `resources` that it counts from.
+    references: Vec<(&'a str, &'a Node, usize)>,
 }
 
 impl<'a> Found<'a> {
@@ -251,69 +321,58 @@ impl<'a> Found<'a> {
         let Node::Object(members) = schema else {
             return Ok(());
         };
-        match members.get("$id").map(Vec::as_slice) {
-            Some([value @ Node::Text(id)]) => {
+        for keyword in ["$id", "$anchor", "$dynamicAnchor"] {
+            let (value, text) = match members.get(keyword).map(Vec::as_slice) {
+                Some([value @ Node::Text(text)]) => (value, text.as_str()),
+                Some([_, second, ..]) => {
+                    let problem = format!("A schema with more than one {keyword} is ambiguous");
+                    return Err((second, problem));
+                }
+                _ => continue,
+            };
+            let mut anchor = text;
+            if keyword == "$id" {
                 // Up to Draft 7, `$id` can also hold an anchor.
-                let (uri, anchor) = id.split_once('#').unwrap_or((id, ""));
-                if !uri.is_empty() {
-                    let address = join(&self.resources[resource].0, uri);
-                    if address.len() > LONGEST_ADDRESS {
-                        let problem =
-                            format!("$id gives an address of more than {LONGEST_ADDRESS} bytes");
-                        return Err((value, problem));
-                    }
+                let (uri, after) = text.split_once('#').unwrap_or((text, ""));
+                anchor = after;
+                if !uri.is_empty() || anchor.is_empty() {
+                    let address = self.new_address(text, uri, resource);
+                    let address: Rc<str> = address.map_err(|problem| (value, problem))?.into();
                     resource = self.resources.len();
-                    claim(&mut self.addresses, address.clone(), resource);
+                    self.addresses.insert(address.clone(), resource);
                     self.resources.push((address, schema));
                 }
-                claim(&mut self.anchors, (resource, anchor), schema);
             }
-            Some([_, second, ..]) => {
-                let problem = "A schema with more than one $id gives its references no single base";
-                return Err((second, problem.to_owned()));
-            }
-            _ => {}
-        }
-        for name in ["$anchor", "$dynamicAnchor"] {
-            if let Some([Node::Text(anchor)]) = members.get(name).map(Vec::as_slice) {
-                claim(&mut self.anchors, (resource, anchor), schema);
+            if !anchor.is_empty()
+                && let Some(other) = self.anchors.insert((resource, anchor), schema)
+                && !ptr::eq(other, schema)
+            {
+                let problem = format!("{anchor:?} already names another schema of this address");
+                return Err((value, problem));
             }
         }
         for (keyword, values) in members {
             for value in values {
-                match (keyword.as_str(), value) {
-                    ("$ref" | "$dynamicRef" | "$recursiveRef" | "$schema", _) => {
-                        self.references.push((keyword, value, resource));
-                    }
-                    (
-                        "$defs" | "definitions" | "dependencies" | "dependentSchemas"
-                        | "patternProperties" | "properties",
-                        Node::Object(named),
-                    ) => {
+                if matches!(
+                    keyword.as_str(),
+                    "$ref" | "$dynamicRef" | "$recursiveRef" | "$schema"
+                ) {
+                    self.references.push((keyword, value, resource));
+                }
+                match (holds(keyword), value) {
+                    (Some(Holds::Named), Node::Object(named)) => {
                         for schema in named.values().flatten() {
                             self.walk(schema, resource)?;
                         }
                     }
-                    ("allOf" | "anyOf" | "items" | "oneOf" | "prefixItems", Node::Array(list)) => {
+                    (Some(Holds::Listed | Holds::OneOrListed), Node::Array(list)) => {
                         for schema in list {
                             self.walk(schema, resource)?;
                         }
                     }
-                    (
-                        "additionalItems"
-                        | "additionalProperties"
-                        | "contains"
-                        | "contentSchema"
-                        | "else"
-                        | "if"
-                        | "items"
-                        | "not"
-                        | "propertyNames"
-                        | "then"
-                        | "unevaluatedItems"
-                        | "unevaluatedProperties",
-                        schema,
-                    ) => self.walk(schema, resource)?,
+                    (Some(Holds::One | Holds::OneOrListed), schema) => {
+                        self.walk(schema, resource)?;
+                    }
                     _ => {}
                 }
             }
@@ -321,24 +380,57 @@ impl<'a> Found<'a> {
         Ok(())
     }
 
-    fn resolves(&self, reference: &str, resource: usize, bundled: &mut Bundled) -> bool {
-        let (uri, place) = reference.split_once('#').unwrap_or((reference, ""));
-        let address = join(&self.resources[resource].0, uri);
-        let target = match self.addresses.get(&address) {
-            Some(Some(target)) => *target,
-            Some(None) => return false,
-            // The field itself has no address, so it is not in the list.
-            None if uri.is_empty() => resource,
-            None => return bundled.has(&format!("{address}#{place}")),
+    /// The address that an `$id` gives, or why it cannot give one. No other schema that a field
+    /// can see may have it, and it has one spelling, so that two schemas cannot hide that they
+    /// share it.
+    fn new_address(&self, id: &str, uri: &str, resource: usize) -> Result<String, String> {
+        let Some(address) = join(&self.resources[resource].0, uri) else {
+            return Err(format!(
+                "{id:?} is a relative address, and no $id around it has a host that could complete it"
+            ));
         };
-        let Some(place) = percent_decode(place) else {
+        if address.len() > LONGEST_ADDRESS {
+            return Err(format!(
+                "$id gives an address of more than {LONGEST_ADDRESS} bytes"
+            ));
+        }
+        if self.addresses.contains_key(address.as_str()) {
+            return Err(format!(
+                "{address:?} is already the address of another schema in this field"
+            ));
+        }
+        match external_address(&address) {
+            Some(normal) if normal != address => Err(format!(
+                "The address of this $id must be written {normal:?}"
+            )),
+            Some(_) if self.snapshot.schema_bytes(&address).is_none() => Ok(address),
+            _ => Err(format!(
+                "{address:?} belongs to the bundled catalog or to a built-in JSON Schema dialect, or it is not an address"
+            )),
+        }
+    }
+
+    fn resolves(&self, reference: &str, resource: usize, bundled: &mut Bundled) -> bool {
+        let (uri, fragment) = reference.split_once('#').unwrap_or((reference, ""));
+        let target = if uri.is_empty() {
+            resource
+        } else {
+            let Some(address) = join(&self.resources[resource].0, uri) else {
+                return false;
+            };
+            match self.addresses.get(address.as_str()) {
+                Some(target) => *target,
+                None => return bundled.has(&format!("{address}#{fragment}")),
+            }
+        };
+        let Some(place) = percent_decode(fragment) else {
             return false;
         };
         if place.is_empty() || place.starts_with('/') {
             let schema = self.resources[target].1.at(&place);
             schema.is_some_and(|schema| self.schemas.contains(&ptr::from_ref(schema)))
         } else {
-            matches!(self.anchors.get(&(target, &place)), Some(Some(_)))
+            self.anchors.contains_key(&(target, &place))
         }
     }
 }
@@ -362,45 +454,43 @@ fn split(uri: &str) -> [&str; 4] {
     [scheme, authority, path, query]
 }
 
-/// Resolves a URI reference against a base, as RFC 3986 section 5.2 does. Neither has a fragment.
-/// The `url` crate cannot join to a base without a scheme, and this crate does not depend on it.
-fn join(base: &str, reference: &str) -> String {
-    let [base_scheme, base_authority, base_path, base_query] = split(base);
+/// The absolute address that a URI reference gives. Neither text has a fragment. An absolute one
+/// stays as it is. A relative one is completed as in RFC 3986, section 5.2.2, if the base has a
+/// host; otherwise there is no base, or one that implementations read differently.
+fn join(base: &str, reference: &str) -> Option<String> {
     let [scheme, authority, path, query] = split(reference);
     if !scheme.is_empty() {
-        let path = remove_dot_segments(path);
-        return format!("{scheme}{authority}{path}{query}");
+        return Some(reference.to_owned());
+    }
+    let [base_scheme, base_authority, base_path, base_query] = split(base);
+    if base_authority.is_empty() {
+        return None;
     }
     if !authority.is_empty() {
         let path = remove_dot_segments(path);
-        return format!("{base_scheme}{authority}{path}{query}");
+        return Some(format!("{base_scheme}{authority}{path}{query}"));
     }
     if path.is_empty() {
         let query = if query.is_empty() { base_query } else { query };
-        return format!("{base_scheme}{base_authority}{base_path}{query}");
+        return Some(format!("{base_scheme}{base_authority}{base_path}{query}"));
     }
-    let directory = match base_path.rfind('/') {
-        _ if path.starts_with('/') => "",
-        Some(end) => &base_path[..=end],
-        None if base_authority.is_empty() => "",
-        None => "/",
+    let path = if path.starts_with('/') {
+        remove_dot_segments(path)
+    } else {
+        let directory = base_path.rfind('/').map_or("/", |last| &base_path[..=last]);
+        remove_dot_segments(&format!("{directory}{path}"))
     };
-    let path = remove_dot_segments(&format!("{directory}{path}"));
-    format!("{base_scheme}{base_authority}{path}{query}")
+    Some(format!("{base_scheme}{base_authority}{path}{query}"))
 }
 
-/// RFC 3986 section 5.2.4.
+/// RFC 3986, section 5.2.4, for a path that is empty or starts with a slash.
 fn remove_dot_segments(path: &str) -> String {
     let mut kept = Vec::new();
-    for segment in path.split('/') {
+    for segment in path.split('/').skip(1) {
         match segment {
             "." => {}
-            ".." if kept.is_empty() => {}
             ".." => {
                 kept.pop();
-                if kept.is_empty() {
-                    kept.push(""); // What follows keeps its slash.
-                }
             }
             _ => kept.push(segment),
         }
@@ -408,7 +498,7 @@ fn remove_dot_segments(path: &str) -> String {
     if path.ends_with("/.") || path.ends_with("/..") {
         kept.push("");
     }
-    kept.join("/")
+    kept.iter().map(|segment| format!("/{segment}")).collect()
 }
 
 /// Decodes `%XX`. A stray `%` stays as it is, as in the engine.
@@ -477,27 +567,33 @@ mod tests {
             ("g?y/../x", "http://a/b/c/g?y/../x"),
             ("http:g", "http:g"),
         ] {
-            assert_eq!(join("http://a/b/c/d;p?q", reference), expected);
+            let address = join("http://a/b/c/d;p?q", reference);
+            assert_eq!(address.as_deref(), Some(expected), "{reference}");
         }
-        // The two examples of section 5.2.4, then cases that follow from its steps.
+        // The first example of section 5.2.4, then cases that follow from section 5.2.
         for (base, reference, expected) in [
             ("http://a", "/a/b/c/./../../g", "http://a/a/g"),
-            ("urn:a", "urn:mid/content=5/../6", "urn:mid/6"),
-            ("urn:a", "g", "urn:g"),
-            ("urn:a", "../g", "urn:g"),
-            ("urn:a/b", "../g", "urn:/g"),
-            ("urn:a/b", "..", "urn:/"),
-            ("urn:a", "..", "urn:"),
             ("http://a", "g", "http://a/g"),
             ("http://a?q", "", "http://a?q"),
-            ("/a/b", "../../g?y", "/g?y"),
+            ("http://a/b//c", "../g", "http://a/b/g"),
             ("http://a/b", "//g/h/../i", "http://g/i"),
             // Only a scheme before the colon makes a reference absolute.
             ("http://a/b", "a+b-c.1:d", "a+b-c.1:d"),
             ("http://a/b", "c/d:e", "http://a/c/d:e"),
             ("http://a/b", "1c:d", "http://a/1c:d"),
         ] {
-            assert_eq!(join(base, reference), expected, "{base} {reference}");
+            let address = join(base, reference);
+            assert_eq!(address.as_deref(), Some(expected), "{base} {reference}");
+        }
+    }
+
+    #[test]
+    fn a_relative_reference_needs_a_base_with_a_host() {
+        for base in ["", "urn:a", "urn:a/b", "a:/b"] {
+            for reference in ["g", "/g", "../g", "?y", "", "."] {
+                assert_eq!(join(base, reference), None, "{base} {reference}");
+            }
+            assert_eq!(join(base, "a:b/../c").as_deref(), Some("a:b/../c"));
         }
     }
 }

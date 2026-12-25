@@ -73,8 +73,8 @@ acceptance through a warning or an optional extension.
 - An explicit admitted schema URI must match the trusted kind/version selection.
   There is no environment, filesystem or network fallback. Unknown mandatory
   extension semantics block separately, even after structural success.
-- A reference in a contract's `inputs` or `outputs` must lead to a schema that the
-  validator knows ([rules](#references-in-inputs-and-outputs)).
+- A reference in a contract's `inputs` or `outputs` must lead to exactly one schema that
+  the validator knows ([rules](#references-in-inputs-and-outputs)).
 
 Full SemVer syntax remains representable in documents and manifests; grammar
 validity is not a support promise. Structural/semantic success and
@@ -82,40 +82,69 @@ EvidenceComplete/Deferred are all non-accepting.
 
 ### References in inputs and outputs
 
-Both fields of a behavioral contract hold a JSON Schema. The contract fails with
-`unresolvable-reference`, and is not validated any further, if a `$ref`,
-`$dynamicRef`, `$recursiveRef` or `$schema` in one of them leads to none of these:
+Both fields of a behavioral contract hold a JSON Schema. The validator reads each one as
+a schema document of its own that has no address. This section alone defines which schema
+a reference in it means. It follows JSON Schema Draft 2020-12 and applies whatever
+`$schema` the field names.
 
-- a schema in the same field, reached by JSON Pointer, anchor or embedded `$id`.
-  This does not count for `$schema`, because a field cannot supply its own dialect;
-- a schema in the catalog in use;
-- a JSON Schema dialect that the validator has built in: Draft 4, 6, 7, 2019-09
-  or 2020-12.
+A contract that breaks one of these rules fails with `unresolvable-reference` and is not
+validated any further. The error names one problem per field and where it stands. A
+manifest that refers to such a contract fails semantic validation. Nothing is fetched.
 
-The error names one such reference per field and where it stands. Nothing is
-fetched. A manifest that refers to such a contract fails semantic validation too.
+**What counts as a schema.** The field itself, and every value that a keyword of Draft 4
+to 2020-12 puts in a schema's place, such as those below `properties`, `$defs`, `allOf`
+and `items`. All other values are plain data, for example in `const`, `enum`, `default`,
+`examples` and unknown keywords, as in extension payloads and in `configuration`. A
+`$id`, `$ref` or `$schema` means nothing there.
 
-Some references fail although a value stands where they point:
+**An address or anchor names one schema.** This holds even if nothing refers to it.
 
-- The target is in the same field, but not under a JSON Schema keyword. Draft 2020-12
-  calls such targets undefined or says not to rely on them, so
-  `#/components/schemas/Address` fails and `#/$defs/Address` passes. In a catalog
-  schema or a dialect, every value that is itself a valid schema can be a target.
-- Two schemas claim the target's address or anchor, or a member on the way to it is
-  repeated. A schema with two `$id` members fails even if nothing refers to it.
-- The target is known only by `id`, the Draft 4 form of `$id`.
-- The reference spells the address of an `$id` differently. Relative addresses are
-  resolved first, but `HTTPS://` does not match `https://`.
+- An `$id` must give an absolute address, by itself or together with an `$id` around it
+  that has a host. Nothing else could complete `"$id": "address.json"`: the field has no
+  address, and implementations differ in what they assume instead.
+- Two schemas in a field cannot have the same address. Nor can a schema take an address
+  of the catalog in use or of a built-in dialect, even as an exact copy.
+- An `$id` address must be in normal form: `https://example.com/a`, not
+  `HTTPS://example.com/a`. The error shows the form to use. The limit is 512 bytes.
+- Two schemas under one address cannot have the same anchor. An anchor is an `$anchor`, a
+  `$dynamicAnchor` or, as up to Draft 7, what follows `#` in an `$id`.
+- A schema cannot have two members named `$id`, `$anchor` or `$dynamicAnchor`.
 
-An `$id` that gives an address of more than 512 bytes fails as well.
+`inputs` and `outputs` are separate documents. Both may use an address, and nothing checks
+that it then names the same schema.
 
-Nothing else in the two fields is checked: a contract can pass although its `inputs`
-is not a valid JSON Schema. `$ref` and `$schema` are plain data, and are ignored, in
-`const`, `enum`, `default`, `examples` and unknown keywords, as they are in extension
-payloads and in `configuration`.
+Use addresses on a host that you control. A later catalog can take any address under
+`https://schemas.clouddialect.io/`, and a contract that already uses it would then fail.
 
-This rule was added before the first release. After one, making it stricter would be
-a breaking change; making it more lenient would not.
+**A reference must lead to a schema.** For `$ref`, `$dynamicRef` and `$recursiveRef` it
+stands in one of these places. A field cannot supply its own dialect, so for `$schema`
+only the last two count.
+
+- The same field, by JSON Pointer, anchor or `$id`.
+- The catalog in use. An `$id` inside one of its schemas counts only in that schema.
+- A JSON Schema dialect that the validator has built in: Draft 4, 6, 7, 2019-09 or
+  2020-12. Each is known under `http` and `https`.
+
+The reference is read like this:
+
+- A relative one is completed from the nearest `$id` around it (RFC 3986, section 5.2.2).
+  An absolute one stays as written. The result must equal the address character for
+  character.
+- A JSON Pointer must end at a schema as defined above, in the catalog and the dialects
+  too: `#/$defs/Address` passes and `#/components/schemas/Address` fails. It leads nowhere
+  if a member on its way is repeated.
+- `id`, the Draft 4 form of `$id`, gives no address.
+
+**Nothing else is checked.** A contract can pass although its `inputs` is not a valid JSON
+Schema.
+
+The rules on addresses, anchors and targets come from sections 8.2.1, 8.2.2, 9.1.2 and
+9.4.2 of the [Draft 2020-12 core specification](https://json-schema.org/draft/2020-12/json-schema-core).
+It requires absolute addresses, recommends an error if schemas compete for one, and leaves
+repeated anchors and targets that are no schemas undefined.
+
+These rules were added before the first release. After one, making them stricter would be
+a breaking change; making them more lenient would not.
 
 ## Support window and end of life
 

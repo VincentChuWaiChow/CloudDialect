@@ -154,6 +154,7 @@ PAYLOAD_CLEARS = """\
 MAJOR = "unsupported-major-version {declared:?}; see {COMPATIBILITY}"
 READ_VARIABLE = '        let _ = std::env::var_os("CLOUDDIALECT_CATALOG_DIR");\n'
 DUPLICATES = "    if !uris.insert(uri) || !paths.insert(path) {"
+SPELLING = "if self.snapshot.schema_bytes(address).is_none() && !is_dialect(address) {"
 SCHEMA_FIELD = '#[serde(rename = "$schema", skip_serializing_if = "Option::is_none")]'
 
 # (test target, test that must fail): [(task, criterion, file, defect)]
@@ -360,41 +361,63 @@ MUST_CATCH = {
         (10, "missing version is never guessed", STRUCTURAL, swap("= result.format_version.clone() else {", '= result.format_version.clone().or(Some("1.0.0".to_owned())) else {')),
     ],
     ("fragment_references", "a_reference_that_leads_nowhere_is_rejected_by_name"): [
-        (10, "$ref is read", REFERENCES, swap('("$ref" | ', "(")),
-        (10, "$dynamicRef is read", REFERENCES, swap('| "$dynamicRef" ', "")),
-        (10, "$recursiveRef is read", REFERENCES, swap('| "$recursiveRef" ', "")),
-        (10, "$schema is read", REFERENCES, swap(' | "$schema", _)', ", _)")),
+        (10, "$ref is read", REFERENCES, swap('"$ref" | "$dynamicRef"', '"$dynamicRef"')),
+        (10, "$dynamicRef is read", REFERENCES, swap(' | "$dynamicRef" | ', " | ")),
+        (10, "$recursiveRef is read", REFERENCES, swap('"$recursiveRef" | "$schema"', '"$schema"')),
+        (10, "$schema is read", REFERENCES, swap('"$recursiveRef" | "$schema"', '"$recursiveRef"')),
         (10, "a field supplies no dialect", REFERENCES, swap('if keyword == "$schema" {', "if false {")),
-        (10, "nothing is read from disk", REFERENCES, swap("        compiler.use_loader(Box::new(CatalogUrlLoader::new(snapshot.clone())));\n", "        let _ = snapshot;\n")),
-        (10, "the target is a schema", REFERENCES, swap("schema.is_some_and(|schema| self.schemas.contains(&ptr::from_ref(schema)))", "schema.is_some()")),
-        (10, "two schemas share no address", REFERENCES, swap("Some(None) => return false,", "Some(None) => return true,")),
-        (10, "two schemas share no anchor", REFERENCES, swap("Some(Some(_)))", "Some(_))")),
-        (10, "an unknown base is not the root", REFERENCES, swap('"/-/-/-/-/#"', '"/#"')),
+        (10, "the target in a field is a schema", REFERENCES, swap("schema.is_some_and(|schema| self.schemas.contains(&ptr::from_ref(schema)))", "schema.is_some()")),
+        (10, "the target outside a field is a schema", REFERENCES, swap("            None => false,\n", "            None => true,\n")),
+        (10, "a list outside a field is no schema", REFERENCES, swap("        !place.starts_with('/') ||", "        true ||")),
+        (10, "a catalog address has one spelling", REFERENCES, swap(SPELLING, "if false {")),
+        (10, "a dialect address has one spelling", REFERENCES, swap("!is_dialect(address)", "external_address(address).is_some()")),
+        (10, "an absolute reference stays as written", REFERENCES, swap(
+            "return Some(reference.to_owned());", 'return Some(format!("{scheme}{authority}{}{query}", remove_dot_segments(path)));')),
     ],
     ("fragment_references", "a_reference_is_found_wherever_json_schema_puts_a_schema"): [
-        (10, "named schemas are searched", REFERENCES, swap('"$defs" | ', "")),
-        (10, "listed schemas are searched", REFERENCES, swap('| "prefixItems"', "")),
-        (10, "a single schema is searched", REFERENCES, swap('| "contentSchema"', "")),
+        (10, "named schemas are searched", REFERENCES, swap('"$defs" | "definitions"', '"definitions"')),
+        (10, "listed schemas are searched", REFERENCES, swap(' | "prefixItems"', "")),
+        (10, "a list of items is searched", REFERENCES, swap('"items" => Holds::OneOrListed', '"items" => Holds::One')),
+        (10, "a single schema is searched", REFERENCES, swap('        | "contentSchema"\n', "")),
     ],
     ("fragment_references", "a_reference_that_leads_to_a_known_schema_is_accepted"): [
-        (10, "bundled schemas are known", REFERENCES, swap("self.compiler.compile(uri, &mut self.compiled).is_ok()", "false")),
-        (10, "an address counts from its base", REFERENCES, swap('bundled.has(&format!("{address}#{place}"))', "bundled.has(reference)")),
+        (10, "bundled schemas are known", REFERENCES, swap(".is_err()\n        {", ".is_ok()\n        {")),
+        (10, "an address counts from its base", REFERENCES, swap('bundled.has(&format!("{address}#{fragment}"))', "bundled.has(reference)")),
+    ],
+    ("fragment_references", "a_field_cannot_take_an_address_that_every_schema_can_see"): [
+        (10, "no field takes a catalog address", REFERENCES, swap("Some(_) if self.snapshot.schema_bytes(&address).is_none() =>", "Some(_) =>")),
+        (10, "no field takes a dialect address", REFERENCES, swap("            _ => Err(format!(", "            None => Ok(address),\n            _ => Err(format!(")),
+    ],
+    ("fragment_references", "two_schemas_of_a_field_share_no_name"): [
+        (10, "two schemas share no address", REFERENCES, swap("if self.addresses.contains_key(address.as_str()) {", "if false {")),
+        (10, "an empty $id repeats the address around it", REFERENCES, swap("if !uri.is_empty() || anchor.is_empty() {", "if !uri.is_empty() {")),
+        (10, "two schemas share no anchor", REFERENCES, swap("&& !ptr::eq(other, schema)", "&& !ptr::eq(other, schema)\n                && false")),
+    ],
+    ("fragment_references", "an_id_gives_an_absolute_address_in_normal_form"): [
+        (10, "no base is made up", REFERENCES, swap('vec![("".into(), field)]', 'vec![("https://contract.invalid/".into(), field)]')),
+        (10, "a base has a host", REFERENCES, swap("if base_authority.is_empty() {", "if base_scheme.is_empty() {")),
+        (10, "an embedded address has one spelling", REFERENCES, swap("Some(normal) if normal != address =>", "Some(normal) if false && normal != address =>")),
+        (10, "an address is never read", CATALOG, swap("compiler.use_loader(Box::new(LoadsNothing));", "let _ = LoadsNothing;")),
     ],
     ("fragment_references", "a_member_that_json_schema_does_not_read_as_a_reference_stays_opaque"): [
-        (10, "plain data is not searched", REFERENCES, swap('| "contentSchema"', '| "contentSchema"\n                        | "default"')),
+        (10, "plain data is not searched", REFERENCES, swap('        | "contentSchema"\n', '        | "contentSchema"\n        | "default"\n')),
     ],
     ("fragment_references", "repeated_members_cannot_hide_a_reference"): [
         (10, "repeated member hides no reference", REFERENCES, swap("members.entry(name).or_default().push(value);", "members.insert(name, vec![value]);")),
+        (10, "a repeated anchor is ambiguous", REFERENCES, swap("Some([_, second, ..]) => {", 'Some([_, second, ..]) if keyword == "$id" => {')),
     ],
     ("fragment_references", "nothing_else_is_validated_once_a_reference_fails"): [
         (10, "no partial validation after a bad reference", STRUCTURAL, swap("            if result.outcome == StructuralOutcome::Fail {\n                return result;\n            }\n", "")),
     ],
     ("fragment_references", "the_catalog_in_use_decides_what_a_contract_may_refer_to"): [
         (10, "references use the catalog in use", REFERENCES, swap("CatalogUrlLoader::new(snapshot.clone())", "CatalogUrlLoader::new(CatalogSnapshot::embedded().unwrap_or(snapshot.clone()))")),
-        (10, "the current directory completes no address", REFERENCES, swap("!scheme.is_empty() && ", "")),
+        (10, "the current directory completes no address", REFERENCES, swap(SPELLING, "if false {")),
+        (10, "an index has one spelling", REFERENCES, swap("(index.to_string() == step).then_some(index)", "Some(index)")),
     ],
     ("fragment_references", "a_hostile_fragment_costs_neither_the_stack_nor_quadratic_memory"): [
         (10, "embedded addresses stay short", REFERENCES, swap("if address.len() > LONGEST_ADDRESS {", "if address.len() > usize::MAX - 1 {")),
+        (10, "a long place cannot use up the stack", REFERENCES, swap("place.matches('/').count() <= DEEPEST_PLACE", "true")),
+        (10, "a schema is compiled once", REFERENCES, swap(".compile(reference, &mut self.compiled)", ".compile(reference, &mut Schemas::new())")),
     ],
     ("conformance", "integration/offline-resolution/unresolvable-ref-in-inputs"): [
         (10, "the fixture needs the reference check", STRUCTURAL, swap("if kind == DocumentKind::BehavioralContract {\n            for", "if false {\n            for")),
@@ -533,7 +556,10 @@ def run(copy, target, test="", binary=None):
     if target == "conformance":
         started = "Running tests/conformance.rs" in done.stdout
         return ({test: "FAILED" if done.returncode else "ok"} if started else {}), done.stdout
-    return dict(re.findall(r"^test (.+?) \.\.\. (ok|FAILED)$", done.stdout, re.M)), done.stdout
+    results = dict(re.findall(r"^test (.+?) \.\.\. (ok|FAILED)$", done.stdout, re.M))
+    # This ends the whole process, so the test itself reports nothing.
+    overflowed = re.findall(r"^thread '(.+?)' .*has overflowed its stack$", done.stdout, re.M)
+    return {**results, **dict.fromkeys(overflowed, "FAILED")}, done.stdout
 
 
 def judge(copy, case, binary):
@@ -548,7 +574,7 @@ def judge(copy, case, binary):
     if "ok" in states:
         return {**row, "status": "survived"}
     name = re.escape(test)
-    found = re.search(rf"'{name}'[^\n]* panicked at (.+\n.*)|{name}: (.+)|(Test compiled successfully.*)", output)
+    found = re.search(rf"'{name}'[^\n]* (?:panicked at (.+\n.*)|has (overflowed its stack))|{name}: (.+)|(Test compiled successfully.*)", output)
     reason = " ".join(next(filter(None, found.groups())).split())[:300] if found else ""
     return {**row, "status": "killed", "reason": reason}
 
