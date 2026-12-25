@@ -2,9 +2,11 @@
 """Write random TOML with the verdict of Python's `tomllib`, which reads TOML 1.0 (NFR-1.2).
 
     toml_cases.py [FILE COUNT SEED]
+    toml_cases.py FILE DIRECTORY
 
 Without arguments it rewrites the committed cases. Each line holds a `text`, which is TOML 1.1,
-and `toml_1_0`: whether it is TOML 1.0 too, as every second one is.
+and `toml_1_0`: whether it is TOML 1.0 too, as every second one is. With a directory, such as
+that of the official test suite, each .toml file in it becomes a case instead.
 crates/clouddialect-contracts/tests/manifest_validation.rs puts each text into a manifest and
 compares the verdicts. This script reads neither the Rust code nor its output.
 
@@ -14,6 +16,7 @@ From Python 3.15 `tomllib` also reads TOML 1.1, so the script stops there.
 import json
 from pathlib import Path
 import random
+import re
 import sys
 import tomllib
 
@@ -98,11 +101,24 @@ def cases(count, seed):
             yield json.dumps({"text": text, "toml_1_0": wanted}, ensure_ascii=False)
 
 
+def documents(directory):
+    """The files of a directory, with their tables moved below the one that a manifest has for them."""
+    for path in sorted(directory.rglob("*.toml")):
+        try:
+            text = path.read_bytes().decode()
+        except UnicodeDecodeError:  # no TOML, and JSON cannot hold it
+            continue
+        text = re.sub(r"(?m)^([ \t]*\[\[?)", r"\1x.probe.", text)
+        verdict = is_toml_1_0(f"[x.probe]\n{text}\n")
+        yield json.dumps({"text": text, "toml_1_0": verdict}, ensure_ascii=False)
+
+
 def main():
     if is_toml_1_0("a = {b = 1,}"):
         sys.exit("this Python's tomllib reads TOML 1.1; use Python 3.11 to 3.14")
-    file, count, seed = sys.argv[1:] or (COMMITTED, COUNT, SEED)
-    Path(file).write_text("".join(f"{case}\n" for case in cases(int(count), int(seed))), encoding="utf-8")
+    file, *source = sys.argv[1:] or (COMMITTED, COUNT, SEED)
+    lines = documents(Path(*source)) if len(source) == 1 else cases(*map(int, source))
+    Path(file).write_text("".join(f"{case}\n" for case in lines), encoding="utf-8")
 
 
 if __name__ == "__main__":
