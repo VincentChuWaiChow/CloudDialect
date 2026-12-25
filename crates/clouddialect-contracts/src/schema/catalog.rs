@@ -202,11 +202,19 @@ const DIALECTS: [&str; 20] = [
     "draft/2020-12/meta/validation",
 ];
 
+pub(crate) fn dialect_addresses() -> impl Iterator<Item = String> {
+    DIALECT_PREFIXES
+        .iter()
+        .flat_map(|prefix| DIALECTS.map(|path| format!("{prefix}{path}")))
+}
+
+/// Whether this is the address of such a document, and always of the same one: the address with
+/// no version means the newest dialect.
 pub(crate) fn is_dialect(address: &str) -> bool {
     let mut paths = DIALECT_PREFIXES
         .iter()
         .filter_map(|prefix| address.strip_prefix(prefix));
-    paths.any(|path| DIALECTS.contains(&path))
+    paths.any(|path| path != "schema" && DIALECTS.contains(&path))
 }
 
 struct IdentityProbeLoader(Rc<BTreeMap<String, Value>>);
@@ -237,10 +245,7 @@ fn check_resource_identities(
             .map(|(uri, path)| Ok((uri.clone(), parse_json(&material[path])?)))
             .collect::<Result<BTreeMap<_, _>, ValidatorError>>()?,
     );
-    let dialects: Vec<_> = DIALECT_PREFIXES
-        .iter()
-        .flat_map(|prefix| DIALECTS.map(|path| format!("{prefix}{path}")))
-        .collect();
+    let dialects: Vec<_> = dialect_addresses().collect();
     for (uri, original) in resources.iter() {
         let mut probe = original.clone();
         let Some(object) = probe.as_object_mut() else {
@@ -291,20 +296,25 @@ fn check_resource_identities(
     Ok(())
 }
 
+/// The pinned engine with nothing but its built-in dialects. Left alone, it would read files.
+pub(crate) fn engine_without_catalog() -> Compiler {
+    struct LoadsNothing;
+    impl UrlLoader for LoadsNothing {
+        fn load(&self, _: &str) -> Result<Value, Box<dyn Error>> {
+            Err(io::Error::new(io::ErrorKind::NotFound, "Not a built-in dialect").into())
+        }
+    }
+    let mut compiler = Compiler::new();
+    compiler.use_loader(Box::new(LoadsNothing));
+    compiler
+}
+
 /// The address that the pinned engine would have to load, in its normal form. `None` if it loads
 /// nothing: it has that dialect built in, or it cannot read the address.
 ///
 /// A schema needs an address that comes back unchanged; the engine would replace any other.
 pub(crate) fn external_address(uri: &str) -> Option<String> {
-    struct LoadsNothing;
-    impl UrlLoader for LoadsNothing {
-        fn load(&self, _: &str) -> Result<Value, Box<dyn Error>> {
-            Err(io::Error::new(io::ErrorKind::NotFound, "Only the address counts").into())
-        }
-    }
-    let mut compiler = Compiler::new();
-    compiler.use_loader(Box::new(LoadsNothing));
-    match compiler.compile(uri, &mut Schemas::new()) {
+    match engine_without_catalog().compile(uri, &mut Schemas::new()) {
         Err(CompileError::LoadUrlError { url, .. }) => Some(url),
         _ => None,
     }

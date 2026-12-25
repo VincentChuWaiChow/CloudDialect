@@ -75,21 +75,20 @@ impl CatalogSnapshot {
         &self.index.schemas
     }
 
+    /// The URI and the bytes of every indexed application and support schema.
+    pub(crate) fn schemas(&self) -> impl Iterator<Item = (&str, &[u8])> {
+        let application = self.index.schemas.iter();
+        let support = self.index.resolver_resources.iter();
+        application
+            .map(|entry| (&entry.schema_id, &entry.catalog_path))
+            .chain(support.map(|entry| (&entry.schema_id, &entry.catalog_path)))
+            .map(|(uri, path)| (uri.as_str(), self.material[path].as_slice()))
+    }
+
     /// Return immutable bytes only for an exact indexed application/support URI.
     /// Other digest-bound material is never implicitly resolvable.
     pub fn schema_bytes(&self, uri: &str) -> Option<&[u8]> {
-        let path = self
-            .index
-            .schemas
-            .iter()
-            .map(|entry| (&entry.schema_id, &entry.catalog_path))
-            .chain(
-                self.index
-                    .resolver_resources
-                    .iter()
-                    .map(|entry| (&entry.schema_id, &entry.catalog_path)),
-            )
-            .find_map(|(id, path)| (id == uri).then_some(path))?;
-        self.material.get(path).map(Vec::as_slice)
+        self.schemas()
+            .find_map(|(id, bytes)| (id == uri).then_some(bytes))
     }
 }

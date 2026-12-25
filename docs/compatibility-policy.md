@@ -5,9 +5,10 @@
 The maintainer attests that this is a new project and approves document/catalog
 **1.0.0** and crate API **0.1.0** as the first MVP versions. This is an owner
 publication-history statement, not an independent registry audit or a release
-receipt. No publication, successor or end-of-life date is invented here. A
-[version review](../.workflow/ultracode/spec1-closure-2026-12-22/version-review.md) of
-2026-12-25 found nothing on GitHub that contradicts it and lists what was not checked.
+receipt. No publication, successor or end-of-life date is invented here. The schemas
+have stood on the public `master` branch as 1.0.0 since 2026-10-23, the day after that
+statement. Whether this counts as publication is still open
+([version review](../.workflow/ultracode/spec1-closure-2026-12-22/version-review.md#was-100-published-before)).
 
 The source-tested format profile is deliberately narrow:
 
@@ -106,12 +107,16 @@ and `items`. All other values are plain data, for example in `const`, `enum`, `d
 - An `$id` must give an absolute address, by itself or together with an `$id` around it
   that has a host. Nothing else could complete `"$id": "address.json"`: the field has no
   address, and implementations differ in what they assume instead.
+- An `$id` address must be in the normal form of the [URL Standard](https://url.spec.whatwg.org/):
+  `https://example.com/a`, not `HTTPS://example.com/a`. The error shows the form to use.
+  The limit is 512 bytes.
 - Two schemas in a field cannot have the same address. Nor can a schema take an address
   of the catalog in use or of a built-in dialect, even as an exact copy.
-- An `$id` address must be in normal form: `https://example.com/a`, not
-  `HTTPS://example.com/a`. The error shows the form to use. The limit is 512 bytes.
+- Addresses that differ only in letter case, percent-encoding or an empty query count as
+  the same. Implementations disagree on whether `https://example.com/a` and
+  `https://example.com/%61` are one address, and the normal form keeps both.
 - Two schemas under one address cannot have the same anchor. An anchor is an `$anchor`, a
-  `$dynamicAnchor` or, as up to Draft 7, what follows `#` in an `$id`.
+  `$dynamicAnchor` or, as up to Draft 7, what follows `#` in an `$id`, percent-decoded.
 - A schema cannot have two members named `$id`, `$anchor` or `$dynamicAnchor`.
 
 `inputs` and `outputs` are separate documents. Both may use an address, and nothing checks
@@ -125,30 +130,35 @@ stands in one of these places. A field cannot supply its own dialect, so for `$s
 only the last two count.
 
 - The same field, by JSON Pointer, anchor or `$id`.
-- The catalog in use. An `$id` inside one of its schemas counts only in that schema.
+- The catalog in use. An `$id` inside one of its schemas counts only in that schema, and
+  a schema that breaks one of these rules cannot be referred to.
 - A JSON Schema dialect that the validator has built in: Draft 4, 6, 7, 2019-09 or
-  2020-12. Each is known under `http` and `https`.
+  2020-12. Each is known under `http` and `https`. The address without a version,
+  `https://json-schema.org/schema`, is reserved but leads nowhere: it means whichever
+  draft is the newest.
 
 The reference is read like this:
 
 - A relative one is completed from the nearest `$id` around it (RFC 3986, section 5.2.2).
-  An absolute one stays as written. The result must equal the address character for
-  character.
+  An absolute one stays as written, and a `$schema` must be absolute. The result must
+  equal the address character for character.
 - A JSON Pointer must end at a schema as defined above, in the catalog and the dialects
-  too: `#/$defs/Address` passes and `#/components/schemas/Address` fails. It leads nowhere
-  if a member on its way is repeated.
-- `id`, the Draft 4 form of `$id`, gives no address.
+  too: `#/$defs/Address` passes and `#/components/schemas/Address` fails.
+- Nothing below a repeated member is a target, not even by its anchor or `$id`. Readers
+  keep different copies of such a member.
+- `id`, the Draft 4 form of `$id`, gives no address and no anchor.
 
 **Nothing else is checked.** A contract can pass although its `inputs` is not a valid JSON
 Schema.
 
-The rules on addresses, anchors and targets come from sections 8.2.1, 8.2.2, 9.1.2 and
-9.4.2 of the [Draft 2020-12 core specification](https://json-schema.org/draft/2020-12/json-schema-core).
+The rules on addresses, anchors and targets come from sections 8.1.1, 8.2.1, 8.2.2, 9.1.2
+and 9.4.2 of the [Draft 2020-12 core specification](https://json-schema.org/draft/2020-12/json-schema-core).
 It requires absolute addresses, recommends an error if schemas compete for one, and leaves
 repeated anchors and targets that are no schemas undefined.
 
-These rules were added before the first release. After one, making them stricter would be
-a breaking change; making them more lenient would not.
+The rules date from 2026-12-24 and 25, when the repository had no tag and no release. Once
+1.0.0 counts as published, making them stricter is a breaking change; making them more
+lenient is not.
 
 ## Support window and end of life
 

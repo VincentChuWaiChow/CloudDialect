@@ -15,9 +15,9 @@ crates/clouddialect-contracts/tests/reference_cases.rs compares the answers with
 and with Boon.
 
 Left out, because `referencing` and Python's URL functions cannot express them or differ from
-the standard: repeated members, boolean schemas, an empty `$id`, an `$id` with an anchor, empty
-path segments, dot segments after `//host`, and what only older drafts know. The Rust tests cover
-them by hand.
+the standard: repeated members, boolean schemas, an empty `$id`, an `$id` with an anchor, an empty
+query, empty path segments, dot segments after `//host`, and what only older drafts know. The Rust
+tests cover them by hand.
 """
 
 from collections import defaultdict
@@ -26,7 +26,7 @@ from pathlib import Path
 import random
 import re
 import sys
-from urllib.parse import urljoin
+from urllib.parse import unquote_to_bytes, urljoin
 
 import jsonschema_specifications
 from referencing import Registry
@@ -39,8 +39,9 @@ COMMITTED = ROOT / "crates/clouddialect-contracts/tests/support/reference_cases.
 COUNT, SEED = 400, 1
 LONGEST = 400  # A longer case is hard to read when it fails.
 SHARES = {
-    "sound": 40, "relative": 6, "respelled": 6, "taken": 6, "repeated": 6, "repeated anchor": 6,
-    "unknown dialect": 5, "leads nowhere": 9, "respelled reference": 5, "no schema": 6, "several": 5,
+    "sound": 34, "relative": 6, "respelled": 6, "taken": 6, "repeated": 6, "other spelling": 6,
+    "repeated anchor": 6, "unknown dialect": 5, "leads nowhere": 9, "respelled reference": 5,
+    "no schema": 6, "several": 5,
 }
 
 # A fragment has no address of its own. Read with two, it must mean the same.
@@ -57,12 +58,16 @@ FULL = [
     "https://example.org/a?q", "https://json-schema.org/draft/2020-12/own", "urn:example:a",
 ]
 RELATIVE = ["a", "b", "../a", "./b", "dir/", "dir/../b", "?q", "/a", "//example.com/b"]
+# Such addresses in another spelling that the URL standard leaves alone.
+TWINS = ["https://example.com/%61", "https://example.com/A", "https://example.com/dir/%61", "urn:EXAMPLE:a", "%61", "A"]
 # Such addresses in a form that the URL standard changes.
 RESPELLED = [
     "HTTPS://example.com/a", "https://EXAMPLE.com/b", "https://example.com:443/a", "https://example.com/dir/../a",
     "https://example.com", "https:example.com/b", "a b",
 ]
+NEWEST = "http://json-schema.org/schema", "https://json-schema.org/schema"  # reserved, but no schema has them
 TAKEN = [EVIDENCE, DIALECT, "http://json-schema.org/draft-07/schema", "https://json-schema.org/draft-07/schema"]
+TAKEN_TWINS = [EVIDENCE.replace("schema.json", "Schema%2Ejson"), DIALECT.replace("2020-12", "2020%2D12"), *NEWEST]
 UNKNOWN = [EVIDENCE.replace("1.0.0", "9.0.0"), "https://json-schema.org/draft/next/schema", "https://example.net/", "c", "../../b"]
 OUTSIDE = [
     EVIDENCE, f"{EVIDENCE}#/properties/claim", f"{EVIDENCE}#/properties", f"{EVIDENCE}#/properties/none", f"{EVIDENCE}#none",
@@ -103,8 +108,14 @@ def known():
     return registry.crawl()
 
 
+def identity(address):
+    """What all spellings of an address have in common."""
+    return unquote_to_bytes(address).lower()
+
+
 KNOWN = known()
 KNOWN_SCHEMAS = {id(schema) for uri in KNOWN for schema, _ in read(KNOWN[uri], uri)}
+KNOWN_IDENTITIES = {identity(uri) for uri in [*KNOWN, *NEWEST]}
 
 
 def objects(node, path=""):
@@ -140,6 +151,7 @@ def answer(fragment):
     for schema, base in readings[0]:
         for name in [None] * ("$id" in schema) + [schema[keyword] for keyword in ANCHORS if keyword in schema]:
             users[base, name].add(id(schema))
+            users[identity(base), name].add(id(schema))
     for (schema, base), (_, other) in zip(*readings):
         path = paths[id(schema)]
         if "$id" in schema:
@@ -147,7 +159,8 @@ def answer(fragment):
                 "respelled" if schema["$id"] in RESPELLED else
                 "relative" if base != other or not ABSOLUTE.match(base) else
                 "taken" if base in KNOWN else
-                "repeated" if len(users[base, None]) > 1 else None
+                "repeated" if len(users[base, None]) > 1 else
+                "other spelling" if identity(base) in KNOWN_IDENTITIES or len(users[identity(base), None]) > 1 else None
             )
             if broken:
                 faults[f"{path}/$id"] = broken
@@ -187,7 +200,7 @@ def draw(roll):
     def schema(depth):
         node = {}
         if chance(.12):
-            node["$id"] = pick(pick([FULL, RELATIVE] * 6 + [RESPELLED, TAKEN]))
+            node["$id"] = pick(pick([FULL, RELATIVE] * 6 + [TWINS] * 2 + [RESPELLED, TAKEN, TAKEN_TWINS]))
         elif depth == 3 and chance(.75):
             node["$id"] = pick(FULL)
         if chance(.17):
@@ -214,7 +227,7 @@ def draw(roll):
         if chance(.3):
             reference = pick(pick([offers] * 12 + [OUTSIDE] * 4 + [places, [pick(FULL + RELATIVE + UNKNOWN + [""]) + pick(PLACES)]]))
             if chance(.1):
-                reference = reference.replace("https:", "HTTPS:")
+                reference = reference.replace(*pick([("https:", "HTTPS:"), ("/a", "/%61")]))
             elif chance(.5):  # The short form, which counts from the base.
                 directory = base[:base.rfind("/") + 1]
                 reference = reference.removeprefix(base if reference.startswith(f"{base}#") else directory)

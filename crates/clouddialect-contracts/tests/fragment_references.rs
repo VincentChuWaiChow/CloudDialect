@@ -109,6 +109,11 @@ fn a_reference_that_leads_nowhere_is_rejected_by_name() {
         ),
         (json!({"$ref": "#missing"}), ".$ref", "#missing"),
         (
+            json!({"$ref": "#name", "$defs": {"a": {"$anchor": "n%61me"}}}),
+            ".$ref",
+            "#name",
+        ),
+        (
             json!({"$ref": "#/allOf/1", "allOf": [{}]}),
             ".$ref",
             "#/allOf/1",
@@ -275,6 +280,16 @@ fn a_reference_that_leads_nowhere_is_rejected_by_name() {
             ".$ref",
             "#/dependencies/exclusiveMaximum",
         ),
+        (
+            json!({"$ref": format!("{DIALECT}#/allOf/01")}),
+            ".$ref",
+            "#/allOf/01",
+        ),
+        (
+            json!({"$ref": format!("{DIALECT}#/allOf/+1")}),
+            ".$ref",
+            "#/allOf/+1",
+        ),
         // The validator must know a dialect already, so the document cannot supply it.
         (
             json!({"$schema": "https://example.com/own", "$defs": {"own": {"$id": "https://example.com/own"}}}),
@@ -285,6 +300,23 @@ fn a_reference_that_leads_nowhere_is_rejected_by_name() {
             json!({"$schema": "https://json-schema.org/draft/next/schema"}),
             ".$schema",
             "/next/schema",
+        ),
+        // This means the newest draft that a reader knows, so it means something else tomorrow.
+        (
+            json!({"$schema": "http://json-schema.org/schema#"}),
+            ".$schema",
+            "http://json-schema.org/schema#",
+        ),
+        (
+            json!({"$ref": "https://json-schema.org/schema"}),
+            ".$ref",
+            "https://json-schema.org/schema",
+        ),
+        // JSON Schema wants an absolute address here, so nothing completes a relative one.
+        (
+            json!({"$id": DIALECT.replace("schema", "own"), "$schema": "schema"}),
+            ".$schema",
+            "\"schema\"",
         ),
         (json!({"$ref": 5}), ".$ref", "$ref must be a string"),
         (
@@ -350,23 +382,28 @@ fn a_reference_that_leads_to_a_known_schema_is_accepted() {
             "allOf": [
                 {"$ref": "#/$defs/a~1b"}, {"$ref": "#/$defs/c~0d"}, {"$ref": "#/$defs/e%20f"},
                 {"$ref": "#/$defs/g%25h"}, {"$ref": "#/$defs/100%"}, {"$ref": "#/%24defs/%C3%A9"},
-                {"$ref": "#/$defs/~01"},
+                {"$ref": "#/$defs/%c3%a9"}, {"$ref": "#/$defs/~01"},
             ],
         }),
         json!({"$ref": "#name", "$defs": {"a": {"$anchor": "name"}}}),
         json!({"$dynamicRef": "#name", "$defs": {"a": {"$dynamicAnchor": "name"}}}),
         json!({"$ref": "#name", "definitions": {"a": {"$id": "#name"}}}),
         json!({"$ref": "#/definitions/a", "definitions": {"a": {"$id": "#name"}}}),
+        json!({"$ref": "#name", "definitions": {"a": {"$id": "#n%61me"}}}),
+        json!({"$ref": "#n%61me", "definitions": {"a": {"$id": "#n%61me"}}}),
+        json!({"$ref": "#n%2561me", "$defs": {"a": {"$anchor": "n%61me"}}}),
         // One schema may use a name twice, and another resource may use it again.
         json!({"$ref": "#name", "$anchor": "name", "$dynamicAnchor": "name"}),
         json!({"$ref": "#name", "$anchor": "name", "$defs": {"a": {"$id": "https://example.com/a", "$anchor": "name"}}}),
         json!({"$recursiveRef": "#", "$recursiveAnchor": true}),
         json!({"$ref": EVIDENCE}),
         json!({"$ref": format!("{EVIDENCE}#/properties/claim")}),
+        json!({"$ref": format!("{EVIDENCE}#/%70roperties/claim")}),
         json!({"$ref": "https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json#/properties/obligations/items"}),
         json!({"$id": EVIDENCE.replace("schema.json", "own.json"), "$ref": "schema.json#/properties/claim"}),
         json!({"$ref": "https://json-schema.org/draft/2020-12/schema"}),
         json!({"$ref": "https://json-schema.org/draft/2020-12/schema#meta"}),
+        json!({"$ref": "https://json-schema.org/draft/2020-12/schema#/%61llOf/1"}),
         json!({"$ref": "https://json-schema.org/draft/2020-12/meta/core#/$defs/anchorString"}),
         json!({"$ref": "http://json-schema.org/draft-07/schema#/properties/items/anyOf/1"}),
         json!({"$schema": EVIDENCE}),
@@ -451,6 +488,19 @@ fn a_field_cannot_take_an_address_that_every_schema_can_see() {
         assert_rejected(&validator, &whole, ".$id", address);
     }
     // Neither another spelling nor a relative `$id` gets around the rule.
+    let newest = "https://json-schema.org/schema";
+    for address in [
+        EVIDENCE.replace(".json", "%2Ejson"),
+        EVIDENCE.replace("schema.json", "Schema.json"),
+        format!("{EVIDENCE}?"),
+        DIALECT.replace("2020-12", "2020%2d12"),
+        newest.to_owned(),
+        newest.replace("https:", "http:"),
+    ] {
+        let fragment = json!({"$defs": {"a": {"$id": address}}}).to_string();
+        assert_rejected(&validator, &fragment, ".$defs.a.$id", &address);
+        assert_rejected(&validator, &fragment, ".$defs.a.$id", "belongs to");
+    }
     for (fragment, path) in [
         (
             json!({"$defs": {"a": {"$id": EVIDENCE.replace("https:", "HTTPS:")}}}),
@@ -515,8 +565,50 @@ fn two_schemas_of_a_field_share_no_name() {
             ".$defs.b.$id",
             "\"name\"",
         ),
+        (
+            json!({"definitions": {"a": {"$id": "#name"}, "b": {"$id": "#n%61me"}}}),
+            ".definitions.b.$id",
+            "\"name\"",
+        ),
+        (
+            json!({"definitions": {"a": {"$id": "#%FF"}, "b": {"$id": "#%FF"}}}),
+            ".definitions.b.$id",
+            "\"%FF\"",
+        ),
     ] {
         assert_rejected(&validator, &fragment.to_string(), path, named);
+    }
+    // Implementations disagree on whether these are two addresses or one.
+    for (one, other) in [
+        ("https://example.com/a", "https://example.com/%61"),
+        ("https://example.com/a", "https://example.com/A"),
+        ("https://example.com/%c3%a9", "https://example.com/%C3%A9"),
+        ("https://example.com/a", "https://example.com/a?"),
+        ("https://example.com/a", "https://example.com/a%3F"),
+        ("https://example.com/a?", "https://example.com/a%3F"),
+        ("https://example.com/%ff", "https://example.com/%FF"),
+        ("a://example.com/a", "a://EXAMPLE.com/a"),
+        ("urn:example:a", "urn:EXAMPLE:a"),
+    ] {
+        for (first, second) in [(one, other), (other, one)] {
+            let fragment = json!({"$defs": {"a": {"$id": first}, "b": {"$id": second}}});
+            assert_rejected(
+                &validator,
+                &fragment.to_string(),
+                ".$defs.b.$id",
+                &format!("{second:?}"),
+            );
+            // One alone is fine, and a reference must be spelled like it.
+            let alone =
+                |reference: &str| json!({"$ref": reference, "$defs": {"a": {"$id": first}}});
+            assert_accepted(&validator, &alone(first).to_string());
+            assert_rejected(
+                &validator,
+                &alone(second).to_string(),
+                ".$ref",
+                &format!("{second:?}"),
+            );
+        }
     }
     // Repeated members are two schemas as well.
     let repeated = r#"{"$defs":{"a":{"$anchor":"name"}},"$defs":{"a":{"$anchor":"name"}}}"#;
@@ -564,7 +656,7 @@ fn an_id_gives_an_absolute_address_in_normal_form() {
         assert_rejected(&validator, &fragment, ".$defs.a.$id", id);
     }
     // Implementations disagree on a relative address inside one without a host.
-    for base in ["urn:example:a", "urn:example/a", "x:/a"] {
+    for base in ["urn:example:a", "urn:example/a", "x:/a", "file:///a/b"] {
         let fragment = json!({"$id": base, "$defs": {"a": {"$id": "b"}}}).to_string();
         assert_rejected(&validator, &fragment, ".$defs.a.$id", "\"b\"");
         let fragment = json!({"$id": base, "$ref": "b"}).to_string();
@@ -596,8 +688,14 @@ fn an_id_gives_an_absolute_address_in_normal_form() {
     // An address is only a name. Nothing looks whether a schema stands there.
     let file = file_uri("../../catalog/schemas/evidence-record/1.0/schema.json");
     assert_accepted(&validator, &json!({"$id": file}).to_string());
-    let unreadable = json!({"$id": "https://"}).to_string();
-    assert_rejected(&validator, &unreadable, ".$id", "\"https://\"");
+    for id in [
+        "https://",
+        "https://example.1/a",
+        "https://example.com:99999/a",
+    ] {
+        let unreadable = json!({"$id": id}).to_string();
+        assert_rejected(&validator, &unreadable, ".$id", &format!("{id:?} is not"));
+    }
 }
 
 #[test]
@@ -675,11 +773,37 @@ fn repeated_members_cannot_hide_a_reference() {
             ".$defs.a.$ref",
             UNLISTED,
         ),
-        // Which of two equal names counts is undefined.
+        (
+            format!(r#"{{"not":{{"$ref":"{UNLISTED}"}},"not":{{}}}}"#),
+            ".not.$ref",
+            UNLISTED,
+        ),
+        // Which of two equal names counts is undefined, so nothing below one is a sure target.
         (
             r##"{"$ref":"#/$defs/a","$defs":{"a":{}},"$defs":{"a":{}}}"##.to_owned(),
             ".$ref",
             "#/$defs/a",
+        ),
+        (
+            r##"{"$ref":"#a","$defs":{"a":{"$anchor":"a"}},"$defs":{}}"##.to_owned(),
+            ".$ref",
+            "#a",
+        ),
+        (
+            r##"{"$ref":"#a","$defs":{"a":{"not":{"$anchor":"a"}},"a":{}}}"##.to_owned(),
+            ".$ref",
+            "#a",
+        ),
+        (
+            r##"{"$ref":"#a","not":{"$anchor":"a"},"not":{}}"##.to_owned(),
+            ".$ref",
+            "#a",
+        ),
+        (
+            r#"{"$ref":"https://example.com/a","allOf":[{"$id":"https://example.com/a"}],"allOf":[]}"#
+                .to_owned(),
+            ".$ref",
+            "https://example.com/a",
         ),
         (
             r#"{"$anchor":"a","$anchor":"b"}"#.to_owned(),
@@ -774,13 +898,16 @@ fn the_catalog_in_use_decides_what_a_contract_may_refer_to() {
             "$schema": "http://json-schema.org/draft-07/schema#",
             "$id": uri,
             "properties": {"city": {"type": "string"}},
-            "definitions": {"a": {"$id": nested}},
-            "dependencies": {"a": {}, "b": ["a"]},
+            "definitions": {"a": {"$id": nested, "0": {}}, "b": {"$id": "#b"}, "c": true},
+            "dependencies": {"a": {}, "b": ["a"], "c": []},
             "items": [{}, {}],
             "allOf": [{}],
+            // A valid pattern that Rust cannot run.
+            "patternProperties": {"^(?!x-)": {}},
         });
-        let bytes = schema.to_string().into_bytes();
-        material.insert(format!("support/{path}"), bytes);
+        let twice = r#""$defs":{"a":{}},"$defs":{"a":{}},"allOf""#;
+        let text = schema.to_string().replace(r#""allOf""#, twice);
+        material.insert(format!("support/{path}"), text.into_bytes());
     }
     let extended = Validator::new(
         CatalogSnapshot::from_parts(index.to_string().into_bytes(), material).unwrap(),
@@ -794,10 +921,15 @@ fn the_catalog_in_use_decides_what_a_contract_may_refer_to() {
         assert_accepted(&embedded(), &fragment);
         assert_rejected(&extended, &fragment, ".$defs.a.$id", uri);
         for place in [
+            "",
+            "#",
+            "#b",
             "#/items/1",
             "#/allOf/0",
             "#/definitions/a",
+            "#/definitions/c",
             "#/dependencies/a",
+            "#/patternProperties/^(%3F!x-)",
         ] {
             let fragment = json!({"$ref": format!("{uri}{place}")}).to_string();
             assert_accepted(&extended, &fragment);
@@ -811,6 +943,9 @@ fn the_catalog_in_use_decides_what_a_contract_may_refer_to() {
             "#/allOf",
             "#/definitions",
             "#/dependencies/b",
+            "#/dependencies/c",
+            "#/$defs/a",
+            "#a",
         ] {
             let reference = format!("{uri}{place}");
             let fragment = json!({"$ref": reference}).to_string();
