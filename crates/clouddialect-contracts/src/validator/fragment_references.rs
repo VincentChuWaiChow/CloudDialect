@@ -25,7 +25,10 @@ use serde::{
 use super::structural::instance_path;
 use crate::{
     CatalogSnapshot,
-    schema::{dialect_addresses, engine_without_catalog, external_address, is_dialect},
+    schema::{
+        dialect_addresses, engine_without_catalog, external_address, identity, is_dialect,
+        percent_decode,
+    },
 };
 
 /// Every relative address is joined to a copy of its base, so without a limit a small document
@@ -493,16 +496,6 @@ fn split_fragment(reference: &str) -> (&str, &str) {
     reference.split_once('#').unwrap_or((reference, ""))
 }
 
-/// What all spellings of an address have in common. Implementations disagree on whether the case
-/// of a letter, percent-encoding and an empty query make another address.
-fn identity(address: &str) -> Vec<u8> {
-    let mut bytes = percent_decode(address).to_ascii_lowercase();
-    while bytes.last() == Some(&b'?') {
-        bytes.pop();
-    }
-    bytes
-}
-
 /// Splits a URI without a fragment into scheme, authority, path and query, as RFC 3986 does. Each
 /// part keeps its delimiter.
 fn split(uri: &str) -> [&str; 4] {
@@ -567,26 +560,6 @@ fn remove_dot_segments(path: &str) -> String {
         kept.push("");
     }
     kept.iter().map(|segment| format!("/{segment}")).collect()
-}
-
-/// Decodes `%XX`. A stray `%` stays as it is, as in the engine.
-fn percent_decode(text: &str) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(text.len());
-    let mut rest = text.as_bytes();
-    while let [byte, tail @ ..] = rest {
-        let digit = |index: usize| {
-            tail.get(index)
-                .and_then(|digit| char::from(*digit).to_digit(16))
-        };
-        if let (b'%', Some(high), Some(low)) = (byte, digit(0), digit(1)) {
-            bytes.push(u8::try_from(high * 16 + low).expect("two hex digits"));
-            rest = &tail[2..];
-        } else {
-            bytes.push(*byte);
-            rest = tail;
-        }
-    }
-    bytes
 }
 
 #[cfg(test)]

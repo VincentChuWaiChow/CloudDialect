@@ -114,7 +114,8 @@ and `items`. All other values are plain data, for example in `const`, `enum`, `d
   of the catalog in use or of a built-in dialect, even as an exact copy.
 - Addresses that differ only in letter case, percent-encoding or an empty query count as
   the same. Implementations disagree on whether `https://example.com/a` and
-  `https://example.com/%61` are one address, and the normal form keeps both.
+  `https://example.com/%61` are one address, and the normal form keeps both. A catalog
+  that has two such addresses, or one of a built-in dialect, is refused.
 - Two schemas under one address cannot have the same anchor. An anchor is an `$anchor`, a
   `$dynamicAnchor` or, as up to Draft 7, what follows `#` in an `$id`, percent-decoded.
 - A schema cannot have two members named `$id`, `$anchor` or `$dynamicAnchor`.

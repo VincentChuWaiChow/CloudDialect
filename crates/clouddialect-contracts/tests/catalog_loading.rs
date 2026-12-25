@@ -375,6 +375,10 @@ fn normalized_builtin_aliases_and_fragment_resource_identifiers_are_rejected() {
         "https://json-schema.org/schema#",
         "https://json-schema.org/schema#/$defs/missing",
         "urn:clouddialect:test:support#fragment",
+        // The engine takes these for other addresses.
+        "https://json-schema.org/draft/2020%2D12/schema",
+        "https://json-schema.org/draft-07/Schema",
+        "https://json-schema.org/schema?",
     ] {
         assert!(false_support(uri).is_err(), "{uri}");
     }

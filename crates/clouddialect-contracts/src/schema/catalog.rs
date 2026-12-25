@@ -118,7 +118,8 @@ impl CatalogIndex {
         for path in material.keys() {
             check_path(path)?;
         }
-        let mut uris = BTreeSet::new();
+        // No other spelling of an address is free, nor is one of a built-in dialect.
+        let mut uris: BTreeSet<_> = dialect_addresses().map(|uri| identity(&uri)).collect();
         let mut paths = BTreeSet::new();
         let mut kinds = BTreeSet::new();
         for entry in &parsed.schemas {
@@ -157,6 +158,11 @@ impl CatalogIndex {
             ));
         }
         for entry in &parsed.resolver_resources {
+            if external_address(&entry.schema_id).as_ref() != Some(&entry.schema_id) {
+                return Err(invalid(
+                    "Resolver URI cannot be dispatched as an exact external resource",
+                ));
+            }
             check_resource(
                 &entry.schema_id,
                 &entry.catalog_path,
@@ -165,11 +171,6 @@ impl CatalogIndex {
                 &mut paths,
                 false,
             )?;
-            if external_address(&entry.schema_id).as_ref() != Some(&entry.schema_id) {
-                return Err(invalid(
-                    "Resolver URI cannot be dispatched as an exact external resource",
-                ));
-            }
         }
         check_resource_identities(&parsed, material)?;
         Ok(parsed)
@@ -215,6 +216,36 @@ pub(crate) fn is_dialect(address: &str) -> bool {
         .iter()
         .filter_map(|prefix| address.strip_prefix(prefix));
     paths.any(|path| path != "schema" && DIALECTS.contains(&path))
+}
+
+/// What all spellings of an address have in common. Implementations disagree on whether the case
+/// of a letter, percent-encoding and an empty query make another address.
+pub(crate) fn identity(address: &str) -> Vec<u8> {
+    let mut bytes = percent_decode(address).to_ascii_lowercase();
+    while bytes.last() == Some(&b'?') {
+        bytes.pop();
+    }
+    bytes
+}
+
+/// Decodes `%XX`. A stray `%` stays as it is, as in the engine.
+pub(crate) fn percent_decode(text: &str) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let [byte, tail @ ..] = rest {
+        let digit = |index: usize| {
+            tail.get(index)
+                .and_then(|digit| char::from(*digit).to_digit(16))
+        };
+        if let (b'%', Some(high), Some(low)) = (byte, digit(0), digit(1)) {
+            bytes.push(u8::try_from(high * 16 + low).expect("two hex digits"));
+            rest = &tail[2..];
+        } else {
+            bytes.push(*byte);
+            rest = tail;
+        }
+    }
+    bytes
 }
 
 struct IdentityProbeLoader(Rc<BTreeMap<String, Value>>);
@@ -331,15 +362,15 @@ fn kind_name(kind: DocumentKind) -> &'static str {
 }
 
 fn check_resource<'a>(
-    uri: &'a str,
+    uri: &str,
     path: &'a str,
     material: &BTreeMap<String, Vec<u8>>,
-    uris: &mut BTreeSet<&'a str>,
+    uris: &mut BTreeSet<Vec<u8>>,
     paths: &mut BTreeSet<&'a str>,
     application: bool,
 ) -> Result<(), ValidatorError> {
     check_path(path)?;
-    if !uris.insert(uri) || !paths.insert(path) {
+    if !uris.insert(identity(uri)) || !paths.insert(path) {
         return Err(invalid(
             "Catalog contains a duplicate URI or aliased material path",
         ));

@@ -114,6 +114,34 @@ fn exact_uri_uniqueness_and_path_aliasing_span_both_lists() {
     assert!(admit(&aliased, &material).is_err());
 }
 
+/// The compatibility policy counts them as one, so a catalog cannot keep two schemas there.
+#[test]
+fn another_spelling_of_an_address_is_no_other_address() {
+    let (mut index, mut material) = parts();
+    for path in ["support/a.json", "support/b.json"] {
+        material.insert(path.to_owned(), b"true".to_vec());
+    }
+    let mut admits = |one: &str, other: &str| {
+        index["resolver_resources"] = json!([
+            {"schema_id": one, "catalog_path": "support/a.json"},
+            {"schema_id": other, "catalog_path": "support/b.json"}
+        ]);
+        admit(&index, &material).is_ok()
+    };
+    let address = "https://example.test/one";
+    assert!(admits(address, "https://example.test/two"));
+    for other in [
+        "https://example.test/One",
+        "https://example.test/on%65",
+        "https://example.test/one?",
+        // The same for the address of an application schema.
+        "https://schemas.clouddialect.io/evidence-record/1.0.0/sch%65ma.json",
+    ] {
+        assert!(!admits(address, other), "{other}");
+        assert!(!admits(other, address), "{other}");
+    }
+}
+
 #[test]
 fn missing_material_and_mismatched_schema_id_fail() {
     let (index, mut material) = parts();
