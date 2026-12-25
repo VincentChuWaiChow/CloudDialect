@@ -26,6 +26,30 @@ fn embedded() -> Validator {
     Validator::new(CatalogSnapshot::embedded().unwrap())
 }
 
+/// With more schemas in the catalog, each given as its address and its text.
+fn with_schemas(schemas: &[(&str, String)]) -> Validator {
+    let mut index: Value =
+        serde_json::from_slice(include_bytes!("../../../catalog/index.json")).unwrap();
+    let base = CatalogSnapshot::embedded().unwrap();
+    let mut material: BTreeMap<String, Vec<u8>> = index["schemas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            let [uri, path] = ["schema_id", "catalog_path"].map(|key| entry[key].as_str().unwrap());
+            (path.to_owned(), base.schema_bytes(uri).unwrap().to_vec())
+        })
+        .collect();
+    let mut resources = Vec::new();
+    for (number, (uri, text)) in schemas.iter().enumerate() {
+        let path = format!("support/{number}.json");
+        resources.push(json!({"schema_id": uri, "catalog_path": path}));
+        material.insert(path, text.clone().into_bytes());
+    }
+    index["resolver_resources"] = json!(resources);
+    Validator::new(CatalogSnapshot::from_parts(index.to_string().into_bytes(), material).unwrap())
+}
+
 /// Takes the fragment as text, because `Value` cannot hold a repeated member.
 fn contract(field: &str, fragment: &str) -> String {
     let text = documents::minimal_documents()[0].1.to_string();
@@ -873,27 +897,11 @@ fn a_fragment_of_the_wrong_type_is_left_to_the_contract_schema() {
 
 #[test]
 fn the_catalog_in_use_decides_what_a_contract_may_refer_to() {
-    let mut index: Value =
-        serde_json::from_slice(include_bytes!("../../../catalog/index.json")).unwrap();
-    let base = CatalogSnapshot::embedded().unwrap();
-    let mut material: BTreeMap<String, Vec<u8>> = index["schemas"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|entry| {
-            let [uri, path] = ["schema_id", "catalog_path"].map(|key| entry[key].as_str().unwrap());
-            (path.to_owned(), base.schema_bytes(uri).unwrap().to_vec())
-        })
-        .collect();
     let here = std::env::current_dir().unwrap();
     let extra = "https://schemas.example.com/address.json";
     let local = format!("file://{}/address.json", here.display());
-    index["resolver_resources"] = json!([
-        {"schema_id": extra, "catalog_path": "support/address.json"},
-        {"schema_id": local, "catalog_path": "support/local.json"},
-    ]);
     let nested = "https://schemas.example.com/nested.json";
-    for (uri, path) in [(extra, "address.json"), (&local, "local.json")] {
+    let extended = with_schemas(&[extra, &local].map(|uri| {
         let schema = json!({
             "$schema": "http://json-schema.org/draft-07/schema#",
             "$id": uri,
@@ -906,12 +914,8 @@ fn the_catalog_in_use_decides_what_a_contract_may_refer_to() {
             "patternProperties": {"^(?!x-)": {}},
         });
         let twice = r#""$defs":{"a":{}},"$defs":{"a":{}},"allOf""#;
-        let text = schema.to_string().replace(r#""allOf""#, twice);
-        material.insert(format!("support/{path}"), text.into_bytes());
-    }
-    let extended = Validator::new(
-        CatalogSnapshot::from_parts(index.to_string().into_bytes(), material).unwrap(),
-    );
+        (uri, schema.to_string().replace(r#""allOf""#, twice))
+    }));
     for uri in [extra, &local] {
         let fragment = json!({"$ref": format!("{uri}#/properties/city")}).to_string();
         assert_accepted(&extended, &fragment);
@@ -986,17 +990,20 @@ fn a_hostile_fragment_costs_neither_the_stack_nor_quadratic_memory() {
     let longer = json!({"$id": address(513)}).to_string();
     assert_rejected(&validator, &longer, ".$id", "512");
 
-    // The engine compiles a schema once, however many references lead to it. Three attempts,
-    // because other work on this machine can slow any one of them down.
+    // A schema elsewhere is read once, however many references lead to it. Three attempts, because
+    // other work on this machine can slow any one of them down.
+    let large = "https://schemas.example.com/large.json";
+    let schema = json!({"$id": large, "allOf": vec![json!({}); 2_000]}).to_string();
+    let extended = with_schemas(&[(large, schema)]);
     let time = |reference: &str| {
         let many = json!({"allOf": vec![json!({"$ref": reference}); 500]}).to_string();
         let start = Instant::now();
-        assert_accepted(&validator, &many);
+        assert_accepted(&extended, &many);
         start.elapsed()
     };
-    for address in [EVIDENCE, DIALECT] {
+    for address in [large, DIALECT] {
         let is_quick = (0..3).any(|_| time(address) < time("#") * 7);
-        assert!(is_quick, "{address} is compiled again and again");
+        assert!(is_quick, "{address} is read again and again");
     }
 
     // The engine recurses for each step of a JSON Pointer into the catalog or a dialect.

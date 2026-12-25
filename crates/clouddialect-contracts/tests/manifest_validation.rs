@@ -608,11 +608,10 @@ g = 1"#,
 /// verdicts of Python's `tomllib`. `TOML_CASES` names another file of cases, for a larger run.
 #[test]
 fn random_toml_gets_the_verdict_of_an_independent_toml_1_0_reader() {
-    let committed = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/support/toml_cases.jsonl"
-    );
-    let file = env::var("TOML_CASES").unwrap_or_else(|_| committed.to_owned());
+    // The path that was compiled in belongs to another checkout if this one reuses its build.
+    let root = env::var("CARGO_MANIFEST_DIR").unwrap_or(env!("CARGO_MANIFEST_DIR").to_owned());
+    let committed = format!("{root}/tests/support/toml_cases.jsonl");
+    let file = env::var("TOML_CASES").unwrap_or(committed);
     let validator = validator();
     let mut seen = [0, 0];
     for line in fs::read_to_string(&file).unwrap().lines() {

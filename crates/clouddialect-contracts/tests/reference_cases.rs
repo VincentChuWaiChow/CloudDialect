@@ -14,11 +14,6 @@ use serde_json::{Value, json};
 #[path = "support/documents.rs"]
 mod documents;
 
-const COMMITTED: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/support/reference_cases.jsonl"
-);
-
 #[derive(Deserialize)]
 struct Case {
     fragment: Value,
@@ -30,7 +25,10 @@ struct Case {
 
 #[test]
 fn the_validator_agrees_with_two_other_implementations() {
-    let file = env::var("REFERENCE_CASES").unwrap_or_else(|_| COMMITTED.to_owned());
+    // The path that was compiled in belongs to another checkout if this one reuses its build.
+    let root = env::var("CARGO_MANIFEST_DIR").unwrap_or(env!("CARGO_MANIFEST_DIR").to_owned());
+    let committed = format!("{root}/tests/support/reference_cases.jsonl");
+    let file = env::var("REFERENCE_CASES").unwrap_or(committed);
     let snapshot = CatalogSnapshot::embedded().unwrap();
     let validator = Validator::new(snapshot.clone());
     let mut contract = documents::minimal_documents()[0].1.clone();

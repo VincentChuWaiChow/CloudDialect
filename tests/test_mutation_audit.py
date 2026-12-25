@@ -1,6 +1,5 @@
 """The mutation audit can judge every schema rule and keeps its copies apart and clean."""
 
-from collections import Counter
 import importlib.util
 import json
 import os
@@ -51,18 +50,30 @@ class MutationAuditTests(unittest.TestCase):
                         self.assertFalse(implied)
 
     def test_no_planted_defect_opens_a_connection_or_starts_a_process(self):
-        # The defects are compiled and run, so one may name such an interface but not call it.
-        call = re.compile(r"\b(?:net|process)::[\w:]*(?:<[^>]*>)?\(|\b(?:connect|bind|spawn|output|status)\(")
-        self.assertTrue(call.search('std::net::TcpStream::connect("127.0.0.1:9")'))
-        self.assertTrue(call.search('let run = Command::new("true"); run.spawn()'))
+        # The defects are compiled and run. Rust code gets to a network or a process only through
+        # one of these names. One defect needs such a name, so it takes a function and drops it.
+        names = re.compile(r"\b(?:net|process|os|unsafe|extern)\b")
+        dropped = "let _ = std::net::TcpStream::connect::<&str>;"
+        used = lambda source: names.search(source.replace(dropped, ""))
+        self.assertIsNone(used(dropped))
+        for source in (
+            'std::net::TcpStream::connect("127.0.0.1:9")',
+            "std::net::TcpStream::connect_timeout(&address, limit)",
+            'std::net::TcpStream::connect::<&str> ("127.0.0.1:9")',
+            'let dial = std::net::TcpStream::connect::<&str>;\ndial("127.0.0.1:9")',
+            'use std::net::ToSocketAddrs;\n"localhost:9".to_socket_addrs()',
+            'let run = std::process::Command::new("true");\nrun.spawn()',
+            "use std::os::unix::process::CommandExt;\ncommand.exec()",
+        ):
+            with self.subTest(source=source):
+                self.assertTrue(used(source))
         for (target, test), rows in self.tool.MUST_CATCH.items():
             for _, criterion, file, defect in rows:
                 if not file.endswith(".rs"):
                     continue
                 with self.subTest(target=target, criterion=criterion):
-                    before = (ROOT / file).read_text(encoding="utf-8")
-                    added = Counter(defect(before).splitlines()) - Counter(before.splitlines())
-                    self.assertIsNone(call.search("\n".join(added)))
+                    # The whole file, because a defect could use what the file has imported.
+                    self.assertIsNone(used(defect((ROOT / file).read_text(encoding="utf-8"))))
 
     @unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
     def test_a_copy_builds_in_its_own_directory_whatever_cargo_is_told(self):
@@ -95,6 +106,25 @@ class MutationAuditTests(unittest.TestCase):
                 (rules, lambda document: document.pop("rule")),
             )], copies)
         self.assertEqual([row["status"] for row in rows], ["killed", "survived", "killed"])
+
+    @unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
+    def test_a_file_that_only_has_to_compile_catches_a_defect_by_not_compiling(self):
+        source = f"{self.tool.CRATE}/src/lib.rs"
+        with tempfile.TemporaryDirectory() as folder:
+            copy, copies = Path(folder), queue.Queue()
+            copies.put(copy)
+            write(copy / self.tool.CRATE, {
+                **PROBE, "src/lib.rs": "pub fn number() -> u8 {\n    1\n}\n",
+                "signatures.rs": "pub fn check() {\n    let _: fn() -> u8 = probe::number;\n}\n",
+                "tests/uses.rs": '#[path = "../signatures.rs"]\npub mod signatures;\n\n#[test]\nfn holds() {}\n',
+            })
+            rows = self.tool.evaluate([("uses", "signatures.rs", 1, "probe", source, edit) for edit in (
+                lambda text: text.replace("u8", "u16"),  # the file no longer compiles
+                lambda text: text.replace("1", "2"),
+                lambda text: text.replace("u8", "u9"),  # nor does the library, which shows nothing
+            )], copies)
+        self.assertEqual([row["status"] for row in rows], ["killed", "survived", "invalid"])
+        self.assertIn("mismatched types", rows[0]["reason"])
 
     def test_only_tracked_files_are_copied_as_they_are_on_disk(self):
         with tempfile.TemporaryDirectory() as folder:
