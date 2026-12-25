@@ -65,11 +65,18 @@ class CrossValidationTests(unittest.TestCase):
         self.assertTrue(any("TOML 1.1" in failure for failure in failures), failures)
 
     def test_formats_are_not_more_lenient_than_rfc3339(self):
+        day = "2026-01-01T00:00:00"
         for name, value in (("date", "20260101"), ("date", "2026-W01-1"),
-                            ("date-time", "2026-01-01"), ("date-time", "2026-02-30T00:00:00Z")):
+                            ("date-time", "2026-01-01"), ("date-time", "2026-02-30T00:00:00Z"),
+                            ("date-time", "2026-01-01T24:00:00Z"), ("date-time", day),
+                            # The offset is an hour up to 23 and a minute up to 59.
+                            *(("date-time", day + offset) for offset in (
+                                "+01:99", "+01:60", "-01:60", "+24:00", "-24:00", "+99:00", "+1:00", "+0100", "+01"))):
             with self.subTest(value=value):
                 self.assertFalse(self.tool.FORMATS.conforms(value, name))
-        self.assertTrue(self.tool.FORMATS.conforms("2026-01-01T00:00:00Z", "date-time"))
+        for end in ("Z", ".123456789Z", "+00:00", "-00:00", "+23:59", "-23:59", "+05:30", "+20:00"):
+            with self.subTest(end=end):
+                self.assertTrue(self.tool.FORMATS.conforms(day + end, "date-time"))
 
 
 if __name__ == "__main__":

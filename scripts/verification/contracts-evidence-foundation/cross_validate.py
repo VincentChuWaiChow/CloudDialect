@@ -56,7 +56,7 @@ DIVERGENCES = {
 TOML_1_1 = "this Python's tomllib accepts TOML 1.1; use Python 3.11 to 3.14"
 
 FORMATS = FormatChecker()
-RFC3339 = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)", re.ASCII)
+RFC3339 = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)", re.ASCII)
 
 
 @FORMATS.checks("date-time", raises=ValueError)
