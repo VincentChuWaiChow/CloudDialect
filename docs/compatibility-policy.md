@@ -70,6 +70,8 @@ acceptance through a warning or an optional extension.
 - Unindexed same-MINOR PATCH versions, prereleases and valid core integers above
   u64 are `unsupported-version`. Malformed SemVer is a version-format error;
   an unsupported MAJOR is `unsupported-major-version`.
+- A pack manifest is TOML 1.0. Syntax that only TOML 1.1 has is `unparseable`, even if
+  the TOML library in use can read it.
 - An explicit admitted schema URI must match the trusted kind/version selection.
   There is no environment, filesystem or network fallback. Unknown mandatory
   extension semantics block separately, even after structural success.

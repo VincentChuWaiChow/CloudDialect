@@ -394,7 +394,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     ```rust
     pub fn validate_manifest(&self, toml_bytes: &[u8]) -> ManifestValidationResult
     ```
-  - Parse `toml_bytes` into `PackManifest` using the `toml` crate. If parsing fails, return `ManifestValidationResult` with `outcome: Fail` and a structural error with `category: Unparseable`.
+  - Parse `toml_bytes` into `PackManifest` using the `toml` crate. If parsing fails, return `ManifestValidationResult` with `outcome: Fail` and a structural error with `category: Unparseable`. The same holds for syntax that only TOML 1.1 has, which that crate may read (NFR-1.2, [ruling D2](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)).
   - Enforce all eight programmatic rules from design Section 3.3:
     1. `pack.id` must match the dot-separated reverse-domain-name grammar: `^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$` (Req 5.1).
     2. `pack.version`, `compatibility.catalog_min`, `compatibility.catalog_max` must parse as SemVer 2.0.0 (Req 5.1, 5.4).
@@ -411,7 +411,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     - Test: manifest with `unsupported` operation → operation is present in the parsed result (Req 5.7).
     - Test: manifest with inline contract body → `outcome: Fail` (Req 5.3).
   - Design reference: Section 3.3.
-  - _Requirements: Req 5.1, Req 5.2, Req 5.3, Req 5.4, Req 5.5, Req 5.6, Req 5.7, Req 11.3_
+  - _Requirements: Req 5.1, Req 5.2, Req 5.3, Req 5.4, Req 5.5, Req 5.6, Req 5.7, Req 11.3, NFR-1.2_
 
   **Acceptance criteria:**
   - Each of the 8 manifest validation rules has passing/failing tests; local validation does not claim external reference/fidelity checks from validate_manifest_semantic.

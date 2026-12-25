@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove that the tests behind Spec 1 tasks 2-12 and 15 can fail.
+"""Prove that the tests behind Spec 1 tasks 2-12 and 15 and the TOML 1.0 rule can fail.
 
 Each case plants one defect against one acceptance criterion in a disposable
 copy of the repository and names the test that must notice it:
@@ -512,6 +512,28 @@ MUST_CATCH = {
     ],
     ("manifest_types", "every_unconditional_core_section_is_required"): [
         (15, "missing section fails", MANIFEST, swap("    pub contracts: HashMap<String, ContractRef>,", "    #[serde(default)]\n    pub contracts: HashMap<String, ContractRef>,")),
+    ],
+    # NFR-1.2 belongs to task 16, whose other criteria are not planted here.
+    ("manifest_validation", "toml_1_1_syntax_is_unparseable_where_it_starts"): [
+        (16, "no line end in an inline table", MANIFEST_VALIDATOR, swap(r"b'#' | b'\r' | b'\n' =>", "b'#' =>")),
+        (16, "no comment in an inline table", MANIFEST_VALIDATOR, swap(r"b'#' | b'\r' | b'\n' =>", r"b'\r' | b'\n' =>")),
+        (16, "no comma at the end of an inline table", MANIFEST_VALIDATOR, swap("(table && text", "(!table && text")),
+        (16, "no escape for ESC", MANIFEST_VALIDATOR, swap(r'[r"\e", r"\x"]', r'[r"\x"]')),
+        (16, "no escape by byte", MANIFEST_VALIDATOR, swap(r'[r"\e", r"\x"]', r'[r"\e"]')),
+        (16, "no time without seconds", MANIFEST_VALIDATOR, swap("token.len() == 5", "token.len() == 4")),
+        (16, "a string may end in quotes", MANIFEST_VALIDATOR, swap('*?"""+|', '*?"""|')),
+        (16, "a literal string may end in quotes", MANIFEST_VALIDATOR, swap(".*?'''+|", ".*?'''|")),
+        (16, "the offset is that of the syntax", MANIFEST_VALIDATOR, swap("start + escape.start()", "start")),
+    ],
+    ("manifest_validation", "toml_1_0_syntax_that_resembles_toml_1_1_passes"): [
+        (16, "arrays may hold line ends anywhere", MANIFEST_VALIDATOR, swap("open.last() == Some(&b'{')", "open.contains(&b'{')")),
+        (16, "arrays may end in a comma", MANIFEST_VALIDATOR, swap("(table && text", "((table || true) && text")),
+        (16, "an escaped backslash starts no escape", MANIFEST_VALIDATOR, swap(r'r"(?s)\\."', r'r"\\[ex]"')),
+        (16, "a time offset has no seconds", MANIFEST_VALIDATOR, swap("[+-]?[0-9]{2}:", "[0-9]{2}:")),
+        (16, "comments are not syntax", MANIFEST_VALIDATOR, swap(r"|#[^\n]*|", "|#|")),
+    ],
+    ("manifest_validation", "random_toml_gets_the_verdict_of_an_independent_toml_1_0_reader"): [
+        (16, "TOML 1.1 is refused", MANIFEST_VALIDATOR, swap("= toml_1_1_syntax(text)", "= toml_1_1_syntax(text).filter(|_| false)")),
     ],
 }
 
