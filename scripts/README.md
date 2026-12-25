@@ -11,6 +11,8 @@ scripts/
       measure-domain-coverage.py
       mutation_audit.py
       reference_cases.py
+      survey_schemas.py
+      toml_cases.py
       verify-p0.py
       verify-planning.py
     execution-isolation/
@@ -40,12 +42,15 @@ rtk proxy python3 scripts/verification/contracts-evidence-foundation/measure-dom
 from 3.15, and the already-installed developer tool `jsonschema`; without
 `jsonschema` its unit tests are skipped. It compares fixture verdicts only and is
 not a schema regression suite.
-`reference_cases.py` writes random JSON Schemas with the expected answer to Req 1.3,
-which it gets from Python's `referencing` (installed with `jsonschema`) and not from
-our code. After changing it or the catalog, run it without arguments. That rewrites
-the cases that `cargo test --test reference_cases` compares with the validator and
-with Boon. For a larger run, write other cases to a file and name it in
-`REFERENCE_CASES`:
+`reference_cases.py` writes random JSON Schemas with the expected answer to Req 1.3.
+Python's `referencing` (installed with `jsonschema`) decides where a reference leads.
+The script has its own copy of the rules that only our
+[policy](../docs/compatibility-policy.md#references-in-inputs-and-outputs) has, such
+as which addresses are ambiguous. For those rules the cases show that two programs
+agree, not that the policy is right. After changing the script or the catalog, run it
+without arguments. That rewrites the cases that `cargo test --test reference_cases`
+compares with the validator and with Boon. For a larger run, write other cases to a
+file and name it in `REFERENCE_CASES`:
 
 ```sh
 rtk proxy python3 scripts/verification/contracts-evidence-foundation/reference_cases.py /tmp/cases.jsonl 6000 21
@@ -55,15 +60,21 @@ REFERENCE_CASES=/tmp/cases.jsonl rtk proxy cargo test --locked --offline --test 
 
 `toml_cases.py` does the same for NFR-1.2. It writes random TOML with the verdict of
 Python's `tomllib`, so it needs Python 3.11 to 3.14 too. `cargo test --test
-manifest_validation` reads the cases, and `TOML_CASES` names a larger file.
+manifest_validation` reads the cases, and `TOML_CASES` names a larger file. With a
+directory in place of a count and a seed, it turns the `.toml` files there into cases,
+for example those of the official TOML test suite.
+
+`survey_schemas.py DIRECTORY` shows which JSON Schemas in a directory the validator would
+refuse inside a contract, and why. Run it on real schemas before you change a rule of
+Req 1.3. It fetches nothing.
 
 `mutation_audit.py` is the check that the tests themselves can fail. It plants
 defects against the criteria of Spec 1 tasks 2–12 and 15 and against the TOML 1.0
-rule (NFR-1.2); its docstring names the one criterion that has none. Then it edits
-the five schemas one rule at a time: it deletes every rule, and it makes rules too
-generous or too strict. It works in copies of the git-tracked files under the given
+rule (NFR-1.2); its docstring names the two kinds of criteria that have none. Then it
+edits the five schemas one rule at a time: it deletes every rule, and it makes rules
+too generous or too strict. It works in copies of the git-tracked files under the given
 directory, which must not exist yet and is not removed afterwards. A run takes
-about two minutes on four cores and needs the crate's dependencies in the local
+about four minutes on four cores and needs the crate's dependencies in the local
 Cargo cache. `tests/test_mutation_audit.py` tests the script itself.
 The coverage script requires the documented compiler-matched LLVM tools and
 isolated Cargo cache under `/tmp`; it does not install dependencies or tools.
