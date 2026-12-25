@@ -366,8 +366,8 @@ The labels below retain the original full-conformance baseline, not a claim that
    - Verification method: Review of schema documentation for each document type confirming the statement is present.
    - Evidence status: `MISSING`
 
-6. THE Framework_Core SHALL keep BehavioralOutcome::Deferred, BehavioralOutcome::EvidenceComplete and BehavioralOutcome::Blocked non-accepting, with the P0-A result/reference/test projection contract and no accepting conversion from structural, semantic or evidence-completeness results.
-   - Verification method: API/fixture checks for all three outcomes, empty completeness projection, mismatched/stale verification projection and unknown/failed/skipped mandatory evidence; Spec 2 owns authenticated behavioral execution and final acceptance.
+6. THE Framework_Core SHALL keep BehavioralOutcome::Deferred, BehavioralOutcome::EvidenceComplete and BehavioralOutcome::Blocked non-accepting, with the P0-A result/reference/test projection contract and no accepting conversion from structural, semantic or evidence-completeness results. Nothing in this spec fills the projection; whoever fills it must compare it with the verification result that it refers to, which is Spec 2 TASK-015.
+   - Verification method: API/fixture checks for all three outcomes, empty completeness projection and unknown/failed/skipped mandatory evidence; Spec 2 owns authenticated behavioral execution, rejection of a mismatched/stale projection and final acceptance ([moved there on 2026-12-25](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)).
    - Evidence status: `MISSING`
 
 7. THE Validator SHALL expose separate JSON and TOML semantic entrypoints receiving the P0-E DocumentStore, with trusted explicit DocumentKind for JSON, failing on missing, ambiguous, corrupt, wrong-type or unavailable referenced records rather than consulting ambient paths or another project.

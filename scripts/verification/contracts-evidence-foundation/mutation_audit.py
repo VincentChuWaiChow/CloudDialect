@@ -8,9 +8,8 @@ copy of the repository and names the test that must notice it:
   survived  the named test passed, so the criterion is unproven
   invalid   the copy did not build, or the named test did not run
 
-Every target must first pass on the unmodified copy. Two criteria have no case:
-nothing rejects a projection mismatch (task 9), and the review of format
-migrations (task 4) is a decision, not code.
+Every target must first pass on the unmodified copy. One criterion has no case:
+the review of format migrations (task 4) is a decision, not code.
 
 It then edits the five schemas, one rule at a time. First it deletes every keyword
 and list entry. Then it makes rules too generous or too strict: a closed list

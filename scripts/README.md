@@ -55,7 +55,7 @@ REFERENCE_CASES=/tmp/cases.jsonl rtk proxy cargo test --locked --offline --test 
 
 `mutation_audit.py` is the check that the tests themselves can fail. It plants
 defects against the criteria of Spec 1 tasks 2–12 and 15; its docstring names the
-two criteria that have none. Then it edits the five schemas one rule at a time:
+one criterion that has none. Then it edits the five schemas one rule at a time:
 it deletes every rule, and it makes rules too generous or too strict. It works in
 copies of the git-tracked files under the given directory, which must not exist
 yet and is not removed afterwards. A run takes about two minutes on four cores and

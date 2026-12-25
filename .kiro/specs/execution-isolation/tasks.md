@@ -215,9 +215,10 @@ The checked supporting items under 1.1–1.6 identify what is actually delivered
 - [ ] 9. BehavioralResult completion and protected verification
   - [ ] 9.1 TASK-015 Implement trusted verification control using delivered contracts
     - Consume real Spec 1 structural/semantic/results/errors without redefining schemas; bind exact candidate/suite/configuration/policy/attempt; enforce independent observation provenance; return non-accepting obligation diagnostics and acceptance intents only.
+    - Fill `verification_result` and `test_results` of a `BehavioralResult` only from the validated verification result of the bound attempt. Before any acceptance intent, compare both with that document and refuse a mismatched or stale projection. Moved here on 2026-12-25 from Spec 1 task 9 and Req 8.6 ([ruling D1](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)); Spec 1 does not check it.
     - Files: `EXEC/src/verifier.rs`, `EXEC/tests/verifier.rs`, `EXEC/tests/fixtures/verification-cases.json`.
-    - Tests: Deferred/EvidenceComplete non-acceptance, unknown/failed/skipped/stale/missing evidence, false pass/import shadowing, assertion removal, candidate substitution, unauthorized approval; include valid positive candidate.
-    - Done criteria: actual contracts compile, all mapped outcomes are representable, every declared seeded critical defect blocked/rejected, valid reference path produces only an intent pending final commit; mocks alone cannot establish observation authenticity.
+    - Tests: Deferred/EvidenceComplete non-acceptance, unknown/failed/skipped/stale/missing evidence, false pass/import shadowing, assertion removal, candidate substitution, unauthorized approval; a projection that differs from its document in the reference, in any field of a test, or by a missing, added or reordered test, or that belongs to an earlier attempt; include valid positive candidate.
+    - Done criteria: actual contracts compile, all mapped outcomes are representable, every declared seeded critical defect blocked/rejected, no mismatched or stale projection reaches an intent, valid reference path produces only an intent pending final commit; mocks alone cannot establish observation authenticity.
     - Estimate: 4h conditional slice. Dependencies: 1.7.
     - Design: DES-008.
     - _Requirements: REQ-004, REQ-006, REQ-008, REQ-009, REQ-010_
