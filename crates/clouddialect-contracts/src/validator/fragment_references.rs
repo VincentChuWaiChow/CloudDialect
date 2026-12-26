@@ -13,7 +13,6 @@
 use std::collections::BTreeMap;
 
 use boon::{CompileError, Compiler, Schemas};
-use serde::Deserialize;
 
 use super::structural::instance_path;
 use crate::{
@@ -27,30 +26,22 @@ use crate::{
 /// The first problem in each field, as its path and description. A path can be as long as the
 /// document, so a list of every problem could be far longer than the document.
 pub(super) fn unresolvable_references(
-    document: &[u8],
+    contract: &Node,
     snapshot: &CatalogSnapshot,
 ) -> Vec<(String, String)> {
-    #[derive(Deserialize)]
-    struct Fields {
-        inputs: Option<Node>,
-        outputs: Option<Node>,
-    }
-    let Fields { inputs, outputs } =
-        serde_json::from_slice(document).expect("the caller has parsed these bytes");
     let mut bundled = Bundled {
         catalog: &CatalogSchemas::new(snapshot.schemas()),
         found: BTreeMap::new(),
         engine: engine_without_catalog(),
         compiled: Schemas::new(),
     };
-    [("inputs", inputs), ("outputs", outputs)]
+    ["/inputs", "/outputs"]
         .into_iter()
-        .filter_map(|(name, field)| {
-            let field = field?;
-            let (value, problem) = check(&field, &mut bundled).err()?;
-            let mut tokens = field.path_to(value).expect("part of the field");
+        .filter_map(|place| {
+            let (value, problem) = check(contract.at(place)?, &mut bundled).err()?;
+            let mut tokens = contract.path_to(value).expect("part of the contract");
             tokens.reverse();
-            Some((instance_path(name.to_owned(), &tokens), problem))
+            Some((instance_path(String::new(), &tokens), problem))
         })
         .collect()
 }

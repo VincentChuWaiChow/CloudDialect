@@ -9,8 +9,9 @@ use std::{
 use boon::InstanceToken;
 use serde::{
     Deserialize, Deserializer,
-    de::{MapAccess, SeqAccess, Visitor},
+    de::{Error, MapAccess, SeqAccess, Visitor},
 };
+use serde_json::Value;
 
 use super::addresses::{
     NEWEST_DRAFT, dialect_addresses, draft_of, external_address, identity, join, percent_decode,
@@ -29,8 +30,21 @@ const DEEPEST_PLACE: usize = 128;
 /// long chain would overflow the stack.
 const MOST_DIALECT_STEPS: usize = 16;
 
+/// `serde_json` puts the JSON in the text of a member with this name in place of the object around
+/// it. A `Value` would then hold what no other reader finds.
+const REPLACED_BY_ITS_TEXT: &str = "$serde_json::private::RawValue";
+
 /// The value at fault and what is wrong with it.
 pub(crate) type Problem<'a> = (&'a Node, String);
+
+/// Reads a document as it is written and as the engine sees it. Of a repeated member the engine
+/// sees the last copy. Otherwise both hold the same.
+pub(crate) fn read_json(bytes: &[u8]) -> serde_json::Result<(Node, Value)> {
+    Ok((
+        serde_json::from_slice(bytes)?,
+        serde_json::from_slice(bytes)?,
+    ))
+}
 
 /// A JSON value that keeps repeated members, so that one cannot hide another.
 pub(crate) enum Node {
@@ -52,9 +66,12 @@ impl<'de> Deserialize<'de> for Node {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Node, A::Error> {
-                let mut members = BTreeMap::<_, Vec<_>>::new();
-                while let Some((name, value)) = map.next_entry()? {
-                    members.entry(name).or_default().push(value);
+                let mut members = BTreeMap::<String, Vec<_>>::new();
+                while let Some(name) = map.next_key()? {
+                    if name == REPLACED_BY_ITS_TEXT {
+                        return Err(A::Error::custom("this member would hide JSON"));
+                    }
+                    members.entry(name).or_default().push(map.next_value()?);
                 }
                 Ok(Node::Object(members))
             }
@@ -97,7 +114,7 @@ impl<'de> Deserialize<'de> for Node {
 
 impl Node {
     /// Follows a JSON Pointer, through the last copy of a repeated member.
-    fn at(&self, pointer: &str) -> Option<&Self> {
+    pub(crate) fn at(&self, pointer: &str) -> Option<&Self> {
         let mut escapes = pointer.split('~').skip(1);
         if escapes.any(|escape| !escape.starts_with(['0', '1'])) {
             return None;

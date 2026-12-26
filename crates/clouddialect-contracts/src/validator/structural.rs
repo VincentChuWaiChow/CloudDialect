@@ -7,11 +7,11 @@ use super::{
     fragment_references::unresolvable_references,
     version::{VersionCheckResult, check_version_compatibility},
 };
-use crate::documents::RawFields;
 use crate::{
     CatalogSnapshot, CatalogUrlLoader, DocumentKind, ErrorCategory, StructuralOutcome,
     StructuralResult, ValidatorError, ValidatorWarning,
 };
+use crate::{documents::RawFields, schema::read_json};
 
 const COMPATIBILITY: &str =
     ".kiro/specs/contracts-evidence-foundation/requirements.md#requirement-7-compatibility-policy";
@@ -35,8 +35,8 @@ impl Validator {
             errors: Vec::new(),
             warnings: Vec::new(),
         };
-        let parsed: Value = match serde_json::from_slice(document) {
-            Ok(value) => value,
+        let (written, parsed) = match read_json(document) {
+            Ok(both) => both,
             Err(error) => return parse_failure(result, document, 0, error),
         };
         if !parsed.is_object() {
@@ -116,8 +116,9 @@ impl Validator {
                 },
             );
         }
-        if kind == DocumentKind::BehavioralContract {
-            for (path, problem) in unresolvable_references(document, &self.snapshot) {
+        // `written` ends here for every kind, because the engine needs memory too.
+        if let Some(contract) = (kind == DocumentKind::BehavioralContract).then_some(written) {
+            for (path, problem) in unresolvable_references(&contract, &self.snapshot) {
                 result = fail(
                     result,
                     ErrorCategory::UnresolvableReference,

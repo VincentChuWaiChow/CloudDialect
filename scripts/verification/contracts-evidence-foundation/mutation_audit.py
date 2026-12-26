@@ -299,6 +299,9 @@ MUST_CATCH = {
     ("catalog_loading", "an_unreadable_or_repeated_name_cannot_hide_a_shadowing_resource_id"): [
         (8, "no other problem hides a shadowing address", RESOURCES, swap("Err((_, problem)) => Some(problem),", "Err(_) => None,")),
     ],
+    ("catalog_loading", "no_catalog_file_can_hide_json_in_a_member_that_serde_json_replaces"): [
+        (8, "catalog files are read as they are written", CATALOG, swap("let (_, value) = read_json(bytes)", "let value = serde_json::from_slice(bytes)")),
+    ],
     ("catalog_loading", "a_catalog_schema_keeps_the_rules_of_a_contract_field"): [
         (8, "a problem with an address is a refusal", CATALOG, swap(".map_err(|problem| invalid(&problem))?;", ".ok();")),
         (8, "no catalog schema takes another spelling of a dialect address", RESOURCES, swap(
@@ -370,6 +373,11 @@ MUST_CATCH = {
     ],
     ("lib", "a_reference_in_an_admitted_catalog_has_one_meaning"): [
         (8, "a reference to other data gets two meanings", RESOURCES, swap('&& place.starts_with(b"/")', "&& false")),
+    ],
+    ("lib", "the_engine_reads_what_the_rules_have_seen"): [
+        (10, "a name that hides JSON makes the two readings differ", RESOURCES, swap(
+            "if name == REPLACED_BY_ITS_TEXT {", "if false && name == REPLACED_BY_ITS_TEXT {")),
+        (10, "the last copy of a repeated member counts", RESOURCES, swap(".push(map.next_value()?)", ".insert(0, map.next_value()?)")),
     ],
     ("catalog_loading", "library_code_names_no_network_environment_process_or_file_api"): [
         (8, "loader opens no connection", LOADER, swap(
@@ -447,6 +455,13 @@ MUST_CATCH = {
         (10, "repeated member has its position", STRUCTURAL, swap("Some((start + line_start", "Some((line_start")),
         (10, "repeated member of a side effect fails", STRUCTURAL, swap('        ("side_effects", Array(&[])),\n', "")),
         (10, "repeated member of approval evidence fails", STRUCTURAL, swap('                ("approval_evidence", Object(ARTIFACT)),\n', "")),
+    ],
+    ("structural_validation", "no_document_can_hide_json_in_a_member_that_serde_json_replaces"): [
+        (10, "a member that hides JSON fails", RESOURCES, swap("if name == REPLACED_BY_ITS_TEXT {", "if false {")),
+        (10, "it fails behind another member too", RESOURCES, swap(
+            "if name == REPLACED_BY_ITS_TEXT {", "if name == REPLACED_BY_ITS_TEXT && members.is_empty() {")),
+        (10, "the error is at its name", RESOURCES, swap(
+            "if name == REPLACED_BY_ITS_TEXT {", "if name == REPLACED_BY_ITS_TEXT && map.next_value::<Node>().is_ok() {")),
     ],
     ("structural_validation", "build_metadata_does_not_create_a_new_schema_uri_or_change_reported_version"): [
         (10, "build version is representable", VERSION, swap("if !version.pre.is_empty() {", "if !version.pre.is_empty() || !version.build.is_empty() {")),
@@ -535,7 +550,8 @@ MUST_CATCH = {
         (10, "plain data is not searched", RESOURCES, swap('"additionalProperties" | "not"', '"additionalProperties" | "default" | "not"')),
     ],
     ("fragment_references", "repeated_members_cannot_hide_a_reference"): [
-        (10, "repeated member hides no reference", RESOURCES, swap("members.entry(name).or_default().push(value);", "members.insert(name, vec![value]);")),
+        (10, "repeated member hides no reference", RESOURCES, swap(
+            "members.entry(name).or_default().push(map.next_value()?);", "members.insert(name, vec![map.next_value()?]);")),
         (10, "every copy of a member is searched", RESOURCES, swap("            for value in values {\n", "            for value in values.last() {\n")),
         (10, "a repeated anchor is ambiguous", RESOURCES, swap(
             'in [id, "$id", "$anchor", "$dynamicAnchor", "$schema"]', 'in [id, "$id", "$schema"]')),
@@ -566,11 +582,11 @@ MUST_CATCH = {
         (10, "another spelling differs from them", RESOURCES, swap("let identity = identity(&address);", "let identity = address.clone().into_bytes();")),
     ],
     ("conformance", "integration/offline-resolution/unresolvable-ref-in-inputs"): [
-        (10, "the fixture needs the reference check", STRUCTURAL, swap("if kind == DocumentKind::BehavioralContract {\n            for", "if false {\n            for")),
+        (10, "the fixture needs the reference check", STRUCTURAL, swap("(kind == DocumentKind::BehavioralContract).then_some", "false.then_some")),
         (10, "the fixture needs the URI in the message", REFERENCES, swap('"{reference:?} leads to', '"A reference leads to')),
     ],
     ("manifest_semantic", "a_contract_with_an_unresolvable_reference_fails_the_manifest_that_uses_it"): [
-        (10, "contract references are checked", STRUCTURAL, swap("if kind == DocumentKind::BehavioralContract {\n            for", "if false {\n            for")),
+        (10, "contract references are checked", STRUCTURAL, swap("(kind == DocumentKind::BehavioralContract).then_some", "false.then_some")),
     ],
     ("version_compatibility", "prereleases_remain_representable_but_are_not_supported"): [
         (10, "prerelease stays unsupported", VERSION, swap("    if !version.pre.is_empty() {\n        return UnsupportedVersion;\n    }\n", "")),

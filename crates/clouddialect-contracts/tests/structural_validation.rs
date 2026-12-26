@@ -439,6 +439,44 @@ fn malformed_json_reports_bounded_approximate_offsets_and_scalars_fail_structura
     }
 }
 
+/// `serde_json::Value` puts the JSON in the text of such a member in place of the object around it,
+/// so validation and other readers would see two different documents.
+#[test]
+fn no_document_can_hide_json_in_a_member_that_serde_json_replaces() {
+    let v = validator();
+    let hidden = |json: &Value| json!({"$serde_json::private::RawValue": json.to_string()});
+    for (kind, document) in documents() {
+        let with = |name: &str, value: Value| {
+            let mut document = document.clone();
+            document[name] = value;
+            document
+        };
+        let reference = json!({"$ref": "https://unlisted.invalid/schema.json"});
+        let beside = json!({"$": 1, "$serde_json::private::RawValue": "1"});
+        for document in [
+            hidden(&document),
+            with("format_version", hidden(&json!("1.0.0"))),
+            with("inputs", hidden(&reference)),
+            with("acme:custom", json!([{"a": hidden(&json!(1))}])),
+            with(
+                "acme:custom",
+                json!({"$serde_json::private::RawValue": "no JSON"}),
+            ),
+            with("acme:custom", beside),
+        ] {
+            let plain = document.to_string();
+            for text in [plain.replace("$serde", "\\u0024serde"), plain] {
+                let r = v.validate_structural(kind, text.as_bytes());
+                assert_eq!(r.outcome, O::Fail, "{kind:?}: {text}");
+                assert_eq!(r.errors.len(), 1, "{kind:?}: {text}: {:?}", r.errors);
+                assert_eq!(r.errors[0].category, E::Unparseable, "{kind:?}: {text}");
+                let name_ends = text.find("RawValue\"").unwrap() + "RawValue\"".len();
+                assert_eq!(r.errors[0].byte_offset, Some(name_ends - 1), "{text}");
+            }
+        }
+    }
+}
+
 #[test]
 fn duplicate_core_members_cannot_change_version_or_required_extensions() {
     let v = validator();

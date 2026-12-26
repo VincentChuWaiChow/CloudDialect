@@ -75,6 +75,10 @@ acceptance through a warning or an optional extension.
   an unsupported MAJOR is `unsupported-major-version`.
 - A pack manifest is TOML 1.0. Syntax that only TOML 1.1 has is `unparseable`, even if
   the TOML library in use can read it.
+- JSON that readers can take in different ways is `unparseable`: a document that repeats a
+  member in one of its core objects, and a document or catalog file that has a member named
+  `$serde_json::private::RawValue` anywhere. The JSON library in use would read the text of
+  such a member as JSON and put that in place of the object around it.
 - An explicit admitted schema URI must match the trusted kind/version selection.
   There is no environment, filesystem or network fallback. Unknown mandatory
   extension semantics block separately, even after structural success.
@@ -148,7 +152,9 @@ The reference is read like this:
 - A relative one is completed like a relative `$id`. An absolute one stays as written, and
   a `$schema` must be absolute. The result must equal the address character for character.
 - A JSON Pointer must end at a schema as defined above, in the catalog and the dialects
-  too: `#/$defs/Address` passes and `#/components/schemas/Address` fails.
+  too: `#/$defs/Address` passes and `#/components/schemas/Address` fails. It can lead
+  into a schema that has its own `$id`. Draft 2020-12 lets implementations refuse that
+  (section 9.2.1), so a reference to that `$id` is safer.
 - Nothing below a repeated member is a target, not even by its anchor or `$id`. Readers
   keep different copies of such a member.
 - `id`, the Draft 4 form of `$id`, gives no address and no anchor.
@@ -165,7 +171,7 @@ addresses and anchors above. For a catalog schema they are read like this:
 - The draft that the `$schema` at its top names decides, directly or through other catalog
   schemas, and otherwise Draft 2020-12. In Draft 4, `id` takes the place of `$id`.
 - That draft must be at most 16 steps away. A circle of `$schema` leads to none.
-- `$schema` must be in the normal form.
+- The `$schema` at its top must be in the normal form.
 - An address or anchor must stand where that draft reads it: not below a keyword that a
   later draft added and, up to Draft 7, not beside a `$ref`.
 - An anchor must have a form of that draft. What follows `#` in the `$id` is one up to

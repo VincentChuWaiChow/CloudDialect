@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::{
     addresses::{dialect_addresses, engine_without_catalog, external_address, identity},
-    resources::CatalogSchemas,
+    resources::{CatalogSchemas, read_json},
 };
 use crate::{
     DocumentKind, ErrorCategory, RawObject, ValidatorError,
@@ -238,7 +238,7 @@ fn check_path(path: &str) -> Result<(), ValidatorError> {
 }
 
 fn parse_json(bytes: &[u8]) -> Result<Value, ValidatorError> {
-    serde_json::from_slice(bytes).map_err(|error| {
+    let (_, value) = read_json(bytes).map_err(|error| {
         let line_start = bytes
             .split_inclusive(|byte| *byte == b'\n')
             .take(error.line().saturating_sub(1))
@@ -252,7 +252,8 @@ fn parse_json(bytes: &[u8]) -> Result<Value, ValidatorError> {
             description: "Catalog JSON could not parse".to_owned(),
             byte_offset: Some((line_start + error.column().saturating_sub(1)).min(bytes.len())),
         }
-    })
+    })?;
+    Ok(value)
 }
 
 fn invalid(description: &str) -> ValidatorError {

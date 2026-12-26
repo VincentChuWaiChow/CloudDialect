@@ -13,5 +13,5 @@ pub(crate) use addresses::{
 pub use catalog::{CatalogEntry, CatalogIndex, ResolverResource};
 pub use embedded::get_embedded_schema;
 pub use loader::CatalogUrlLoader;
-pub(crate) use resources::{CatalogSchemas, Found, Node, Problem, is_marked};
+pub(crate) use resources::{CatalogSchemas, Found, Node, Problem, is_marked, read_json};
 pub use snapshot::CatalogSnapshot;

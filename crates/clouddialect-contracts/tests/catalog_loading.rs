@@ -5,7 +5,9 @@ use std::{
 };
 
 use boon::{Compiler, Schemas, UrlLoader};
-use clouddialect_contracts::{CatalogSnapshot, CatalogUrlLoader, schema::get_embedded_schema};
+use clouddialect_contracts::{
+    CatalogSnapshot, CatalogUrlLoader, ErrorCategory, schema::get_embedded_schema,
+};
 use serde_json::{Value, json};
 
 const EVIDENCE: &str = "https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json";
@@ -494,6 +496,37 @@ fn an_unreadable_or_repeated_name_cannot_hide_a_shadowing_resource_id() {
                 "{schema}: {error:?}"
             );
         }
+    }
+}
+
+/// `serde_json::Value` puts the JSON in the text of such a member in place of the object around it.
+/// The engine would find names there that nobody else sees.
+#[test]
+fn no_catalog_file_can_hide_json_in_a_member_that_serde_json_replaces() {
+    let hidden = |json: Value| json!({"$serde_json::private::RawValue": json.to_string()});
+    let claim = json!({"$id": EVIDENCE});
+    let mut index: Value = serde_json::from_slice(INDEX).unwrap();
+    index["acme:custom"] = hidden(json!(1));
+    let index = index.to_string();
+    let schemas = [
+        hidden(json!({"$id": HOME})),
+        json!({"$id": HOME, "$ref": EVIDENCE, "$defs": {"a": hidden(claim)}}),
+        json!({"$id": HOME, "const": hidden(json!(1))}),
+    ];
+    let schemas = schemas.map(|schema| schema.to_string());
+    let escaped = |text: &str| text.replace("$serde", "\\u0024serde");
+    let mut results = vec![
+        CatalogSnapshot::from_parts(escaped(&index).into_bytes(), parts().1),
+        CatalogSnapshot::from_parts(index.into_bytes(), parts().1),
+    ];
+    for schema in &schemas {
+        results.push(with_support(&[(HOME, &escaped(schema))]));
+        results.push(with_support(&[(HOME, schema)]));
+    }
+    for (number, result) in results.into_iter().enumerate() {
+        let error = result.map(|_| ()).expect_err(&number.to_string());
+        assert_eq!(error.category, ErrorCategory::Unparseable, "{number}");
+        assert!(error.byte_offset.is_some_and(|offset| offset > 0));
     }
 }
 

@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, thread};
 use boon::{CompileError, Compiler, Schemas};
 use serde_json::{Value, json};
 
-use super::CatalogSchemas;
+use super::{CatalogSchemas, Node, read_json};
 
 /// The engine checks no schema on this host against its meta-schema, so every shape gets through.
 const HOMES: [&str; 2] = [
@@ -337,4 +337,98 @@ fn a_reference_in_an_admitted_catalog_has_one_meaning() {
     if RANDOM_CATALOGS == 1000 {
         assert_eq!((admitted, working), (152, 1095));
     }
+}
+
+/// Raise this for a larger run.
+const RANDOM_TEXTS: u64 = 10_000;
+/// How a document can write names. `serde_json` gives the first three a meaning of its own, the
+/// third one only with a feature that is off here.
+const WRITTEN_NAMES: [&str; 7] = [
+    r#""$serde_json::private::RawValue""#,
+    r#""\u0024serde_json::private::RawValue""#,
+    r#""$serde_json::private::Number""#,
+    r#""a""#,
+    r#""\u0061""#,
+    r#""$id""#,
+    r#""""#,
+];
+const WRITTEN_VALUES: [&str; 14] = [
+    "0",
+    "-0",
+    "1.5",
+    "1e400",
+    "18446744073709551616",
+    "null",
+    "true",
+    r#""""#,
+    r#""1""#,
+    r#""{}""#,
+    r#""{\"a\":1}""#,
+    r#""\ud83d\ude00""#,
+    r#""\ud800""#,
+    "{}",
+];
+
+/// Writes random JSON, or something close to it.
+fn write(dice: &mut Dice, depth: usize, text: &mut String) {
+    let kind = if depth == 5 { 0 } else { dice.roll(3) };
+    if kind == 0 {
+        text.push_str(dice.pick(&WRITTEN_VALUES));
+        return;
+    }
+    text.push(if kind == 1 { '[' } else { '{' });
+    for number in 0..dice.roll(4) {
+        if number > 0 {
+            text.push(',');
+        }
+        if kind == 2 {
+            text.push_str(dice.pick(&WRITTEN_NAMES));
+            text.push(':');
+        }
+        write(dice, depth + 1, text);
+    }
+    text.push(if kind == 1 { ']' } else { '}' });
+}
+
+fn hold_the_same(node: &Node, value: &Value) -> bool {
+    match (node, value) {
+        (Node::Object(members), Value::Object(object)) => {
+            let mut pairs = members.iter().zip(object);
+            members.len() == object.len()
+                && pairs.all(|((name, copies), (other, value))| {
+                    name == other && hold_the_same(copies.last().unwrap(), value)
+                })
+        }
+        (Node::Array(items), Value::Array(values)) => {
+            let mut pairs = items.iter().zip(values);
+            items.len() == values.len() && pairs.all(|(item, value)| hold_the_same(item, value))
+        }
+        (Node::Text(text), Value::String(other)) => text == other,
+        (Node::Bool, Value::Bool(_)) | (Node::Other, Value::Null | Value::Number(_)) => true,
+        _ => false,
+    }
+}
+
+/// The rules look at a `Node`, the engine at a `Value`.
+#[test]
+fn the_engine_reads_what_the_rules_have_seen() {
+    let [mut read, mut hiding, mut broken] = [0; 3];
+    for number in 0..RANDOM_TEXTS {
+        let mut text = String::new();
+        write(&mut Dice(number << 32), 0, &mut text);
+        let hides = text.contains("private::RawValue");
+        match read_json(text.as_bytes()) {
+            Ok((node, value)) => {
+                assert!(!hides && hold_the_same(&node, &value), "{text}");
+                read += 1;
+            }
+            Err(_) if hides => hiding += 1,
+            Err(_) => {
+                assert!(serde_json::from_str::<Value>(&text).is_err(), "{text}");
+                broken += 1;
+            }
+        }
+    }
+    println!("{read} texts read, {hiding} refused for the name, {broken} are no JSON");
+    assert!(read.min(hiding).min(broken) > 0);
 }
