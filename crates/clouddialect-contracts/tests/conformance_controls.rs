@@ -613,7 +613,7 @@ fn an_oversized_file_is_refused_and_an_oracle_before_anything_starts() {
     for (name, may_start) in [("input.json", true), ("expected.json", false)] {
         let file = path.join(name);
         let mut text = fs::read(&file).unwrap();
-        text.resize(1 << 20, b' ');
+        text.resize(4 << 20, b' ');
         fs::write(&file, &text).unwrap();
         fixtures::run_fixture(&path, fixtures::FIXTURE_TIMEOUT, child).unwrap();
         fs::write(&file, [text.as_slice(), b" "].concat()).unwrap();

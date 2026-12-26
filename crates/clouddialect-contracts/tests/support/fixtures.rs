@@ -15,9 +15,9 @@ use serde_json::{Value, json, value::RawValue};
 
 pub const FIXTURE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The parent reads `expected.json` too, where no time limit could stop it. The largest file has
-/// 16 KB.
-const LONGEST_FILE: u64 = 1 << 20;
+/// The parent reads `expected.json` too, where no time limit could stop it. The largest fixture
+/// has 16 KB, the largest schema that `survey_schemas.py` has sent through this runner 2.8 MB.
+const LONGEST_FILE: u64 = 4 << 20;
 
 /// Historical override names that the library must never read.
 pub const CATALOG_VARIABLES: [&str; 2] =

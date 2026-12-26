@@ -19,6 +19,7 @@ class SurveySchemasTests(unittest.TestCase):
     def test_each_refused_schema_is_named_with_its_reason(self):
         schemas = {
             "sound.json": {"$ref": "#/$defs/a", "$defs": {"a": {}}},
+            "large.json": {"title": "a" * 3_000_000},  # as large as the largest published ones
             "relative.json": {"not": {"$ref": "address.json"}},
             "absolute.json": {"$ref": "https://example.com/a.json#/b"},
             "group.json": {"$ref": "#/definitions/group/a", "definitions": {"group": {"a": {}}}},
@@ -43,7 +44,7 @@ class SurveySchemasTests(unittest.TestCase):
         ])
         self.assertIn('"address.json" leads to no single schema', refused)
         self.assertEqual([line.strip() for line in totals.splitlines()], [
-            "7 of 8 schemas are refused:",
+            "7 of 9 schemas are refused:",
             "2  a reference to another document by a relative address",
             "1  a reference to another document by its full address",
             "1  Document JSON could not parse unambiguously",
