@@ -12,7 +12,7 @@ This plan builds the `clouddialect-contracts` Rust crate, its bundled JSON Schem
 
 **Current continuation status (2026-10-22):** user approved P0-A–F for implementation planning, then separately authorized the remaining Spec 1 prerequisite units in [implementation-plan.md](implementation-plan.md), TDD and no commits/probes/pushes/releases. User attests this is a new project and approves document/catalog **1.0.0** and crate API **0.1.0** as the initial MVP versions. This is not an independent external-publication audit or security-gate approval. Exact encoded extension JSON value bytes are required; raw_value on the existing pinned serde_json is separately approved.
 
-**Delivery is partial.** DTOs, schemas, catalog inventory, frozen snapshot/loading, structural JSON validation, local TOML rules and candidate hash equality have bounded verification. JSON/TOML semantics and mandatory blockers have bounded independent review; completeness has 10 focused tests after the approved direct-assumption repair; the bounded runner has 11 controls and 101 admitted canonical fixtures. The harness now compares decoded core verification data as well as exact extension value bytes and structural results. Current execution has parent Rust checks and independently executed bounded runner/control checks, not native or acceptance qualification. Exhaustive conformance and downstream compatibility remain unfinished. See the [current run report](../../../.workflow/ultracode/execution-isolation-implementation/final-report.md) for actual evidence and outstanding work. Canonical task checkmarks are conservative; BG-01 and Spec 2 UD-1–UD-5 remain OPEN.
+**Delivery is partial.** DTOs, schemas, catalog inventory, frozen snapshot/loading, structural JSON validation, local TOML rules and candidate hash equality have bounded verification. JSON/TOML semantics and mandatory blockers have bounded independent review; completeness has 10 focused tests after the approved direct-assumption repair; the bounded runner has 17 controls (its child-process helper not counted) and 103 admitted canonical fixtures. The harness now compares decoded core verification data as well as exact extension value bytes and structural results. Current execution has parent Rust checks and independently executed bounded runner/control checks, not native or acceptance qualification. Exhaustive conformance and downstream compatibility remain unfinished. See the [current run report](../../../.workflow/ultracode/execution-isolation-implementation/final-report.md) for actual evidence and outstanding work. Canonical task checkmarks are conservative; BG-01 and Spec 2 UD-1–UD-5 remain OPEN.
 
 `BehavioralResult` full implementation, the Rust CLI binary, worker isolation, and Python transformation logic are explicitly out of scope.
 
@@ -44,6 +44,8 @@ Implemented/checked prerequisite units:1.2–1.11, resource DTO amendment1.4R an
 
 ## Tasks
 
+**Closed on 2026-12-23: tasks 2–8, 10–12 and 15. Closed on 2026-12-25: task 9. Reopened on 2026-12-25: task 16.** Every behavior that the acceptance criteria of the closed tasks name has a planted defect that a named test catches ([results](../../../.workflow/ultracode/spec1-closure-2026-12-22/results/planted-defects.json), [report](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md)). No rule in the five schemas can be deleted without a test noticing, unless a neighbouring rule already implies it. **Correction of 2026-12-24:** when these boxes were ticked, that first sentence was not yet true. Task 8's networking rule and task 10's rules on an absent `$schema` and on build versions had no planted defect, and task 10 had a real bug: for a repeated member, the reported `byte_offset` was wrong. A review found this; the bug is fixed and the missing cases are added. **Correction of 2026-12-25:** task 9's rule on consumer signatures had none either. Now the crate's own tests compile the signatures that Spec 2 expects, and two planted defects show that they notice a change. Two points rest on something else. Task 4's review of format migrations is a decision that no test can check; it rests on the owner's statement of 2026-10-22 that 1.0.0 is the first version ([P0-F](p0-contract-amendments.md)). The [version review](../../../.workflow/ultracode/spec1-closure-2026-12-22/version-review.md) of 2026-12-25 found no release. But the schemas have stood on `master` since 2026-10-23, and the repository is public. The owner has yet to decide whether that counts as publication. Task 8's "never calls any networking code" is a test that the library's source names no network, environment, process or file API, plus a reading of its dependencies; a network-disabled run is still missing and stays with task 21. Most of task 8's listed tests are in `tests/catalog_index.rs`, `tests/catalog_loading.rs` and `tests/catalog_snapshot.rs` rather than in `src/schema/loader.rs`.
+
 P0 graph correction: task 17's typed fidelity function depends on task 15 and P0-E store/types from task 9, not task 13. It precedes task 13, which integrates it. Fixture cases are written before their implementation units even though full fixture-suite delivery is grouped later; documentation approval is not valid runtime RED/GREEN evidence.
 All five JSON instance schemas permit optional nonempty `$schema`, but trusted DocumentKind plus supported format_version selects the actual admitted schema. If provided, the URI must resolve and match that selection. Use full SemVer 2.0.0 grammar (including prerelease/build) consistently; syntax validity and supported-version policy are separate.
 
@@ -68,7 +70,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - The module tree matches the layout in design Section 10.
   - No `[[bin]]` section is present in `Cargo.toml`.
 
-- [ ] 2. Write behavioral contract JSON Schema
+- [x] 2. Write behavioral contract JSON Schema
   - Create `catalog/schemas/behavioral-contract/1.0/schema.json`.
   - The schema must declare `"$schema": "https://json-schema.org/draft/2020-12/schema"` and `"$id": "https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json"`.
   - Required top-level fields (all in `required` array): `id`, `format_version`, `operation_identity`, `inputs`, `outputs`, `side_effects`, `resource_dependencies`, `obligations`.
@@ -93,7 +95,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - Every resource covers all four behavior dimensions independently; missing, unrelated or unbound assumptions cannot cover a dimension or another dependency. All16 known/unknown combinations and partial knowledge with both declarations must validate; malformed declared entries must still fail (Req 2.2, approved RC-1).
   - A document with an unknown community extension key (e.g., `"acme:custom": "value"`) passes validation (Req 2.6, 10.2).
 
-- [ ] 3. Write evidence record JSON Schema
+- [x] 3. Write evidence record JSON Schema
   - Create `catalog/schemas/evidence-record/1.0/schema.json`.
   - The schema must declare `"$schema": "https://json-schema.org/draft/2020-12/schema"` and `"$id": "https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json"`.
   - Required top-level fields: `id`, `format_version`, `claim`, `classification`.
@@ -116,7 +118,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - An `observed` record with `provenance` present passes validation (Req 3.1).
   - A document with a valid community extension field passes validation (Req 3.5).
 
-- [ ] 4. Write verification result JSON Schema
+- [x] 4. Write verification result JSON Schema
   - Create `catalog/schemas/verification-result/1.0/schema.json`.
   - The schema must declare `"$schema": "https://json-schema.org/draft/2020-12/schema"` and `"$id": "https://schemas.clouddialect.io/verification-result/1.0.0/schema.json"`.
   - Required top-level fields: `id`, `format_version`, `candidate`, `pack`, `toolchain`, `configuration`, `binding`, `tests`, exactly as the P0-C design §4.3 schema.
@@ -137,7 +139,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - A document with a valid community extension field passes validation (Req 4.5).
   - Missing configuration/binding/pack-toolchain digests or test obligation links fail; positive fixture includes all required P0-C fields. Required-field/semantic format migration reviewed before publication.
 
-- [ ] 5. Write catalog index JSON Schema
+- [x] 5. Write catalog index JSON Schema
   - Create `catalog/schemas/catalog-index/1.0/schema.json`.
   - The schema must declare `"$schema": "https://json-schema.org/draft/2020-12/schema"` and `"$id": "https://schemas.clouddialect.io/catalog-index/1.0.0/schema.json"`.
   - Required top-level fields: `format_version`, `schemas`, `resolver_resources`.
@@ -152,7 +154,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - A schema entry with `status: "end-of-life-declared"` but no `end_of_life_date` fails validation.
   - The catalog index schema itself is referenced in `catalog/index.json` (after Task 7).
 
-- [ ] 6. Write extension registry schema and seed files
+- [x] 6. Write extension registry schema and seed files
   - Create `catalog/schemas/extension-registry/1.0/schema.json` defining the structure of the extension registry document. The registry object requires `format_version` (string) and `extensions` (array, may be empty). Each extension entry requires `namespace_prefix` (string), `owner` (string), `purpose` (string), `registration_date` (string, `format: date`).
   - Create `catalog/extension-registry.json` as a valid, initially empty registry: `{ "format_version": "1.0.0", "extensions": [] }`.
   - Design reference: Section 3.1, Req 10.6.
@@ -163,7 +165,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - The file is present in every release artifact (verified by presence in repository at the correct path).
   - An entry with a missing required field fails validation against the registry schema.
 
-- [ ] 7. Populate `catalog/index.json`
+- [x] 7. Populate `catalog/index.json`
   - Create `catalog/index.json` listing all five schema documents from Tasks 2–6. This file must itself be valid against the catalog index schema (`catalog/schemas/catalog-index/1.0/schema.json`).
   - Each entry in the `schemas` array must specify: `schema_id` (the `$id` URI of the schema), `document_type`, `format_version: "1.0.0"`, `catalog_path` (e.g., `schemas/behavioral-contract/1.0/schema.json`), and `status: "current"`.
   - The five application schemas are behavioral-contract, evidence-record, verification-result, catalog-index and extension-registry. No pack-manifest JSON Schema exists; TOML manifests use programmatic validation. Bundle any additional Draft 2020-12 meta-schema/vocabulary resources required by the actual engine as resolver support material, not project document instances.
@@ -175,7 +177,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - All five schema documents in Tasks 2–6 are represented in the index.
   - Each `catalog_path` entry points to an existing file relative to the catalog root.
 
-- [ ] 8. Implement `CatalogUrlLoader` and catalog embedding
+- [x] 8. Implement `CatalogUrlLoader` and catalog embedding
   - Create `crates/clouddialect-contracts/src/schema/catalog.rs`: define `CatalogIndex` and `CatalogEntry` structs deserializable from `catalog/index.json` using `serde_json`.
   - Create `crates/clouddialect-contracts/src/schema/embedded.rs`: use `include_dir::include_dir!` macro to embed the entire `catalog/` directory at compile time into a static. Expose a function `get_embedded_schema(uri: &str) -> Option<&'static [u8]>` that looks up a URI in the embedded catalog index and returns the corresponding schema bytes.
   - Planning source inspection verified checksum-matched boon 0.6.1: UrlLoader::load returns serde_json::Value or boxed error; Compiler::new() plus use_loader(Box<dyn UrlLoader>), with enable_format_assertions available. Preserve/recheck exact source evidence before coding; compile/offline/date behavior remains unverified. Do not implement the former byte-returning loader wording.
@@ -195,7 +197,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - Unresolvable URI error contains the exact URI string (Req 1.3).
   - Explicit snapshot construction is exercised; environment selection is absent and native zero-network evidence is reported separately from mocked unavailable-network tests.
 
-- [ ] 9. Define error types and result types
+- [x] 9. Define error types and result types
   - Create `crates/clouddialect-contracts/src/errors/mod.rs` with the following public types:
     - `ErrorCategory` enum variants: `Structural`, `Semantic`, `Version`, `UnresolvableReference`, `Unparseable`, `UnsupportedVersion`, `UnsupportedMajorVersion`, `Unsupported`, `BlockingGap`.
     - `ValidatorError` struct: `document_id: Option<String>`, `format_version: Option<String>`, `category: ErrorCategory`, `field_path: Option<String>`, `description: String`, `byte_offset: Option<usize>`.
@@ -212,15 +214,18 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     - `ManifestOutcome` enum: `Pass`, `Fail`.
   - No `From`/`Into` implementations between `StructuralResult`, `SemanticResult`, and `BehavioralResult` — these types are non-interchangeable (Req 8.1).
   - Design reference: Section 3.4.
-  - _Requirements: Req 8.1, Req 8.2, Req 11.1_
+  - `new_document_id() -> String` creates the identifier of a new document. Added on 2026-12-25 ([ruling D4](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)), because no task named Req 6.5.
+  - _Requirements: Req 6.5, Req 8.1, Req 8.2, Req 11.1_
 
   **Acceptance criteria:**
   - `cargo check` passes on the error module.
   - No `From` or `Into` trait implementations exist between `StructuralResult`, `SemanticResult`, and `BehavioralResult`.
   - `StructuralResult` has no field whose name contains "semantic", "behavioral", "accepted", or "correct" (Req 8.2).
-  - Consumer signatures agree with P0-E; every BehavioralOutcome is non-accepting; no verification reference/empty test projection in completeness results; projection mismatch is rejected. Type presence alone does not close BG-01.
+  - Consumer signatures agree with P0-E; every BehavioralOutcome is non-accepting; no verification reference/empty test projection in completeness results. Type presence alone does not close BG-01.
+  - `new_document_id()` returns a lowercase, hyphenated version 4 UUID that the schemas accept, and 10,000 identifiers created in four processes are all different (Req 6.5).
+  - Changed on 2026-12-25 ([ruling D1](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)): "projection mismatch is rejected" moved to TASK-015 of the [execution plan](../execution-isolation/tasks.md), because nothing in this crate fills the projection. With it went the last open criterion of this task.
 
-- [ ] 10. Implement `validate_structural()`
+- [x] 10. Implement `validate_structural()`
   - Create `crates/clouddialect-contracts/src/validator/structural.rs`.
   - Implement a Validator owning an explicitly constructed CatalogSnapshot (not an ambient unit default), exposing:
     ```rust
@@ -230,6 +235,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     1. Parse `document` as JSON. If parsing fails, return `StructuralResult` with `outcome: Fail` and a `ValidatorError` with `category: Unparseable` and `byte_offset` set to the approximate failure position.
     2. Extract `format_version` from the parsed document. If absent or not a string, fail structurally at `format_version`: no trusted schema can be selected without it, and guessing a default is forbidden.
     3. Select exact admitted catalog schema by trusted DocumentKind plus supported format_version. Optional instance `$schema` must resolve and match that selection; absent is valid, unknown/mismatched blocks. All five instance schemas permit the optional property. Never infer kind from attacker-controlled shape.
+       - Added on 2026-12-24 at the owner's decision (Req 1.3): then reject a behavioral contract if a reference in its `inputs` or `outputs` leads to no schema that the validator knows ([rules](../../../docs/compatibility-policy.md#references-in-inputs-and-outputs)), and do not run the steps below.
     4. Install the snapshot-backed adapter using the actually verified pinned boon compiler API, then compile. No guessed constructor or fallback resolver.
     5. Validate the parsed document against the compiled schema using `boon`. Collect all errors as `ValidatorError` instances with `field_path` in dot-notation.
     6. Scan all field keys for extension prefixes (keys containing `:`). Pass prefixes to the reserved-namespace checker (implemented in Task 12). Collect any warnings.
@@ -241,7 +247,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     - Test: non-JSON bytes return `category: Unparseable`.
     - Test: Property 1 — valid document serialized back and re-validated produces same `outcome` (schema round-trip, Req 2.1, 3.1, 4.1).
   - Design reference: Section 3.4, Key Interaction 5.1.
-  - _Requirements: Req 1.2, Req 2, Req 3, Req 4, Req 8.1, Req 11.1, Req 11.2_
+  - _Requirements: Req 1.2, Req 1.3, Req 2, Req 3, Req 4, Req 8.1, Req 11.1, Req 11.2_
 
   **Acceptance criteria:**
   - A valid minimal behavioral contract passes with `outcome: Pass`.
@@ -251,7 +257,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - Property 1 round-trip test passes.
   - Caller DocumentKind with absent instance `$schema` succeeds for valid input; unknown/mismatched URI, wrong kind and missing version fail without heuristic or network fallback. Prerelease/build versions are representable; unsupported ones still fail compatibility policy.
 
-- [ ] 11. Implement version compatibility logic
+- [x] 11. Implement version compatibility logic
   - Create `crates/clouddialect-contracts/src/validator/version.rs`.
   - Implement private `check_version_compatibility(format_version: &str, admitted: &[&str]) -> VersionCheckResult` using the trusted caller-kind's admitted document versions, not a MAJOR-only parameter. Internal outcomes are `Supported(index)`, `MinorNewer(base_index)`, `UnsupportedMajor`, `UnsupportedVersion`, `InvalidFormat`; indices select actual admitted entries, not reconstructed URIs (owner-approved initial profile).
   - Logic:
@@ -277,7 +283,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - A document with an unsupported MAJOR returns `category: UnsupportedMajorVersion` with all three required fields (Req 7.4).
   - Property 7: `UnsupportedMajorVersion` result contains no partial validation output.
 
-- [ ] 12. Implement reserved-namespace detection and extension enforcement
+- [x] 12. Implement reserved-namespace detection and extension enforcement
   - Create `crates/clouddialect-contracts/src/validator/extensions.rs`.
   - Implement a compiled static regex (use `once_cell::sync::Lazy` or `std::sync::OnceLock`) matching the reserved namespace family: `^(core|core-[a-z0-9-]*|cdc|cdc-[a-z0-9-]*)$` with case-insensitive flag (Req 10.3).
   - Implement `scan_extension_fields(document: &serde_json::Value) -> (Vec<ValidatorWarning>, Vec<ValidatorError>)`:
@@ -360,7 +366,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - Tampered candidate bytes cause `verify_artifact_hash` to return `false` (Req 4.6).
   - Property 6 test passes.
 
-- [ ] 15. Define manifest struct definitions
+- [x] 15. Define manifest struct definitions
   - Create `crates/clouddialect-contracts/src/manifest/types.rs`.
   - Define the following Rust structs, all derived with `serde::Deserialize` for TOML deserialization:
     - `PackManifest`: top-level struct with fields `pack: PackSection`, `source: SourceSection`, `target: TargetSection`, `schema_refs: SchemaRefsSection`, `compatibility: CompatibilitySection`, `capabilities: CapabilityDeclaration`, `operations: Vec<OperationEntry>`, `toolchain: Vec<ToolchainEntry>`, `contracts: std::collections::HashMap<String, ContractRef>`, `x: Option<toml::Value>`.
@@ -382,13 +388,13 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - `ManifestFidelity` deserializes correctly from TOML strings `"full"`, `"partial"`, `"unsupported"`.
   - `PackManifest` fails to deserialize from TOML missing any required section.
 
-- [x] 16. Implement `validate_manifest()`
+- [ ] 16. Implement `validate_manifest()`
   - Create `crates/clouddialect-contracts/src/manifest/validator.rs`.
   - Implement:
     ```rust
     pub fn validate_manifest(&self, toml_bytes: &[u8]) -> ManifestValidationResult
     ```
-  - Parse `toml_bytes` into `PackManifest` using the `toml` crate. If parsing fails, return `ManifestValidationResult` with `outcome: Fail` and a structural error with `category: Unparseable`.
+  - Parse `toml_bytes` into `PackManifest` using the `toml` crate. If parsing fails, return `ManifestValidationResult` with `outcome: Fail` and a structural error with `category: Unparseable`. The same holds for syntax that only TOML 1.1 has, which that crate may read (NFR-1.2, [ruling D2](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)).
   - Enforce all eight programmatic rules from design Section 3.3:
     1. `pack.id` must match the dot-separated reverse-domain-name grammar: `^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$` (Req 5.1).
     2. `pack.version`, `compatibility.catalog_min`, `compatibility.catalog_max` must parse as SemVer 2.0.0 (Req 5.1, 5.4).
@@ -405,14 +411,16 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     - Test: manifest with `unsupported` operation → operation is present in the parsed result (Req 5.7).
     - Test: manifest with inline contract body → `outcome: Fail` (Req 5.3).
   - Design reference: Section 3.3.
-  - _Requirements: Req 5.1, Req 5.2, Req 5.3, Req 5.4, Req 5.5, Req 5.6, Req 5.7, Req 11.3_
+  - _Requirements: Req 5.1, Req 5.2, Req 5.3, Req 5.4, Req 5.5, Req 5.6, Req 5.7, Req 11.3, NFR-1.2_
 
   **Acceptance criteria:**
   - Each of the 8 manifest validation rules has passing/failing tests; local validation does not claim external reference/fidelity checks from validate_manifest_semantic.
   - A manifest with a `full`/`partial` operation and an empty toolchain section returns `outcome: Fail` (Req 5.5).
   - An `unsupported` operation is present in the parsed result after validation (Req 5.7).
   - An inline contract body is rejected (Req 5.3).
+  - An operation that the source uses and the manifest does not cover returns a result with category `unsupported` that names the operation (Req 11.3). **Not implemented.**
   - Bounded delivery:12local test groups and1actual local ValidateManifest trait-dispatch test pass in the integrated193integration+2unit+7doctest suite. Req11.3 source-artifact coverage and real semantic/fidelity checks remain unfinished; this TOML-only method has no artifact argument. See [wave evidence](../../../.workflow/ultracode/execution-isolation-implementation/extension-manifest-hash-report.md).
+  - Reopened on 2026-12-25 ([ruling D5](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)): the box was ticked although the note above calls Req 11.3 unfinished. The rest of the task is delivered. Missing is a method that takes the operations that a source uses. Who supplies them, and in what form, is the open gate BG-02 of the [pack spec](../python-oss-to-s3-pack/requirements.md), so its signature needs a decision first.
 
 - [x] 17. Implement fidelity enum mapping semantic check
   - Add `crates/clouddialect-contracts/src/validator/fidelity.rs`.
@@ -521,7 +529,9 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     - [x] Ten empty/abc digest pairs cover the five approved algorithms (SHA-256/384/512 and SHA3-256/512) in batches3.2.48–3.2.52. Matching proves candidate byte integrity only, never acceptance or origin.
     - [x] Invalid-calendar/non-Z timestamps are admitted in batch3.2.54 with exact structural diagnostics through the semantic entrypoint. Seven approved version-profile cases are admitted in batches3.2.57–3.2.60, including root-only newer-MINOR fallback and closed nested additions.
     - [x] The unresolvable-schema-URI half of batch3.2.41 is admitted; its network-disabled sibling is absent and the batch remains incomplete.
-    - Actual network-disabled qualification, real same-tenant cross-project backend denial and trusted snapshot-environment setup remain gated. No complete task21/native/consumer claim follows.
+    - [x] The unresolvable `$ref` in a contract's `inputs` is admitted in batch 3.2.61 (2026-12-25), with the owner's approval.
+    - [x] Snapshot environment immunity is admitted in batch 3.2.47 (2026-12-25), after the runner's time limit and paths were put right as ruling D3 asked. The validator runs while both historical catalog variables name a loadable decoy catalog; the fixture fails unless it sees them and the decoy would reject the input. It covers structural validation of one evidence record, the embedded catalog and the static schema accessor, and claims no native isolation. It does not cover semantic or manifest validation; for those, a test in `tests/catalog_loading.rs` checks that the library's source names no environment, network, process or file API. See the [batch record](../../../.workflow/ultracode/spec1-closure-2026-12-22/results/batch-3.2.47.json).
+    - Actual network-disabled qualification and real same-tenant cross-project backend denial remain gated. No complete task21/native/consumer claim follows.
   - Add P0 scoped-store exact-version/missing/ambiguous/wrong-type/hash-mismatch/outage cases, same-tenant cross-project lookup denial, snapshot environment immunity and digest vectors; verification duplicate test IDs/unmapped obligations/invalid UTC/hash lengths/mismatched approval-result ref. Native project isolation and external observation/authentication remain Spec 2 qualification, not implied by these fixtures.
   - **Round-trip fixtures** — create under `crates/clouddialect-contracts/fixtures/round-trip/extension-field-preservation/`:
     - `behavioral-contract/` — `input.json` has a community extension key `acme:meta`; `expected.json` specifies `outcome: pass` and that the extension field is present byte-for-byte after round-trip. (Property 2, Req 3.5, 10.2)
@@ -533,6 +543,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     - `artifact-hash-mismatch/tampered-candidate/` — declared verification candidate hash plus tampered bytes; expected phase artifact-hash, expected_match false, no invented invalid outcome (Req 4.6).
     - `offline-resolution/network-disabled/` — a valid behavioral contract; `expected.json` specifies `outcome: pass` with note that this fixture must pass in a network-isolated environment (Req 1.2, 9.1).
     - `offline-resolution/unresolvable-ref/` — document declaring `"$schema": "https://example.com/unknown-schema"`; `expected.json` specifies `outcome: fail`, `category: unresolvable-reference`, `description_contains: "https://example.com/unknown-schema"` (Req 1.3, 9.3).
+    - `offline-resolution/unresolvable-ref-in-inputs/` — behavioral contract with `"inputs": {"$ref": "https://example.com/unknown-schema"}`; `expected.json` specifies the same outcome, category and URI, at `field_path: inputs.$ref` (Req 1.3). Added on 2026-12-25.
   - Design reference: Section 3.5 (round-trip and integration fixtures tables).
   - _Requirements: Req 1.2, Req 1.3, Req 3.6, Req 4.6, Req 8.3, Req 9.1, Req 9.3, Req 11.4_
 
@@ -544,7 +555,8 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - Offline resolution fixture with unresolvable `$schema`: error description contains the exact URI (Req 1.3).
 
 - [ ] 22. Implement conformance fixture runner
-  - Current bounded delivery (2026-10-24): the default runner executes all101 admitted fixtures; exact category/path/boolean controls, prefix counts and zero-selection rejection pass. Complete104-case inventory and actual native/consumer qualification remain unfinished; the local-profile adversarial corpus is delivered, so this canonical full-suite task stays open despite the delivered bounded runner unit3.1.
+  - 2026-12-25: the runner executes 103 fixtures, all of them admitted. 3.2.41 (network-disabled half) and 3.2.46 are still absent. The limit of five seconds now covers a fixture's setup too, and names and places depend neither on the platform nor on where the test was built ([evidence](../../../.workflow/ultracode/spec1-closure-2026-12-22/results/batch-3.2.47-runner.txt)).
+  - Bounded delivery (2026-10-24): the default runner executes all101 admitted fixtures; exact category/path/boolean controls, prefix counts and zero-selection rejection pass. Complete104-case inventory and actual native/consumer qualification remain unfinished; the local-profile adversarial corpus is delivered, so this canonical full-suite task stays open despite the delivered bounded runner unit3.1.
   - Planning elaboration: register the conformance integration target with `harness = false` and a test-only main/prefix parser as specified in implementation-plan unit 3.1. Cargo's default Rust-test name filter is not a fixture-directory filter; zero selected fixtures must fail. Parent owns Cargo.toml registration; no production binary/CLI is introduced.
   - Dispatch JSON vs TOML semantic phases through the exact P0-E entrypoints; supply explicit synthetic project-scoped store fixtures, never an ambient schema-catalog document search or live backend.
   - Create `crates/clouddialect-contracts/tests/conformance.rs` as an integration test binary.
@@ -660,4 +672,4 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
 - `BehavioralResult` full implementation (running independently controlled tests) is Spec2scope; Tasks14/22 implement only non-accepting completeness (`Blocked` / `EvidenceComplete`, or owner-approved `Deferred` for an invalid source or valid empty scope). Empty-scope mandatory blockers remain separate semantic diagnostics; no outcome asserts behavioral correctness or acceptance.
 - The conformance fixture runner (Task 22) must be implemented before the release tooling gate (Task 26) since `cargo test --test conformance` is part of the pre-release gate sequence.
 - All JSON Schema documents use `unevaluatedProperties: false` combined with `patternProperties` for extension fields per DDR-06.
-- UUID v4 (hyphenated lowercase) is the required identifier format for all CloudDialect JSON document `id` fields per DDR-07.
+- UUID v4 (hyphenated lowercase) is the required identifier format for all CloudDialect JSON document `id` fields per DDR-07. `new_document_id()` creates one.

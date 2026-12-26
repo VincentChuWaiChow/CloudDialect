@@ -97,12 +97,12 @@ native isolation. The
 [current run report](../../.workflow/ultracode/execution-isolation-implementation/final-report.md)
 tracks later work without retroactively changing that snapshot's scope.
 
-Three qualification/setup cases remain absent and gated: observed
-network-disabled validation (the unadmitted half of batch 3.2.41), real
-same-tenant cross-project backend denial (3.2.46), and trusted snapshot
-environment setup (3.2.47). No mock, declaration, schema fixture or documentation
-row substitutes for actual approved native/backend/snapshot setup and its
-observed result.
+Two qualification cases remain gated. Observed network-disabled validation (the
+unadmitted half of batch 3.2.41) and real same-tenant cross-project backend
+denial (3.2.46) are absent. Trusted snapshot environment setup (3.2.47) was
+admitted on 2026-12-25 for structural validation, without a claim of native
+isolation. No mock, declaration, schema fixture or documentation row substitutes
+for an actual approved native or backend setup and its observed result.
 
 **BG-01 remains open.** Spec 2 UD-1–UD-5 and its runtime qualification remain
 open. The

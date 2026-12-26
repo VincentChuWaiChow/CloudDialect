@@ -80,7 +80,11 @@ fn required_base_fields_and_classification_are_not_defaulted() {
         v.as_object_mut().unwrap().remove(key);
         assert!(!valid(&h, &v), "{key}");
     }
+    // This satisfies the `unknown` fallback branch, so only the closed list can reject it.
     let mut v = evidence();
+    v.as_object_mut().unwrap().remove("provenance");
+    v["unresolved_assumptions"] =
+        json!([{"assumption_id":"a1","description":"unknown","reason":"not observed"}]);
     v["classification"] = json!("verified");
     assert!(!valid(&h, &v));
 }

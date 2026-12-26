@@ -1,3 +1,5 @@
+use std::{env, fs};
+
 use clouddialect_contracts::{
     CatalogSnapshot, ErrorCategory, ManifestFidelity, ManifestOutcome, ManifestValidationResult,
     ManifestValidator, PackManifest,
@@ -522,6 +524,110 @@ fn malformed_utf8_toml_shapes_unknown_fields_and_duplicates_fail_without_input_l
             .unwrap()
             .contains("DO_NOT_ECHO_SECRET")
     );
+}
+
+fn with_probe(lines: &str) -> String {
+    format!("{MANIFEST}[x.probe]\n{lines}\n")
+}
+
+/// NFR-1.2: any TOML 1.0 parser can read a valid manifest. `^` marks what only TOML 1.1 has.
+#[test]
+fn toml_1_1_syntax_is_unparseable_where_it_starts() {
+    for marked in [
+        "a = {^\nb = 1}",
+        "a = {^\r\nb = 1}",
+        "a = {b = 1^\n}",
+        "a = {b = 1,^\nc = 2}",
+        "a = {b = 1 ^# note\n}",
+        "a = {b = 1,^}",
+        "a = {b = 1 , ^}",
+        "a = {b = {c = 1,^}, d = 2}",
+        "a = [\n{b = 1},\n{b = 1,^},\n]",
+        "a = {b = [\n1,\n],^\nc = 2}",
+        "a = {b = {},^\nc = 2}",
+        r#"a = "^\e[0m""#,
+        r#"a = "\\^\x41""#,
+        r#"a = """"^\e""""#,
+        r#"a = {b = "^\e"}"#,
+        r#""^\x41" = 1"#,
+        r#"[x."^\e"]"#,
+        "a = ^07:32",
+        "a = ^07:32 # 07:32:00",
+        "a = [07:32:00, ^07:32]",
+        "a = 1979-05-27T^07:32",
+        "a = 1979-05-27 ^07:32Z",
+        "a = 1979-05-27T^07:32-07:00",
+        "a = '''b''''\nc = ^07:32 # '",
+        "a = \"\"\"b\"\"\"\"\nc = ^07:32 # \"",
+    ] {
+        let start = with_probe(marked).find('^').unwrap();
+        let input = with_probe(&marked.replace('^', ""));
+        let result = validator().validate_manifest(input.as_bytes());
+        assert_eq!(result.outcome, ManifestOutcome::Fail, "{marked}");
+        let [error] = result.structural_errors.as_slice() else {
+            panic!("{marked}: {result:?}");
+        };
+        assert_eq!(error.category, ErrorCategory::Unparseable, "{marked}");
+        assert_eq!(error.byte_offset, Some(start), "{marked}");
+        assert!(error.description.contains("TOML 1.0"), "{marked}");
+    }
+}
+
+#[test]
+fn toml_1_0_syntax_that_resembles_toml_1_1_passes() {
+    for lines in [
+        "a = {}\nb = { }\nc = [\n{}, # {\n]",
+        "a = {b = [\n1, # note\n2,\n], c = [1,], d = {e = 1}}\nf = 1",
+        "a = {b = \"\"\"\n# text,\n\"\"\", c = '''\n,\n''', d = \",\", e = ','}",
+        r#"a = "\\e \\x41 \u0065" # \e"#,
+        r"a = '\e \x41'",
+        "'\\e' = '''\n\\x41'''",
+        "\"\\\\e\" = \"\"\"\\\\x41\\\n  \"\"\"",
+        r#"a = "{\"{"
+b = '{'
+c = """{"{"""
+d = '''{'{'''
+"{" = 1 # {
+e = 1"#,
+        r#"a = """{"""""
+b = '''{'''''
+c = """"""
+d = ''''''
+e = ""
+f = ''
+g = 1"#,
+        "a = 07:32:00\nb = 07:32:00.5\nc = \"07:32\"\nd = '07:32' # 07:32",
+        "a = 1979-05-27\nb = 1979-05-27T07:32:00Z\nc = 1979-05-27 07:32:00+07:00\nd = 1979-05-27t07:32:00.5-07:00",
+    ] {
+        let result = validator().validate_manifest(with_probe(lines).as_bytes());
+        assert_eq!(result.outcome, ManifestOutcome::Pass, "{lines}\n{result:?}");
+    }
+}
+
+/// scripts/verification/contracts-evidence-foundation/toml_cases.py wrote the cases, with the
+/// verdicts of Python's `tomllib`. `TOML_CASES` names another file of cases, for a larger run.
+#[test]
+fn random_toml_gets_the_verdict_of_an_independent_toml_1_0_reader() {
+    // The path that was compiled in belongs to another checkout if this one reuses its build.
+    let root = env::var("CARGO_MANIFEST_DIR").unwrap_or(env!("CARGO_MANIFEST_DIR").to_owned());
+    let committed = format!("{root}/tests/support/toml_cases.jsonl");
+    let file = env::var("TOML_CASES").unwrap_or(committed);
+    let validator = validator();
+    let mut seen = [0, 0];
+    for line in fs::read_to_string(&file).unwrap().lines() {
+        let case: serde_json::Value = serde_json::from_str(line).unwrap();
+        let toml_1_0 = case["toml_1_0"].as_bool().unwrap();
+        let input = with_probe(case["text"].as_str().unwrap());
+        let result = validator.validate_manifest(input.as_bytes());
+        assert_eq!(
+            result.outcome == ManifestOutcome::Pass,
+            toml_1_0,
+            "{line}\n{result:?}"
+        );
+        seen[usize::from(toml_1_0)] += 1;
+    }
+    println!("{seen:?} cases agree in {file}");
+    assert!(seen[0] > 0 && seen[1] > 0);
 }
 
 #[test]

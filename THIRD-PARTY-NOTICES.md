@@ -42,7 +42,9 @@ This is source/license inventory, not legal clearance, vulnerability screening,
 cryptographic certification or release-integrity proof.
 
 `toml` is pinned to the last release explicitly tagged for TOML 1.0 rather than
-the latest TOML 1.1 release. Cargo ignores build metadata in version requirements;
+the latest TOML 1.1 release. The parser crates that it uses are locked in versions
+that also read TOML 1.1, so the manifest validator refuses that syntax itself. Cargo
+ignores build metadata in version requirements;
 the committed `crates/clouddialect-contracts/Cargo.lock` records the full version
 and checksums of the resolved graph, including transitive dependencies.
 

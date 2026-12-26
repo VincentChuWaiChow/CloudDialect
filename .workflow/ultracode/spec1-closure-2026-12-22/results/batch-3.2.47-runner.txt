@@ -1,0 +1,64 @@
+Batch 3.2.47 and ruling D3: the runner's time limit and its paths
+Measured on 2026-12-25 with rustc 1.97.0. "Before" is commit e6fda8d. "Windows" is a build for
+x86_64-pc-windows-gnu under Wine 9.0, not Windows itself.
+
+1. Three faults of the runner as it was
+
+   Time limit. The parent copied the catalog before the five seconds began, and nothing could
+   stop it. With a file in catalog/ that never finishes reading, the runner still hung after
+   20 seconds, when it was stopped from outside.
+
+   Separators. On Windows the copied names read schemas\..., so no schema was replaced and the
+   fixture always failed: "Catalog material path is not a canonical relative path".
+
+   Place. The runner looked for the fixtures and the catalog where it had been compiled. A copied
+   checkout that reused the build got PASS for a fixture that it did not contain, and nothing
+   noticed that its catalog was different.
+
+2. After the change
+
+   The same file: stopped after 5.01 seconds, "fixture timed out after 5s; child terminated and
+   reaped", with nothing left in the temporary directory.
+   Windows: all 103 fixtures and the runner's 16 tests pass, and names are printed with "/".
+   The copied checkout: "active snapshot differs from the repository catalog; rebuild if catalog/
+   changed" for the catalog, "no fixtures selected by directory prefix" for the missing fixture.
+
+3. The runner's own tests
+
+   Four of the five new or changed tests fail on the old behaviour. The fifth, one limit for the
+   setup and the validator, fails when each gets a limit of its own.
+   Twelve defects were planted in the runner. Linux notices eleven. The twelfth, the system's
+   separator, shows only on Windows; there the test failed before the change on
+   "schemas\\evidence-record\\1.0".
+   A first version wrote the decoy in the validator's process. It was replaced, because no test
+   would have noticed if the library had been called before the decoy was there. Now the
+   validator never writes, and it fails if it finds no decoy.
+
+4. What the fixture notices in the library (each variant falls back quietly if it finds nothing)
+
+   CatalogSnapshot::embedded reads either variable      fails, as it should
+   get_embedded_schema reads either variable            fails, as it should
+   CatalogUrlLoader::new reads either variable          fails, as it should
+   Validator::new reads either variable                 fails, as it should
+   ManifestValidator::new reads one                     passes: the fixture runs no manifest
+   A test in tests/catalog_loading.rs covers the last one. It checks the library's source.
+
+5. Wrong expectations
+
+   The fixture fails with another outcome (warn, fail), phase or document kind, with an error, a
+   warning or a blocker too many, and with the flag misspelled or written as text.
+   Without the flag it passes, as an ordinary fixture that proves nothing about the variables.
+   Only the hashes in the fixture inventory would show such an edit, and no script compares them.
+
+6. After the fourth review (commits 10ae98e and cb5f5bc)
+
+   The parent read expected.json itself, outside the limit. It now refuses a long one before
+   anything starts: at first one of more than 1 MiB, and since cee3f3f any input or expected.json
+   of more than 4 MiB.
+   No test noticed a runner that ignores every result, or that checks only one of the two
+   variables. Both defects were planted again by hand, and the runner's tests caught them.
+   A fixture that fails now shows the whole result.
+   Windows: all 103 fixtures and the runner's tests, now 18, pass. One new test failed there at
+   first, because it looked for a path with "/" in the runner's message. Both passed again on
+   2026-12-26 with the code of 405c5bf, built with the target x86_64-pc-windows-gnu and run under
+   Wine as before.

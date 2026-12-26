@@ -180,6 +180,7 @@ fn expected_fields() -> BTreeSet<(String, String)> {
             "check_fidelity_mapping",
             "check_evidence_completeness",
             "verify_artifact_hash",
+            "new_document_id",
             "CatalogSnapshot",
             "CatalogSnapshot::embedded",
             "CatalogSnapshot::from_parts",

@@ -33,6 +33,7 @@ fn reserved_exact_case_and_family_variants_warn_verbatim_without_failing_structu
             "CORE-New-Family-17",
             "core-",
             "cdc--",
+            "cdc-2025",
         ] {
             let key = format!("{prefix}:field");
             let mut value = base.clone();
@@ -110,11 +111,11 @@ fn malformed_prefixes_fail_on_closed_open_and_minor_projection_roots() {
                             .iter()
                             .any(|e| e.category == ErrorCategory::Structural)
                     );
-                    assert!(
-                        r.errors
-                            .iter()
-                            .all(|e| !e.description.contains("PRIVATE-SENTINEL"))
-                    );
+                    assert!(r.errors.iter().all(|e| {
+                        !e.description.contains("PRIVATE-SENTINEL")
+                            && e.document_id.as_deref() == base["id"].as_str()
+                            && e.format_version.as_deref() == Some(version)
+                    }));
                 }
             }
         }
@@ -132,10 +133,9 @@ fn reserved_warnings_coexist_with_minor_warning_without_promoting_failures() {
     assert_eq!(r.outcome, StructuralOutcome::Warn);
     assert_eq!(r.warnings.len(), 2);
     value["reasoning_chain"] = json!([]);
-    assert_eq!(
-        validate(&v, DocumentKind::EvidenceRecord, &value).outcome,
-        StructuralOutcome::Fail
-    );
+    let r = validate(&v, DocumentKind::EvidenceRecord, &value);
+    assert_eq!(r.outcome, StructuralOutcome::Fail);
+    assert_eq!(r.warnings.len(), 2, "a failure must not hide the warning");
     value["format_version"] = json!("2.0.0");
     let r = validate(&v, DocumentKind::EvidenceRecord, &value);
     assert_eq!(r.errors.len(), 1);

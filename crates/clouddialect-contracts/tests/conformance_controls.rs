@@ -1,16 +1,22 @@
 use std::{
+    cell::RefCell,
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
     process::Command,
     time::{Duration, Instant},
 };
 
+use clouddialect_contracts::schema;
 use serde_json::{Value, json};
 
 #[path = "support/documents.rs"]
 mod documents;
-#[path = "support/fixtures.rs"]
-mod fixtures;
+#[path = "conformance.rs"]
+#[allow(dead_code)]
+mod runner;
+
+use runner::fixtures;
 
 struct Tree(PathBuf);
 
@@ -108,6 +114,21 @@ fn discovery_rejects_incomplete_ambiguous_and_symlinked_pairs() {
     fs::write(path.join("input.toml"), "").unwrap();
     assert!(fixtures::discover(&tree.0, None).is_err());
     fs::remove_file(path.join("input.toml")).unwrap();
+    // A misspelt name hides no fixture. What macOS leaves behind is none.
+    let other = tree.0.join("negative");
+    fs::create_dir(&other).unwrap();
+    for (name, is_harmless) in [
+        (".DS_Store", true),
+        ("Input.json", false),
+        ("expect.json", false),
+        ("input.yaml", false),
+    ] {
+        fs::write(other.join(name), "").unwrap();
+        let found = fixtures::discover(&tree.0, None);
+        assert_eq!(found.is_ok(), is_harmless, "{name}");
+        assert!(found.err().is_none_or(|error| error.contains(name)));
+        fs::remove_file(other.join(name)).unwrap();
+    }
     fs::remove_file(path.join("expected.json")).unwrap();
     assert!(fixtures::discover(&tree.0, None).is_err());
     #[cfg(unix)]
@@ -248,7 +269,10 @@ fn wrong_oracles_missing_extra_diagnostics_and_invalid_unions_fail_with_context(
         expected("structural", "evidence-record", "pass"),
     );
     let error = fixtures::check_fixture(&path).unwrap_err();
-    assert!(error.contains("outcome") && error.contains("pass") && error.contains("fail"));
+    // It also says why the document failed.
+    for part in ["outcome", "pass", "fail", "unknown-schema"] {
+        assert!(error.contains(part), "{error}");
+    }
 }
 
 #[test]
@@ -399,6 +423,20 @@ fn roundtrip_still_rejects_lexical_extension_changes_and_structural_changes() {
     assert!(error.contains("structural result"), "{error}");
 }
 
+fn write_catalog(root: &Path, files: &BTreeMap<String, Vec<u8>>) {
+    for (name, bytes) in files {
+        let path = root.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, bytes).unwrap();
+    }
+}
+
+fn hostile_fixture(tree: &Tree) -> PathBuf {
+    let mut oracle = expected("structural", "evidence-record", "pass");
+    oracle["hostile_catalog_environment"] = json!(true);
+    tree.fixture("case", &bytes(&evidence()), oracle)
+}
+
 fn child(mode: &str, fixture: &Path) -> Command {
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
@@ -417,7 +455,12 @@ fn bounded_child_reports_mismatches_and_kills_and_reaps_a_stuck_validator() {
         &bytes(&evidence()),
         expected("structural", "evidence-record", "pass"),
     );
-    fixtures::run_bounded(child("fixture", &path), fixtures::FIXTURE_TIMEOUT).unwrap();
+    fixtures::run_bounded(
+        child("fixture", &path),
+        Instant::now(),
+        fixtures::FIXTURE_TIMEOUT,
+    )
+    .unwrap();
     let mut value = evidence();
     value["classification"] = json!("bad");
     tree.fixture(
@@ -426,14 +469,18 @@ fn bounded_child_reports_mismatches_and_kills_and_reaps_a_stuck_validator() {
         expected("structural", "evidence-record", "pass"),
     );
     assert!(
-        fixtures::run_bounded(child("fixture", &path), fixtures::FIXTURE_TIMEOUT)
-            .unwrap_err()
-            .contains("outcome")
+        fixtures::run_bounded(
+            child("fixture", &path),
+            Instant::now(),
+            fixtures::FIXTURE_TIMEOUT
+        )
+        .unwrap_err()
+        .contains("outcome")
     );
     let pid_path = tree.0.join("child.pid");
     let started = Instant::now();
-    let error =
-        fixtures::run_bounded(child("sleep", &pid_path), Duration::from_secs(1)).unwrap_err();
+    let error = fixtures::run_bounded(child("sleep", &pid_path), started, Duration::from_secs(1))
+        .unwrap_err();
     assert!(error.contains("timed out"), "{error}");
     assert!(started.elapsed() < Duration::from_secs(4));
     let pid = fs::read_to_string(pid_path).unwrap();
@@ -447,6 +494,227 @@ fn bounded_child_reports_mismatches_and_kills_and_reaps_a_stuck_validator() {
 }
 
 #[test]
+fn hostile_catalog_environment_must_be_observed_effective_and_ignored() {
+    let tree = Tree::new();
+    let path = hostile_fixture(&tree);
+    let run = |command| fixtures::run_bounded(command, Instant::now(), fixtures::FIXTURE_TIMEOUT);
+    let started = RefCell::new(Vec::new());
+    let run_fixture = |path: &Path| {
+        fixtures::run_fixture(path, fixtures::FIXTURE_TIMEOUT, |mode, path| {
+            started
+                .borrow_mut()
+                .push((mode.to_owned(), path.to_owned()));
+            child(mode, path)
+        })
+    };
+
+    run_fixture(&path).unwrap();
+    let mut children = started.take();
+    children.sort();
+    assert_eq!(children.len(), 2);
+    assert_eq!(children[1], ("fixture".to_owned(), path.clone()));
+    let (mode, decoy) = &children[0];
+    assert!(mode == "decoy" && !decoy.exists());
+
+    // Each variable must name a catalog that would change the verdict, and the real one would not.
+    let hostile = tree.0.join("decoy");
+    fixtures::write_decoy_catalog(&hostile).unwrap();
+    let with = |variable: &str, value: Option<PathBuf>| {
+        let mut command = child("fixture", &path);
+        command.envs(fixtures::CATALOG_VARIABLES.map(|name| (name, &hostile)));
+        match value {
+            Some(value) => command.env(variable, value),
+            None => command.env_remove(variable),
+        };
+        run(command)
+    };
+    for variable in fixtures::CATALOG_VARIABLES {
+        with(variable, Some(hostile.clone())).unwrap();
+        for (value, problem) in [
+            (None, "not observed"),
+            (Some(fixtures::repository_catalog()), "vacuous"),
+        ] {
+            let error = with(variable, value).unwrap_err();
+            assert!(
+                error.contains(problem) && error.contains(variable),
+                "{error}"
+            );
+        }
+    }
+
+    // The setup writes into no directory that is there already.
+    let own = Tree::new();
+    let error = fixtures::write_decoy_catalog(&own.0).unwrap_err();
+    assert!(error.contains(own.0.to_str().unwrap()), "{error}");
+    assert_eq!(fs::read_dir(&own.0).unwrap().count(), 0);
+
+    fixtures::check_static_accessor(schema::get_embedded_schema).unwrap();
+    for wrong in [None, Some(b"{}".as_slice())] {
+        let error = fixtures::check_static_accessor(|_| wrong).unwrap_err();
+        assert!(error.contains("static accessor"));
+    }
+    let error = fixtures::rejecting_schema("schemas/.DS_Store", b"\0").unwrap_err();
+    assert!(error.contains("schemas/.DS_Store"));
+
+    let mut oracle = expected("structural", "evidence-record", "fail");
+    oracle["hostile_catalog_environment"] = json!(true);
+    let failing = tree.fixture("failing", &bytes(&evidence()), oracle);
+    assert!(
+        fixtures::check_fixture(&failing)
+            .unwrap_err()
+            .contains("requires an accepted structural JSON fixture")
+    );
+    let ordinary = tree.fixture(
+        "ordinary",
+        &bytes(&evidence()),
+        expected("structural", "evidence-record", "pass"),
+    );
+    run_fixture(&ordinary).unwrap();
+    assert_eq!(started.take(), [("fixture".to_owned(), ordinary)]);
+}
+
+#[test]
+fn one_wrong_fixture_fails_the_whole_run() {
+    let tree = Tree::new();
+    let fixture = |name: &str, outcome: &str| {
+        let oracle = expected("structural", "evidence-record", outcome);
+        tree.fixture(name, &bytes(&evidence()), oracle)
+    };
+    let root = tree.0.to_str().unwrap();
+    let run = |arguments: &[&str]| {
+        runner::run(
+            &arguments.iter().map(|&a| a.to_owned()).collect::<Vec<_>>(),
+            child,
+        )
+    };
+    fixture("a/right", "pass");
+    fixture("c/right", "pass");
+    run(&["--fixture-root", root]).unwrap();
+    fixture("b/wrong", "fail");
+    // In two steps, because Windows would keep a "/" as it is.
+    let wrong = tree.0.join("b").join("wrong");
+    let error = run(&["--fixture-root", root]).unwrap_err();
+    assert!(error.contains(wrong.to_str().unwrap()), "{error}");
+    assert!(error.contains("outcome"), "{error}");
+    run(&["a", "--fixture-root", root]).unwrap();
+    assert!(run(&["b", "--fixture-root", root]).is_err());
+}
+
+/// The parent reads the oracle, and nothing could stop it there. For the input, a time limit
+/// alone would let a child fill the memory.
+#[test]
+fn an_oversized_file_is_refused_and_an_oracle_before_anything_starts() {
+    let tree = Tree::new();
+    let path = tree.fixture(
+        "case",
+        &bytes(&evidence()),
+        expected("structural", "evidence-record", "pass"),
+    );
+    for (name, may_start) in [("input.json", true), ("expected.json", false)] {
+        let file = path.join(name);
+        let mut text = fs::read(&file).unwrap();
+        text.resize(4 << 20, b' ');
+        fs::write(&file, &text).unwrap();
+        fixtures::run_fixture(&path, fixtures::FIXTURE_TIMEOUT, child).unwrap();
+        fs::write(&file, [text.as_slice(), b" "].concat()).unwrap();
+        let error = fixtures::run_fixture(&path, fixtures::FIXTURE_TIMEOUT, |mode, path| {
+            assert!(may_start, "nothing may start");
+            child(mode, path)
+        })
+        .unwrap_err();
+        assert!(error.contains(name), "{error}");
+        fs::write(&file, text).unwrap();
+    }
+}
+
+/// The parent could not stop work of its own, so the setup runs in a child too.
+#[test]
+fn the_time_limit_covers_a_stuck_setup_and_nothing_of_it_stays_behind() {
+    let tree = Tree::new();
+    let decoy = RefCell::new(PathBuf::new());
+    let began = Instant::now();
+    let error = fixtures::run_fixture(
+        &hostile_fixture(&tree),
+        Duration::from_secs(1),
+        |mode, path| {
+            if mode == "decoy" {
+                decoy.replace(path.to_owned());
+                return child("stuck-decoy", path);
+            }
+            child(mode, path)
+        },
+    )
+    .unwrap_err();
+    assert!(error.contains("timed out after 1s"), "{error}");
+    assert!(began.elapsed() < Duration::from_secs(4));
+    let decoy = decoy.take();
+    assert!(decoy.is_absolute() && !decoy.exists());
+}
+
+#[test]
+fn a_fixtures_setup_and_its_validator_share_one_time_limit() {
+    let tree = Tree::new();
+    let pid_path = tree.0.join("child.pid");
+    let began = Instant::now();
+    let error = fixtures::run_fixture(
+        &hostile_fixture(&tree),
+        Duration::from_secs(2),
+        |mode, path| match mode {
+            "decoy" => child("slow-decoy", path),
+            _ => child("sleep", &pid_path),
+        },
+    )
+    .unwrap_err();
+    assert!(error.contains("timed out after 2s"), "{error}");
+    assert!(pid_path.exists(), "the validator must have started");
+    // Two limits of their own would take 3.5 seconds.
+    assert!(began.elapsed() < Duration::from_secs(3));
+}
+
+#[test]
+fn catalog_names_have_the_same_separator_on_every_platform() {
+    let root = Path::new("catalog");
+    let file = root.join("schemas").join("evidence-record").join("1.0");
+    assert_eq!(
+        fixtures::portable_name(root, &file).unwrap(),
+        "schemas/evidence-record/1.0"
+    );
+    assert!(fixtures::portable_name(Path::new("other"), &file).is_err());
+    #[cfg(unix)]
+    {
+        use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+        let unreadable = root.join(OsStr::from_bytes(b"\xff"));
+        let error = fixtures::portable_name(root, &unreadable).unwrap_err();
+        assert!(error.contains("UTF-8"), "{error}");
+    }
+}
+
+/// A copied checkout can reuse a test that was built for the first one.
+#[test]
+fn a_reused_build_is_compared_with_the_catalog_of_the_checkout_that_runs_it() {
+    let tree = Tree::new();
+    let path = hostile_fixture(&tree);
+    let copy = Tree::new();
+    let package = copy.0.join("crates/contracts");
+    fs::create_dir_all(&package).unwrap();
+    let mut files = fixtures::catalog_files(&fixtures::repository_catalog()).unwrap();
+    for (addition, stale) in [(b"".as_slice(), false), (b"\n".as_slice(), true)] {
+        files
+            .get_mut("index.json")
+            .unwrap()
+            .extend_from_slice(addition);
+        write_catalog(&copy.0.join("catalog"), &files);
+        let result = fixtures::run_fixture(&path, fixtures::FIXTURE_TIMEOUT, |mode, path| {
+            let mut command = child(mode, path);
+            command.env("CARGO_MANIFEST_DIR", &package);
+            command
+        });
+        assert_eq!(result.is_err(), stale, "{result:?}");
+        assert!(result.err().is_none_or(|error| error.contains("rebuild")));
+    }
+}
+
+#[test]
 fn fixture_worker() {
     match std::env::var("CD_CONFORMANCE_WORKER_MODE").ok().as_deref() {
         Some("sleep") => {
@@ -456,6 +724,15 @@ fn fixture_worker() {
             )
             .unwrap();
             std::thread::sleep(Duration::from_secs(60));
+        }
+        Some("stuck-decoy") => {
+            fs::create_dir(std::env::var_os("CD_CONFORMANCE_WORKER_PATH").unwrap()).unwrap();
+            std::thread::sleep(Duration::from_secs(60));
+        }
+        Some("slow-decoy") => std::thread::sleep(Duration::from_millis(1500)),
+        Some("decoy") => {
+            let path = PathBuf::from(std::env::var_os("CD_CONFORMANCE_WORKER_PATH").unwrap());
+            fixtures::write_decoy_catalog(&path).unwrap();
         }
         Some("fixture") => {
             let path = PathBuf::from(std::env::var_os("CD_CONFORMANCE_WORKER_PATH").unwrap());

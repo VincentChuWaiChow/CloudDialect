@@ -1,0 +1,102 @@
+{
+  "date": "2026-12-24",
+  "authorization": {
+    "summary": "The owner approved each run separately. Neither question named the exact revision, which the isolation plan requires.",
+    "questions": [
+      {
+        "run_id": 51494349790,
+        "asked": "Should I run the \"Isolation metadata preflight\" workflow on GitHub?",
+        "approved_at": "2026-12-24T02:38:56Z",
+        "not_named": [
+          "branch",
+          "revision"
+        ]
+      },
+      {
+        "run_id": 51620691414,
+        "asked": "Should I run the fixed \"Isolation metadata preflight\" workflow once on GitHub, from the branch `claude/upbeat-wright-7no1n7`?",
+        "approved_at": "2026-12-24T16:03:03Z",
+        "not_named": [
+          "revision"
+        ]
+      }
+    ]
+  },
+  "workflow": ".github/workflows/isolation-preflight.yml",
+  "runs": [
+    {
+      "run_id": 51494349790,
+      "run_url": "https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/51494349790",
+      "event": "workflow_dispatch",
+      "ref": "master",
+      "head_sha": "6a70dd52749d4b4640a0548e76c99b4a800c8310",
+      "workflow_blob": "d200b25c0542b79aa7947410615e3128a3ed75d4",
+      "run_attempt": 1,
+      "started_at": "2026-12-24T02:45:59Z",
+      "completed_at": "2026-12-24T02:46:02Z",
+      "conclusion": "failure",
+      "runner_image": {
+        "name": "ubuntu-24.04",
+        "version": "20261129.29.1"
+      },
+      "printed_record": {
+        "kvm_opened": false,
+        "qualification": "NOT_EVALUATED",
+        "reason": "metadata_unavailable",
+        "scope": "host-metadata-only",
+        "status": "BLOCKED"
+      },
+      "shows": "Nothing about KVM: the collector failed on its own bug."
+    },
+    {
+      "run_id": 51620691414,
+      "run_url": "https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/51620691414",
+      "event": "workflow_dispatch",
+      "ref": "claude/upbeat-wright-7no1n7",
+      "head_sha": "1be22440b613d58268b086ae3faf85e58bfd61b6",
+      "workflow_blob": "b7f61264e02f3c6f70bda6e5b193adcf2d4cf28f",
+      "run_attempt": 1,
+      "started_at": "2026-12-24T16:03:21Z",
+      "completed_at": "2026-12-24T16:03:24Z",
+      "conclusion": "success",
+      "runner_image": {
+        "name": "ubuntu-24.04",
+        "version": "20261129.29.1"
+      },
+      "printed_record": {
+        "kvm_opened": false,
+        "metadata": {
+          "kernel": {
+            "architecture": "x86_64",
+            "release": "7.0.0-1020-azure",
+            "system": "Linux"
+          },
+          "kvm_character_device_visible": true,
+          "runner_image": {
+            "os": "ubuntu24",
+            "version": "20261129.29.1"
+          }
+        },
+        "qualification": "NOT_EVALUATED",
+        "scope": "host-metadata-only",
+        "status": "OBSERVED"
+      },
+      "shows": "The KVM device node is visible to a job on a standard hosted runner. Nothing opened it."
+    }
+  ],
+  "bug": {
+    "cause": "The collector read os.uname().system. The field is called sysname, so every host failed there, before /dev/kvm was looked up.",
+    "why_the_tests_passed": "Their fake host was a SimpleNamespace with the same invented field.",
+    "red": "With os.uname_result and os.stat_result as fakes, 10 of the 24 tests fail with metadata_unavailable.",
+    "green": "With sysname in the collector, all 24 pass.",
+    "guard": "A further test looks up every module name the collector uses in the real modules, so a name that only the fakes know now fails.",
+    "master_still_affected": true
+  },
+  "kvm_visible": true,
+  "kvm_opened": false,
+  "qualified_profile": false,
+  "gate_closed": false,
+  "limits": [
+    "The collector accepts any character device at /dev/kvm; it does not check the device number."
+  ]
+}

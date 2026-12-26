@@ -1,17 +1,15 @@
 //! Catalog inventory/identity checks. This is neither provenance nor a schema resolver.
 
-use std::{
-    cell::Cell,
-    collections::{BTreeMap, BTreeSet},
-    error::Error,
-    io,
-    rc::Rc,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
-use boon::{CompileError, Compiler, Schemas, UrlLoader};
+use boon::Schemas;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::{
+    addresses::{dialect_addresses, engine_without_catalog, external_address, identity},
+    resources::CatalogSchemas,
+};
 use crate::{
     DocumentKind, ErrorCategory, RawObject, ValidatorError,
     documents::raw_objects::{RawFields, raw_object_model},
@@ -69,31 +67,20 @@ pub struct ResolverResource {
     pub catalog_path: String,
 }
 
-// Bootstrap trusts the compiled-in index schema, never a selector in input bytes.
-struct IndexSchemaLoader;
-
-impl UrlLoader for IndexSchemaLoader {
-    fn load(&self, url: &str) -> Result<Value, Box<dyn Error>> {
-        if url != INDEX_URI {
-            return Err(
-                io::Error::new(io::ErrorKind::NotFound, "unlisted bootstrap schema").into(),
-            );
-        }
-        Ok(serde_json::from_slice(INDEX_SCHEMA)?)
-    }
-}
-
 impl CatalogIndex {
     /// Checks index shape and exact URI/path/material inventory from caller-owned bytes.
     /// Does not acquire files, authenticate material or freeze/digest it. The
-    /// pinned engine probes resource identities, not schema validity.
+    /// identities of nested resources are checked, but not schema validity.
     pub fn from_parts(
         index: &[u8],
         material: &BTreeMap<String, Vec<u8>>,
     ) -> Result<Self, ValidatorError> {
         let value = parse_json(index)?;
-        let mut compiler = Compiler::new();
-        compiler.use_loader(Box::new(IndexSchemaLoader));
+        // Bootstrap trusts the compiled-in index schema, never a selector in input bytes.
+        let mut compiler = engine_without_catalog();
+        compiler
+            .add_resource(INDEX_URI, parse_json(INDEX_SCHEMA)?)
+            .expect("the address of the index schema is absolute");
         compiler.enable_format_assertions();
         let mut schemas = Schemas::new();
         let root = compiler
@@ -119,7 +106,8 @@ impl CatalogIndex {
         for path in material.keys() {
             check_path(path)?;
         }
-        let mut uris = BTreeSet::new();
+        // No other spelling of an address is free, nor is one of a built-in dialect.
+        let mut uris: BTreeSet<_> = dialect_addresses().map(|uri| identity(&uri)).collect();
         let mut paths = BTreeSet::new();
         let mut kinds = BTreeSet::new();
         for entry in &parsed.schemas {
@@ -158,6 +146,11 @@ impl CatalogIndex {
             ));
         }
         for entry in &parsed.resolver_resources {
+            if external_address(&entry.schema_id).as_ref() != Some(&entry.schema_id) {
+                return Err(invalid(
+                    "Resolver URI cannot be dispatched as an exact external resource",
+                ));
+            }
             check_resource(
                 &entry.schema_id,
                 &entry.catalog_path,
@@ -166,115 +159,26 @@ impl CatalogIndex {
                 &mut paths,
                 false,
             )?;
-            check_external_resource_uri(&entry.schema_id)?;
         }
-        check_resource_identities(&parsed, material)?;
+        CatalogSchemas::new(
+            parsed
+                .indexed()
+                .map(|(uri, path)| (uri, material[path].as_slice())),
+        )
+        .check()
+        .map_err(|problem| invalid(&problem))?;
         Ok(parsed)
     }
-}
 
-struct IdentityProbeLoader(Rc<BTreeMap<String, Value>>);
-
-impl UrlLoader for IdentityProbeLoader {
-    fn load(&self, url: &str) -> Result<Value, Box<dyn Error>> {
-        self.0.get(url).cloned().ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "Unlisted identity probe resource").into()
-        })
-    }
-}
-
-fn check_resource_identities(
-    index: &CatalogIndex,
-    material: &BTreeMap<String, Vec<u8>>,
-) -> Result<(), ValidatorError> {
-    let resources = Rc::new(
-        index
-            .schemas
-            .iter()
+    /// The URI and the material path of every indexed application and support schema.
+    pub(super) fn indexed(&self) -> impl Iterator<Item = (&str, &str)> {
+        let application = self.schemas.iter();
+        let support = self.resolver_resources.iter();
+        application
             .map(|entry| (&entry.schema_id, &entry.catalog_path))
-            .chain(
-                index
-                    .resolver_resources
-                    .iter()
-                    .map(|entry| (&entry.schema_id, &entry.catalog_path)),
-            )
-            .map(|(uri, path)| Ok((uri.clone(), parse_json(&material[path])?)))
-            .collect::<Result<BTreeMap<_, _>, ValidatorError>>()?,
-    );
-    for (uri, original) in resources.iter() {
-        let mut probe = original.clone();
-        let Some(object) = probe.as_object_mut() else {
-            continue;
-        };
-        // Temporary siblings make the pinned engine detect indexed/nested ID
-        // collisions using its own draft traversal and normalized URL joining.
-        // `definitions` is a schema container in every draft Boon supports;
-        // IDs in instance data (e.g. const/examples) are not recursively scanned.
-        let definitions = object
-            .entry("definitions")
-            .or_insert_with(|| Value::Object(Default::default()));
-        if !definitions.is_object() {
-            // The engine finds no resources in a non-object container. Changing
-            // only the probe lets it inspect IDs elsewhere even in invalid schemas.
-            *definitions = Value::Object(Default::default());
-        }
-        let definitions = definitions.as_object_mut().unwrap();
-        for (position, other_uri) in resources.keys().filter(|id| *id != uri).enumerate() {
-            let mut key = format!("__clouddialect_identity_probe_{position}");
-            while definitions.contains_key(&key) {
-                key.push('_');
-            }
-            definitions.insert(key, serde_json::json!({"$id": other_uri, "id": other_uri}));
-        }
-        let mut compiler = Compiler::new();
-        compiler.use_loader(Box::new(IdentityProbeLoader(Rc::clone(&resources))));
-        compiler
-            .add_resource(uri, probe)
-            .map_err(|_| invalid("Catalog resource identity could not be probed"))?;
-        // Other compilation errors retain the existing lazy schema-validity
-        // boundary. Probe copies/compiled output never become snapshot material.
-        if matches!(
-            compiler.compile(uri, &mut Schemas::new()),
-            Err(CompileError::DuplicateId { .. })
-        ) {
-            return Err(invalid(
-                "Catalog contains a conflicting schema resource identity",
-            ));
-        }
+            .chain(support.map(|entry| (&entry.schema_id, &entry.catalog_path)))
+            .map(|(uri, path)| (uri.as_str(), path.as_str()))
     }
-    Ok(())
-}
-
-// Boon normalizes resource URLs and resolves its bundled meta-schemas before
-// calling UrlLoader. Do not admit an exact mapping it would silently bypass.
-struct ExactResourceProbe {
-    expected: String,
-    reached: Rc<Cell<bool>>,
-}
-
-impl UrlLoader for ExactResourceProbe {
-    fn load(&self, url: &str) -> Result<Value, Box<dyn Error>> {
-        self.reached.set(url == self.expected);
-        Err(io::Error::new(io::ErrorKind::NotFound, "Resource probe denies acquisition").into())
-    }
-}
-
-fn check_external_resource_uri(uri: &str) -> Result<(), ValidatorError> {
-    let reached = Rc::new(Cell::new(false));
-    let mut compiler = Compiler::new();
-    compiler.use_loader(Box::new(ExactResourceProbe {
-        expected: uri.to_owned(),
-        reached: Rc::clone(&reached),
-    }));
-    // Only engine-owned built-ins can load here. The probe never returns or
-    // compiles caller-supplied content, and never opens files or network URLs.
-    let _ = compiler.compile(uri, &mut Schemas::new());
-    if !reached.get() {
-        return Err(invalid(
-            "Resolver URI cannot be dispatched as an exact external resource",
-        ));
-    }
-    Ok(())
 }
 
 fn kind_name(kind: DocumentKind) -> &'static str {
@@ -288,15 +192,15 @@ fn kind_name(kind: DocumentKind) -> &'static str {
 }
 
 fn check_resource<'a>(
-    uri: &'a str,
+    uri: &str,
     path: &'a str,
     material: &BTreeMap<String, Vec<u8>>,
-    uris: &mut BTreeSet<&'a str>,
+    uris: &mut BTreeSet<Vec<u8>>,
     paths: &mut BTreeSet<&'a str>,
     application: bool,
 ) -> Result<(), ValidatorError> {
     check_path(path)?;
-    if !uris.insert(uri) || !paths.insert(path) {
+    if !uris.insert(identity(uri)) || !paths.insert(path) {
         return Err(invalid(
             "Catalog contains a duplicate URI or aliased material path",
         ));

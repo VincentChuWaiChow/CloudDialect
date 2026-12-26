@@ -11,6 +11,7 @@ pub mod manifest;
 pub mod schema;
 pub mod validator;
 
+pub use documents::new_document_id;
 pub use schema::{CatalogSnapshot, CatalogUrlLoader};
 pub use validator::{
     Validate, Validator, check_evidence_completeness, check_fidelity_mapping, verify_artifact_hash,

@@ -1,0 +1,61 @@
+What can end the process or keep it busy
+Measured on 2026-12-26 with rustc 1.97.0: structural validation of one document per process.
+An agent found most of this, and the numbers below come from a second run. `master` has the same
+engine, catalog and error lists, so it has all of these problems. The programs were not kept, but
+each document can be rebuilt from its description.
+
+1. With the bundled catalog
+
+   Memory. Every error holds a copy of the document's `id` and `format_version`, however long they
+   are, and nothing limits the number of errors. If one of the two is long, memory grows with the
+   square of the size. This run knew this since 2026-12-24 (open-points-2026-12-24.txt), but not
+   how far it goes. Release build:
+
+   document                                                    size       errors      memory
+   evidence record, one half is its `id`, the other half       0.1 MB      25,003     1.2 GB
+   is a list of numbers as `required_extensions`               0.2 MB      50,003     4.8 GB
+   the same with a long version, `1.0.0+aaa...`, and an        0.1 MB      25,001     1.2 GB
+   ordinary `id`
+   the same with neither of them long                          0.2 MB     100,001     0.06 GB
+   contract with empty objects as `obligations`                0.6 MB     800,000     0.6 GB
+                                                               4.0 MB   5,333,332     4.0 GB
+
+   If there is not enough memory, the process ends ("memory allocation failed"). On `master` this
+   was tried with a document of 1 MB and a limit of 2.5 GB.
+
+   Depth. No document can make the engine call itself without end. The five schemas hold 18 $ref,
+   all of them local, and no circle. In a debug build with a stack of 2 MB, 54 documents with 127
+   levels, the most that the parser takes, gave a result. They cover the five kinds of documents
+   and 18 places for free values, such as `inputs`, `configuration` and extension fields.
+
+   Time. Of 51 documents of about 4 MB with long lists, objects and strings, the valid ones took
+   0.8 s at most, in a release build. The slowest was a verification result with 1.3 million empty
+   tests: 6 s and 5.3 million errors.
+
+2. With a catalog of the caller
+
+   The engine calls itself for every reference that it follows, every keyword that holds a schema
+   and every level of the document. This is the largest input that worked and the smallest that
+   overflowed the stack, among the sizes tried:
+
+                                                         build     stack    worked     overflowed
+   Schema {"properties": {"a": {"$ref": "#"}}} and       debug     2 MB     60         90 levels
+   a document {"a": {"a": ...}}
+   The same with 125 levels and the reference inside     release   2 MB     4          6 allOf
+   nested allOf                                          release   8 MB     16         30 allOf
+   A schema that is a chain of $ref                      debug     2 MB     200        300 $ref
+                                                         debug     8 MB     800        1,200 $ref
+                                                         release   2 MB     1,000      1,500 $ref
+                                                         release   8 MB     4,000      6,000 $ref
+
+   If a schema refers to itself twice at one place, as in {"a": {"allOf": [{"$ref": "#"}, {"$ref":
+   "#"}]}}, the time doubles with every level: 0.3 s for 20 levels and 1.2 s for 22, release build.
+
+   A `pattern` that repeats \d is read in quadratic time: 0.5 s for 1,000 of them, 2.0 s for 2,000,
+   8 s for 4,000, release build.
+
+   In a debug build the engine panics at some patterns: \p{Foo}, a{1000}{1000} and a \d inside 250
+   groups. A release build reports an error for the first two and accepts the third.
+
+3. Not looked at: semantic and manifest validation, other platforms, and whether other shapes of a
+   document are worse than these.

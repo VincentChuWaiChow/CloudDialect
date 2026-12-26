@@ -1,0 +1,36 @@
+Could the reference check be smaller?
+An agent built each idea on 2026-12-26 as a trial, starting from e12aba2. This run then counted
+the lines again and repeated the checks of A. The trials are not in the repository, and nobody
+has reviewed their code.
+
+The check consists of four files: validator/fragment_references.rs and schema/addresses.rs,
+catalog.rs and resources.rs. Lines do not count blank lines, comments and unit tests.
+
+                                                                 lines   refused inside a contract
+   e12aba2                                                         977    75 of 713 public schemas
+   Loaders of the engine instead of two of our own                 956    the same 75
+   A: a catalog schema has no name but its own address             863    the same 75
+   C: the crate `url` completes relative addresses                 912    the same 75
+   A and C                                                         819    not tried
+   A, and in contracts an $id with an address only at the top      770    76
+
+The numbers from A on include the loaders, which this run has adopted: no result changes with them.
+All 103 fixtures pass in every trial.
+
+A in detail
+   Why       Chance could decide what a reference in a catalog means, because following one can
+             teach the engine new names. Three repairs of this left gaps. Without names, there is
+             nothing to teach.
+   Kept      Contracts keep all their rules. With 50,000 random catalogs, of which 5,464 were
+             admitted, no reference got two answers.
+   Lost      A catalog could hold no schema with an anchor, with other schemas that have an $id, or
+             with a $schema that names another schema of the catalog. 705 of the 713 public schemas
+             could still stand in a catalog, against 709 today. Of the 19 documents of the JSON
+             Schema dialects, moved to another address, 10 could, against 19 today: all nine of
+             Draft 2020-12 have anchors.
+   Tests     15 fail, because they use what is lost. Four of them are on `master`, and one of these
+             has the name nonconflicting_bundles_and_schema_looking_instance_data_remain_supported.
+
+C in detail
+   `url` is already in Cargo.lock, because the engine uses it. As a direct dependency it would need
+   the owner's approval (G-DEPS) and always the version that the engine uses.

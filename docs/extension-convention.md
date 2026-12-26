@@ -52,8 +52,10 @@ The MVP validator does not select trusted extension semantics from owner claims.
 A valid unknown community extension at a schema-permitted location must not
 fail structural validation merely because it is unknown. Existing closed typed
 objects remain closed; a root convention is not permission to add arbitrary
-nested fields. Freeform core inputs/outputs and extension payloads remain opaque,
-not a place to discover new core document references or security declarations.
+nested fields. Extension payloads remain opaque. In the core fields `inputs` and
+`outputs` only [references to other schemas](compatibility-policy.md#references-in-inputs-and-outputs)
+are read. None of these is a place to discover new core document references or
+security declarations.
 
 Conforming typed JSON round-trips preserve the qualified key and **exact encoded
 JSON value bytes**, including escapes, numeric spelling, and whitespace/member

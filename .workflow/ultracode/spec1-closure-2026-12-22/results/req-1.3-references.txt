@@ -1,0 +1,139 @@
+Req 1.3: references inside a contract's inputs and outputs, and the schemas of a catalog
+Measured on 2026-12-26 with rustc 1.97.0. The rules are in docs/compatibility-policy.md.
+
+Five reviews in a row found something wrong with these rules, so this file names each state:
+
+   cb9131c   A schema in a contract could take the address of a catalog schema, and relative
+             addresses were completed from an invented one (third review).
+   5f62d4c   Two spellings of one address passed as two schemas, and chance could decide whether
+             a catalog was admitted (fourth review).
+   5328657   Chance still could (fifth review).
+   0bf4001   One walk now reads contracts and catalogs. In a schema of an odd shape, a reference
+             could still mean something else by chance (sixth review).
+   e12aba2   A Draft 4 schema in a catalog could repeat `$id`, against the policy (follow-up).
+   now       Commit 405c5bf.
+
+Earlier commits hold this file for the earlier states.
+
+1. Today's tests on the older code (the library of that commit)
+                                       cb9131c   5f62d4c   5328657   0bf4001   e12aba2
+   tests/fragment_references.rs         8 of 13   8 of 13   4 of 13   2 of 13   0 of 13  fail
+   tests/catalog_loading.rs            11 of 28   9 of 28   8 of 28   7 of 28   1 of 28  fail
+   tests/catalog_index.rs               1 of 9    1 of 9    0 of 9    0 of 9    0 of 9   fail
+   the 400 cases of reference_cases       177        14        0         0         0     wrong
+
+2. Contracts: comparison with two other implementations
+   reference_cases.py in scripts/verification/contracts-evidence-foundation/ writes random
+   schemas with the expected answers. Where a reference leads comes from Python's `referencing`
+   0.37.0. The rules that only our policy has, such as which addresses are ambiguous, are
+   written a second time in Python. So for those rules the comparison shows that two programs
+   agree, not that the policy is right.
+   tests/reference_cases.rs checks that the validator accepts the same schemas and names a
+   value that is at fault. For each accepted one it also checks that Boon 0.6.1 follows every
+   $ref to the same schema as Python does.
+   400 cases are committed and run with the other tests. The larger run took the seeds 31 to 34:
+
+      python3 scripts/verification/contracts-evidence-foundation/reference_cases.py /tmp/31.jsonl 6000 31
+      cd crates/clouddialect-contracts
+      REFERENCE_CASES=/tmp/31.jsonl cargo test --locked --offline --test reference_cases
+
+                                                             judged wrongly by today's rules
+   what is wrong with the schema               schemas       now    5f62d4c      cb9131c
+   nothing                                       8,160         0          0            0
+   an $id is relative without a base             1,440         0          0        1,440
+   an $id is not in normal form                  1,440         0          0        1,440
+   an $id takes a catalog or dialect address     1,440         0          0        1,440
+   two schemas have the same $id                 1,440         0          0        1,440
+   two $ids are spellings of one address         1,440         0        789        1,440
+   two schemas have the same anchor              1,440         0          0        1,440
+   a reference leads nowhere                     2,160         0          0           10
+   a reference leads to something else           1,440         0          0          458
+   a reference is not in normal form             1,200         0          0          526
+   $schema names an unknown dialect              1,200         0          0            0
+   several of these                              1,200         0          0          618
+   all                                          24,000         0        789       10,252
+
+   Most of these rules were written only after the review of cb9131c. The last column says how
+   much stricter the check has become, not how many bugs it had.
+   The comparison of 2026-12-24 found no difference in the resolver of cb9131c, because it made
+   the same mistakes. It gave Python and Boon the validator's invented base, it wrote no schema
+   with an address of the catalog or a dialect, and it counted a repeated name only where a
+   reference used it. Its successor of 2026-12-25 had no second spelling of an address, so it
+   found no difference in 5f62d4c either. The class was added after the review.
+
+3. Catalogs: comparison with the engine that uses them
+   The JSON Schema engine, Boon 0.6.1, follows the references of a catalog schema in random
+   order, and following one can teach it a new address or anchor. So two engines answer the same
+   question, one that has followed nothing yet and one that has followed everything. It never
+   forgets a name. If both give the same answer, so does every order in between.
+   src/schema/resources/tests.rs does this in two ways:
+
+   Every place. A schema has a name, and one reference uses it. 16,100 catalogs combine 5
+   drafts, 5 names, 7 ways to hold the name, 23 keywords and 4 shapes of a value. A catalog must
+   be admitted exactly if the engine always finds the name, and no other schema has it.
+
+                                                                        admitted by
+   what the engine does with the name               catalogs     now    0bf4001     master
+   finds it always                                       735     735        735        735
+   answers in another way after other questions        4,422       0        259      2,679
+   never finds it                                      9,004       0      2,003      9,004
+   always says that two schemas have it                  582       0         10         55
+   finds it, but it is another schema's address        1,357       0        266      1,076
+
+   cb9131c and 5f62d4c admit the same as `master`, and so does 5328657 except for the 55.
+
+   At random. Two schemas hold names, references and other schemas, some of them where no keyword
+   puts one. Every reference in an admitted catalog must get the same answer from both engines.
+   1,000 catalogs run with the other tests. A run with 750,000 others, of which 107,865 were
+   admitted, found no difference.
+
+   Would they notice a missing rule? Each was taken out in turn:
+
+   missing rule                                   every place    at random
+   those that came after 0bf4001                      yes        8 catalogs of 1,000 are wrong
+   a JSON Pointer ends where a keyword puts one       yes        58
+   the shape of a value cannot mislead one            yes        5
+   an anchor only once under an address               yes        1
+   a name stands where its draft reads it             yes        only the number of admitted ones
+   no address of another schema or dialect            yes        only the number of admitted ones
+   $dynamicRef counts as a reference                  yes        only the number of admitted ones
+   $recursiveRef counts as a reference                yes        only the number of admitted ones
+   an address only once in a schema                   yes        no
+   an anchor counts for the nearest $id               yes        no
+
+   The number of admitted ones also shows a rule that has become too strict.
+
+   What this does not show: whether the policy is right, whether a reference leads anywhere, and
+   anything about schemas with repeated members or with addresses in other spellings, which only
+   the chosen examples have.
+
+4. Relative addresses
+   Unit tests in src/schema/addresses.rs compare our result with that of the engine's URL parser:
+   for all 29,524 paths of up to 10 characters from "/", "." and "a", and for 8,421 texts of up
+   to three pieces such as "..", "%2e", "C:" and "\", each with three base addresses.
+
+5. Cost: release build, best of three runs, time and memory of the whole program
+   One contract with                                        size       time      memory
+   100,000 local references                                 2.1 MB     0.15 s    163 MB
+   100,000 references into the catalog                      9.2 MB     0.22 s    189 MB
+   100,000 references into a dialect                        5.6 MB     0.39 s    176 MB
+   100,000 $schema                                          5.9 MB     0.36 s    177 MB
+   100,000 $id                                              3.6 MB     0.28 s    183 MB
+   100,000 $id with percent-encoding                        4.6 MB     0.29 s    185 MB
+   100,000 relative $id with a base of the longest size     1.6 MB     0.72 s    267 MB
+   100,000 $id and a reference to each                      7.3 MB     0.51 s    345 MB
+   100,000 anchors                                          2.1 MB     0.16 s    169 MB
+   one JSON Pointer                                         8.0 MB     0.04 s     52 MB
+
+   Admission of a catalog                                                now     `master`
+   with 100 more schemas                                             0.007 s      0.047 s
+   with 800 more schemas                                             0.014 s      3.2 s
+   with one more schema that has 100,000 $id                          0.29 s      over 60 s
+   with one more schema that has 100,000 anchors                      0.16 s      58 s
+
+   Some catalog schemas can still make the engine crash or stall, on `master` too. See
+   limits-2026-12-26.txt.
+
+6. Can the tests fail?
+   mutation_audit.py plants 119 defects in the four files with these rules, one at a time, and the
+   test named for each one notices it.

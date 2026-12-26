@@ -3,7 +3,10 @@ use std::collections::BTreeSet;
 use boon::{Compiler, ErrorKind, InstanceToken, Schemas, ValidationError};
 use serde_json::{Map, Value, json};
 
-use super::version::{VersionCheckResult, check_version_compatibility};
+use super::{
+    fragment_references::unresolvable_references,
+    version::{VersionCheckResult, check_version_compatibility},
+};
 use crate::documents::RawFields;
 use crate::{
     CatalogSnapshot, CatalogUrlLoader, DocumentKind, ErrorCategory, StructuralOutcome,
@@ -34,7 +37,7 @@ impl Validator {
         };
         let parsed: Value = match serde_json::from_slice(document) {
             Ok(value) => value,
-            Err(error) => return parse_failure(result, document, error),
+            Err(error) => return parse_failure(result, document, 0, error),
         };
         if !parsed.is_object() {
             return fail(
@@ -46,8 +49,8 @@ impl Validator {
         }
         // Check original core objects before Value can hide duplicate members.
         // Opaque extension values and embedded schema fragments stay untouched.
-        if let Err(error) = check_core_duplicates(kind, document) {
-            return parse_failure(result, document, error);
+        if let Err((start, error)) = check_core_duplicates(kind, document) {
+            return parse_failure(result, document, start, error);
         }
         result.document_id = parsed.get("id").and_then(Value::as_str).map(str::to_owned);
         result.format_version = parsed
@@ -112,6 +115,19 @@ impl Validator {
                     None => "Instance $schema must be a string matching the selected admitted kind/version URI".to_owned(),
                 },
             );
+        }
+        if kind == DocumentKind::BehavioralContract {
+            for (path, problem) in unresolvable_references(document, &self.snapshot) {
+                result = fail(
+                    result,
+                    ErrorCategory::UnresolvableReference,
+                    &path,
+                    &problem,
+                );
+            }
+            if result.outcome == StructuralOutcome::Fail {
+                return result;
+            }
         }
         let mut compiler = Compiler::new();
         compiler.use_loader(Box::new(CatalogUrlLoader::new(self.snapshot.clone())));
@@ -209,7 +225,11 @@ impl Validator {
 // These edges follow the document DTOs, not JSON Schema keywords or arbitrary
 // payload keys. A leaf checks that object's member names, but never interprets
 // its opaque values. This is deliberately not a second schema/type validator.
-fn check_core_duplicates(kind: DocumentKind, document: &[u8]) -> serde_json::Result<()> {
+// An error comes with the start of the object that serde_json was reading.
+fn check_core_duplicates(
+    kind: DocumentKind,
+    document: &[u8],
+) -> Result<(), (usize, serde_json::Error)> {
     use serde_json::value::RawValue;
 
     #[derive(Clone, Copy)]
@@ -260,10 +280,12 @@ fn check_core_duplicates(kind: DocumentKind, document: &[u8]) -> serde_json::Res
         ),
     ];
 
-    fn check(raw: &str, shape: Shape) -> serde_json::Result<()> {
+    // Every fragment is borrowed from the document, so its address gives its position.
+    fn check(raw: &str, shape: Shape) -> Result<(), (&str, serde_json::Error)> {
         match shape {
             Object(children) if raw.starts_with('{') => {
-                let fields: RawFields = serde_json::from_str(raw)?;
+                let fields: RawFields<&RawValue> =
+                    serde_json::from_str(raw).map_err(|error| (raw, error))?;
                 for (name, shape) in children {
                     if let Some(value) = fields.0.get(*name) {
                         check(value.get(), *shape)?;
@@ -271,7 +293,9 @@ fn check_core_duplicates(kind: DocumentKind, document: &[u8]) -> serde_json::Res
                 }
             }
             Array(children) if raw.starts_with('[') => {
-                for value in serde_json::from_str::<Vec<Box<RawValue>>>(raw)? {
+                let items: Vec<&RawValue> =
+                    serde_json::from_str(raw).map_err(|error| (raw, error))?;
+                for value in items {
                     check(value.get(), Object(children))?;
                 }
             }
@@ -289,8 +313,11 @@ fn check_core_duplicates(kind: DocumentKind, document: &[u8]) -> serde_json::Res
         }
         DocumentKind::ExtensionRegistry => &[("extensions", Array(&[]))],
     };
-    let raw: Box<RawValue> = serde_json::from_slice(document)?;
-    check(raw.get(), Object(children))
+    let raw: &RawValue = serde_json::from_slice(document).map_err(|error| (0, error))?;
+    check(raw.get(), Object(children)).map_err(|(fragment, error)| {
+        let start = fragment.as_ptr() as usize - document.as_ptr() as usize;
+        (start, error)
+    })
 }
 
 fn fail(
@@ -311,12 +338,14 @@ fn fail(
     result
 }
 
+/// `error` counts its line and column from `start`, not from the start of the document.
 fn parse_failure(
     result: StructuralResult,
     bytes: &[u8],
+    start: usize,
     error: serde_json::Error,
 ) -> StructuralResult {
-    let line_start: usize = bytes
+    let line_start: usize = bytes[start..]
         .split_inclusive(|b| *b == b'\n')
         .take(error.line().saturating_sub(1))
         .map(<[u8]>::len)
@@ -328,7 +357,7 @@ fn parse_failure(
         "Document JSON could not parse unambiguously",
     );
     result.errors[0].byte_offset =
-        Some((line_start + error.column().saturating_sub(1)).min(bytes.len()));
+        Some((start + line_start + error.column().saturating_sub(1)).min(bytes.len()));
     result
 }
 
@@ -354,6 +383,13 @@ pub(super) fn property_path(parent: &str, key: &str) -> String {
     }
 }
 
+pub(super) fn instance_path(start: String, tokens: &[InstanceToken<'_>]) -> String {
+    tokens.iter().fold(start, |path, token| match token {
+        InstanceToken::Prop(key) => property_path(&path, key),
+        InstanceToken::Item(index) => format!("{path}[{index}]"),
+    })
+}
+
 fn collect_errors(error: &ValidationError<'_, '_>, result: &mut StructuralResult) {
     if !error.causes.is_empty() {
         for cause in &error.causes {
@@ -361,13 +397,7 @@ fn collect_errors(error: &ValidationError<'_, '_>, result: &mut StructuralResult
         }
         return;
     }
-    let mut path = String::new();
-    for token in &error.instance_location.tokens {
-        path = match token {
-            InstanceToken::Prop(key) => property_path(&path, key),
-            InstanceToken::Item(index) => format!("{path}[{index}]"),
-        };
-    }
+    let path = instance_path(String::new(), &error.instance_location.tokens);
     let mut push = |path: String, description: &str| {
         result.errors.push(ValidatorError {
             document_id: result.document_id.clone(),

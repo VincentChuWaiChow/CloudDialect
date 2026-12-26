@@ -160,6 +160,26 @@ fn valid_stored_contract_passes_real_semantics_but_explicit_unsupported_refs_sti
 }
 
 #[test]
+fn a_contract_with_an_unresolvable_reference_fails_the_manifest_that_uses_it() {
+    let (data, mut store) = valid_record();
+    let mut contract: Value = serde_json::from_slice(&store.0.bytes).unwrap();
+    contract["inputs"] = json!({"$ref": "https://unlisted.invalid/schema.json"});
+    store.0.bytes = serde_json::to_vec(&contract).unwrap();
+    store.0.content_hash.value = Sha256::digest(&store.0.bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let result = ManifestValidator::new(CatalogSnapshot::embedded().unwrap())
+        .validate_manifest_semantic(data.as_bytes(), &store);
+    assert_eq!(result.outcome, SemanticOutcome::Fail);
+    assert_eq!(result.errors.len(), 1, "{:?}", result.errors);
+    let error = &result.errors[0];
+    assert_eq!(error.category, ErrorCategory::UnresolvableReference);
+    assert_eq!(error.field_path.as_deref(), Some("inputs.$ref"));
+    assert_eq!(error.document_id.as_ref(), Some(&store.0.reference.id));
+}
+
+#[test]
 fn semantic_entrypoint_uses_its_owned_active_catalog() {
     let base = CatalogSnapshot::embedded().unwrap();
     let mut material: std::collections::BTreeMap<String, Vec<u8>> = [

@@ -442,6 +442,8 @@ fixtures/
 
 P0-E expectation union: structural uses pass/warn/fail; semantic uses pass/fail; behavioral completeness uses deferred/evidence-complete/blocked exactly, never pass/fail normalization. Artifact-hash fixtures omit outcome and require expected_match boolean matching verify_artifact_hash. JSON fixtures declare the trusted DocumentKind; manifest selects TOML. Unsupported phase/outcome pairs and deliberately wrong expectations must fail the runner. Descriptions use substring checks; categories and phase-specific values use exact checks. No runner pass implies behavioral acceptance.
 
+**Hostile catalog variables (batch 3.2.47, 2026-12-25):** `"hostile_catalog_environment": true` is allowed only for a JSON fixture that structural validation accepts. A child process first writes a decoy catalog: the repository's catalog, with schemas that load but reject every document. The validator then starts with `CLOUDDIALECT_SCHEMA_CATALOG` and `CLOUDDIALECT_CATALOG_DIR` naming that decoy. The fixture fails unless the validator sees both variables, the catalog that each names would have rejected the input, and the embedded snapshot and `get_embedded_schema` equal the repository's catalog. One limit of five seconds covers both processes. A runner in another language has to do the same. This shows which catalog the library reads. It does not show that a process is isolated.
+
 **CI integration:** The fixture suite runs as a Cargo test (`cargo test --test conformance`) that walks the `fixtures/` directory, loads each `input.json` + `expected.json` pair, runs the appropriate validator phase, and asserts the actual output matches the expectation. Traceability: all requirements marked "Conformance fixture" as their verification method.
 
 ---
@@ -458,6 +460,7 @@ Annotated JSON Schema skeleton (key fields with types and constraints):
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json",
+  "description": "Declared source-operation behavior and obligations. A structurally valid document never, by itself, establishes migration correctness.",
   "type": "object",
   "required": [
     "id", "format_version", "operation_identity",
@@ -689,6 +692,7 @@ Annotated JSON Schema skeleton (key fields with types and constraints):
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json",
+  "description": "One classified claim and its declared support. A structurally valid document never, by itself, establishes migration correctness.",
   "type": "object",
   "required": ["id", "format_version", "claim", "classification"],
   "properties": {
@@ -785,6 +789,7 @@ Annotated JSON Schema skeleton (key fields with types and constraints):
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.clouddialect.io/verification-result/1.0.0/schema.json",
+  "description": "Declared verification inputs, tests and outcomes; recorded strings are not authenticated. A structurally valid document never, by itself, establishes migration correctness.",
   "type": "object",
   "required": [
     "id",
@@ -1157,6 +1162,7 @@ format_version = "<SemVer>"                       # required
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.clouddialect.io/catalog-index/1.0.0/schema.json",
+  "description": "Inventory of bundled schemas; listing is not provenance. A structurally valid document never, by itself, establishes migration correctness.",
   "type": "object",
   "required": ["format_version", "schemas", "resolver_resources"],
   "properties": {
@@ -1235,7 +1241,7 @@ format_version = "<SemVer>"                       # required
 }
 ```
 
-The index validates against its own schema. Application schema entries and P0-D resolver_resources are separate; the latter records meta-schema/vocabulary support without inventing a TOML manifest schema. URI keys across both sets must be unique, paths/material immutable and complete. Empty support entries require verified offline engine built-ins, not an assumed network resolver. Traceability: Requirement 1.6, 9.4–9.5; P0-D.
+The index validates against its own schema. Application schema entries and P0-D resolver_resources are separate; the latter records meta-schema/vocabulary support without inventing a TOML manifest schema. URI keys across both sets must be unique, paths/material immutable and complete. Admission refuses the catalog if one of its schemas breaks a rule that the [compatibility policy](../../../docs/compatibility-policy.md#references-in-inputs-and-outputs) sets for catalogs, such as one on repeated addresses and anchors. A schema with an unknown `$schema`, which the engine can never use, is read as Draft 2020-12 for this. Empty support entries require verified offline engine built-ins, not an assumed network resolver. Traceability: Requirement 1.6, 9.4–9.5; P0-D.
 
 ### 4.6 Fidelity Enum Mapping
 
@@ -1421,6 +1427,8 @@ sequenceDiagram
 
 **Remaining risk:** Minimal. The `toml` crate is part of the `toml-rs` organization and tracks the `toml_edit` parser as its backend since toml v0.6+. No risk of divergence.
 
+**Enforcement (2026-12-25):** The statement above was too optimistic. Depending on the versions that Cargo selects, the crate also reads TOML 1.1, and a TOML 1.0 parser could not read every manifest that passes here (NFR-1.2). `validate_manifest` therefore refuses what TOML 1.1 added. Pinning the crate's own parsers to their last TOML 1.0 versions was tried and rejected, because hostile manifests crash those versions even more easily than the locked ones ([numbers](../../../.workflow/ultracode/spec1-closure-2026-12-22/results/toml-1.0-enforcement.txt)). The locked ones are not safe either: a manifest of 7 KB can end the process until `toml_parser` is updated.
+
 ---
 
 ### DR-3: Conformance Fixture Format (UD-4)
@@ -1501,6 +1509,8 @@ See Section 4.6 for the full resolution. The key design decision is that the map
 
 UUID v4 was selected for its standardization (RFC 4122), universal tooling support, and deterministic bit-layout that makes the entropy claim provable. Traceability: Requirement 6.5.
 
+**Creation (2026-12-25):** `new_document_id()` in `documents/references.rs` creates the identifier, so that producers in Rust need no scheme of their own. The random bits come from the operating system through the existing `uuid` dependency. Uniqueness is a matter of probability: among a billion documents, the chance that any two share an identifier is about 1 in 10^19.
+
 ---
 
 ## Error Taxonomy
@@ -1510,7 +1520,7 @@ UUID v4 was selected for its standardization (RFC 4122), universal tooling suppo
 | `structural` | A JSON document fails validation against its declared JSON Schema | `document_id` (if parseable), `format_version` (if parseable), `field_path` (dot-notation), `description` | A behavioral contract missing the required `obligations` array |
 | `semantic` | A reference cannot be resolved to a valid scoped artifact | `document_id`, `field_path`, `description` | A manifest contract reference is absent or wrong-version in the injected DocumentStore |
 | `version` | A document's `format_version` is syntactically invalid (not SemVer 2.0.0) | `document_id`, `field_path: "format_version"`, `description` | `format_version: "v1"` (not SemVer) |
-| `unresolvable-reference` | A `$ref` or `$schema` URI cannot be resolved from the Bundled Schema Catalog | `document_id`, `field_path` to the `$ref` location, unresolvable URI in `description` | Document declares `$schema: "https://example.com/my-schema"` which is not in the catalog |
+| `unresolvable-reference` | A `$ref` or `$schema` URI cannot be resolved from the Bundled Schema Catalog, or an address or anchor inside a contract's `inputs` or `outputs` does not name exactly one schema ([rules](../../../docs/compatibility-policy.md#references-in-inputs-and-outputs)) | `document_id`, `field_path` to the reference, `$id` or anchor at fault, unresolvable URI in `description` | Document declares `$schema: "https://example.com/my-schema"` which is not in the catalog |
 | `unparseable` | The input bytes are not valid JSON (or TOML for manifests) | `category: unparseable`, `byte_offset` or line number, `description` | Truncated JSON document |
 | `unsupported-version` | `format_version` in the document is not supported by the active validator | `document_id`, `format_version`, `error_category: unsupported-version`, reference to compatibility documentation in `description` | Validator supports up to 1.x; document declares `format_version: "2.0.0"` |
 | `unsupported-major-version` | Document's MAJOR version is unknown to the validator | `document_id`, `format_version`, `error_category: unsupported-major-version`, reference to compatibility documentation in `description` | Validator knows MAJOR=1; document declares MAJOR=3 |
@@ -1616,7 +1626,7 @@ All validation errors are non-silent. The validator never partially validates a 
 
 **Version errors:** An unsupported stable MAJOR returns `ErrorCategory::UnsupportedMajorVersion` with the version string and compatibility-document reference. Owner-approved initial VC-1 supports exact admitted stable precedence (build metadata ignored); unindexed PATCH/prerelease and valid core-u64 overflow return `UnsupportedVersion`, malformed SemVer returns the helper's `InvalidFormat`/structural category `Version`. A stable MINOR above the highest admitted stable MINOR in that MAJOR may use an actually admitted MAJOR.0.0 base with a non-blocking version warning. A separate base-check view normalizes only its effective version and projects root additions with exact escaped-path warnings; original input/reported version remains unchanged. Conditional/composed root declarations stay checked, and no nested fields or embedded JSON Schema content are recursively dropped. Instance `$schema` must equal the selected exact admitted URI, never a URI synthesized from build metadata or the future version. An opaque root reference scope that cannot safely expose field coverage fails closed; this is a conservative implementation boundary, not a waiver of broader future compatibility requirements.
 
-**Unresolvable schema URI:** If any `$ref` or `$schema` URI cannot be found in the catalog index, the validator returns `ErrorCategory::UnresolvableReference` identifying the exact URI. Partial validation does not occur.
+**Unresolvable schema URI:** If any `$ref` or `$schema` URI cannot be found in the catalog index, the validator returns `ErrorCategory::UnresolvableReference` identifying the exact URI. Partial validation does not occur. For the JSON Schemas that a contract holds in `inputs` and `outputs`, the [compatibility policy](../../../docs/compatibility-policy.md#references-in-inputs-and-outputs) alone defines which schema a URI means and when an address is ambiguous.
 
 **Structural errors:** Each field-level error carries `field_path` in dot-notation, the error `category`, and a human-readable `description`. Multiple structural errors may be returned in a single result.
 
@@ -1700,8 +1710,10 @@ The conformance fixture suite maps to requirements as follows:
 | `integration/blocking-gap/unknown-evidence-mandatory-obligation` | Req 3.6, 11.4 — blocking-gap report has required fields, acceptance prevented |
 | `integration/semantic-resolution-failure/manifest-bad-contract-ref` | Req 8.3 — SemanticResult contains resolution-failure error |
 | `integration/artifact-hash-mismatch/tampered-candidate` | Req 4.6 — acceptance result reported invalid |
+| `integration/catalog/snapshot-environment-immunity` | Req 9.5 — structural validation keeps to the embedded catalog while environment variables name another |
 | `integration/offline-resolution/network-disabled` | Req 1.2, 9.1 — validation succeeds with outbound network disabled |
 | `integration/offline-resolution/unresolvable-ref` | Req 1.3, 9.3 — error identifies unresolvable URI, no partial validation |
+| `integration/offline-resolution/unresolvable-ref-in-inputs` | Req 1.3 — error identifies the unresolvable URI of a `$ref` inside a contract's `inputs` |
 
 ---
 
@@ -1773,6 +1785,9 @@ pub struct ManifestValidationResult { ... }
 // Error types
 pub struct ValidatorError { ... }
 pub enum ErrorCategory { ... }
+
+// Creates the `id` of a new document (Req 6.5, DR-7)
+pub fn new_document_id() -> String;
 
 // Gap report
 pub struct BlockingGap {
