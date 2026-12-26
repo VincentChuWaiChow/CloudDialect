@@ -336,7 +336,7 @@ impl<'a> Found<'a> {
         } else {
             "$id"
         };
-        for keyword in [id, "$anchor", "$dynamicAnchor", "$schema"] {
+        for keyword in [id, "$id", "$anchor", "$dynamicAnchor", "$schema"] {
             if let Some([_, second, ..]) = members.get(keyword).map(Vec::as_slice) {
                 let problem = format!("A schema with more than one {keyword} is ambiguous");
                 return Err((second, problem));

@@ -315,6 +315,7 @@ MUST_CATCH = {
         (8, "the fragment of a dialect does not count", RESOURCES, swap('*keyword != "$schema"\n                && ', "true && ")),
         (8, "the newest draft counts where none is known", RESOURCES, swap(".unwrap_or(NEWEST_DRAFT)", '.unwrap_or("draft-04")')),
         (8, "a dialect has one spelling", RESOURCES, swap("draft_of(address).is_none() && ", "false && ")),
+        (8, "Draft 4 cannot repeat $id either", RESOURCES, swap('[id, "$id", ', "[id, ")),
     ],
     ("catalog_loading", "a_catalog_schema_names_its_draft_in_at_most_16_steps"): [
         (8, "17 steps are too many", RESOURCES, swap(".nth(MOST_DIALECT_STEPS)", ".nth(MOST_DIALECT_STEPS + 1)")),
@@ -537,9 +538,9 @@ MUST_CATCH = {
         (10, "repeated member hides no reference", RESOURCES, swap("members.entry(name).or_default().push(value);", "members.insert(name, vec![value]);")),
         (10, "every copy of a member is searched", RESOURCES, swap("            for value in values {\n", "            for value in values.last() {\n")),
         (10, "a repeated anchor is ambiguous", RESOURCES, swap(
-            'in [id, "$anchor", "$dynamicAnchor", "$schema"]', 'in [id, "$schema"]')),
+            'in [id, "$id", "$anchor", "$dynamicAnchor", "$schema"]', 'in [id, "$id", "$schema"]')),
         (10, "a repeated $schema is ambiguous", RESOURCES, swap(
-            'in [id, "$anchor", "$dynamicAnchor", "$schema"]', 'in [id, "$anchor", "$dynamicAnchor"]')),
+            'in [id, "$id", "$anchor", "$dynamicAnchor", "$schema"]', 'in [id, "$id", "$anchor", "$dynamicAnchor"]')),
         (10, "no target is below a repeated keyword", RESOURCES, swap("let kept = place.kept && values.len() == 1;", "let kept = place.kept || values.is_empty();")),
         (10, "no target is below a repeated name", RESOURCES, swap("kept && schemas.len() == 1", "kept")),
     ],

@@ -172,10 +172,10 @@ addresses and anchors above. For a catalog schema they are read like this:
   Draft 7, `$anchor` from Draft 2019-09 on and `$dynamicAnchor` from Draft 2020-12 on.
 - A JSON Pointer in a reference must end at a place where a keyword puts a schema. An
   OpenAPI document that uses `#/components/schemas/Address` cannot stand in the catalog.
-- No other value may stand at such a place. The value of a keyword that holds schemas by
-  name, such as `$defs`, cannot be a list, unless it is empty. If the value of a keyword that
-  can hold a list of schemas, such as `allOf` or `items`, is an object, none of its members
-  can have an index as its name, such as `0`.
+- The value of a keyword that holds schemas by name, such as `$defs`, cannot be a list,
+  unless it is empty. If the value of a keyword that can hold a list of schemas, such as
+  `allOf` or `items`, is an object, none of its members can have an index as its name, such
+  as `0`. A JSON Pointer could otherwise take a value there for a schema.
 
 The JSON Schema engine follows references in random order and takes whatever they lead to
 for a schema, with its addresses and anchors. These rules make sure that a reference means
@@ -183,9 +183,15 @@ the same in every order. `src/schema/resources/tests.rs` in the contracts crate 
 them with the engine.
 
 They do no more than that. Whether a reference leads anywhere is not checked here either,
-nor whether a catalog schema is valid. And the engine calls itself for every `$ref` that it
-follows, so a chain of more than a thousand can overflow its stack. Only use a catalog that
-you trust.
+nor whether a catalog schema is valid.
+
+**A catalog of your own can crash or stall the validator.** The engine calls itself for
+every reference that it follows, every keyword that holds a schema and every level of the
+document. If a schema refers to itself, as one for a tree does, a deeply nested document can
+overflow the stack, which ends the process. If it does so twice at one place, the time doubles
+with every level. A chain of a few hundred `$ref` can overflow the stack too. The bundled
+schemas never refer to themselves. So only use a catalog that you trust. If a schema in it
+refers to itself, check documents from outside in a process of its own, with a time limit.
 
 The rules on addresses, anchors and targets come from sections 8.1.1, 8.2.1, 8.2.2, 9.1.2
 and 9.4.2 of the [Draft 2020-12 core specification](https://json-schema.org/draft/2020-12/json-schema-core).

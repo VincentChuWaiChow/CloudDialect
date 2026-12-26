@@ -588,6 +588,9 @@ fn a_draft_4_schema_gives_its_addresses_with_id() {
     ] {
         assert!(!admits(respelled, "title"), "{respelled}");
     }
+    // Draft 4 does not read `$id`, but other readers would keep different copies of it.
+    let twice = format!(r#"{{"$schema":"{draft_4}","$id":"other","$id":"{HOME}"}}"#);
+    assert!(with_support(&[(HOME, &twice)]).is_err());
 }
 
 /// The engine reads a name under an unknown keyword only after a reference has led there, and up to
