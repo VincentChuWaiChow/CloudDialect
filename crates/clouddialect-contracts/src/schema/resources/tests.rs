@@ -343,10 +343,12 @@ fn a_reference_in_an_admitted_catalog_has_one_meaning() {
 const RANDOM_TEXTS: u64 = 10_000;
 /// How a document can write names. `serde_json` gives the first three a meaning of its own, the
 /// third one only with a feature that is off here.
-const WRITTEN_NAMES: [&str; 7] = [
+const WRITTEN_NAMES: [&str; 9] = [
     r#""$serde_json::private::RawValue""#,
     r#""\u0024serde_json::private::RawValue""#,
     r#""$serde_json::private::Number""#,
+    r#""$serde_json::private::RawValues""#,
+    r#""$serde_json::private::rawvalue""#,
     r#""a""#,
     r#""\u0061""#,
     r#""$id""#,
@@ -416,7 +418,7 @@ fn the_engine_reads_what_the_rules_have_seen() {
     for number in 0..RANDOM_TEXTS {
         let mut text = String::new();
         write(&mut Dice(number << 32), 0, &mut text);
-        let hides = text.contains("private::RawValue");
+        let hides = text.contains("private::RawValue\"");
         match read_json(text.as_bytes()) {
             Ok((node, value)) => {
                 assert!(!hides && hold_the_same(&node, &value), "{text}");

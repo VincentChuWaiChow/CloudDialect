@@ -75,10 +75,10 @@ acceptance through a warning or an optional extension.
   an unsupported MAJOR is `unsupported-major-version`.
 - A pack manifest is TOML 1.0. Syntax that only TOML 1.1 has is `unparseable`, even if
   the TOML library in use can read it.
-- JSON that readers can take in different ways is `unparseable`: a document that repeats a
-  member in one of its core objects, and a document or catalog file that has a member named
-  `$serde_json::private::RawValue` anywhere. The JSON library in use would read the text of
-  such a member as JSON and put that in place of the object around it.
+- A document is `unparseable` if it repeats a member in one of its core objects, because
+  readers keep different copies. So is a document, catalog index or catalog schema with a
+  member named `$serde_json::private::RawValue` anywhere. The JSON library in use would read
+  the text of such a member as JSON and put that in place of the object around it.
 - An explicit admitted schema URI must match the trusted kind/version selection.
   There is no environment, filesystem or network fallback. Unknown mandatory
   extension semantics block separately, even after structural success.

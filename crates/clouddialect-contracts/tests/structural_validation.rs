@@ -474,6 +474,16 @@ fn no_document_can_hide_json_in_a_member_that_serde_json_replaces() {
                 assert_eq!(r.errors[0].byte_offset, Some(name_ends - 1), "{text}");
             }
         }
+        // Any other name is an ordinary one, however similar it is.
+        for name in [
+            "$serde_json::private::RawValues",
+            "$serde_json::private::rawvalue",
+            "$serde_json::private::Number",
+        ] {
+            let text = with("acme:custom", json!([{ name: "1" }])).to_string();
+            let r = v.validate_structural(kind, text.as_bytes());
+            assert_eq!(r.outcome, O::Pass, "{kind:?}: {text}: {:?}", r.errors);
+        }
     }
 }
 

@@ -52,8 +52,11 @@ The MVP validator does not select trusted extension semantics from owner claims.
 A valid unknown community extension at a schema-permitted location must not
 fail structural validation merely because it is unknown. Existing closed typed
 objects remain closed; a root convention is not permission to add arbitrary
-nested fields. Extension payloads remain opaque. In the core fields `inputs` and
-`outputs` only [references to other schemas](compatibility-policy.md#references-in-inputs-and-outputs)
+nested fields. Extension payloads remain opaque. Only the
+[one member name](compatibility-policy.md#validator-010-admission-profile) that the
+JSON library reads in a way of its own is refused in them, as everywhere else. In the
+core fields `inputs` and `outputs` only
+[references to other schemas](compatibility-policy.md#references-in-inputs-and-outputs)
 are read. None of these is a place to discover new core document references or
 security declarations.
 
