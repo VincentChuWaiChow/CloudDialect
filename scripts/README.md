@@ -58,11 +58,16 @@ cd crates/clouddialect-contracts
 REFERENCE_CASES=/tmp/cases.jsonl rtk proxy cargo test --locked --offline --test reference_cases
 ```
 
-`toml_cases.py` does the same for NFR-1.2. It writes random TOML with the verdict of
-Python's `tomllib`, so it needs Python 3.11 to 3.14 too. `cargo test --test
-manifest_validation` reads the cases, and `TOML_CASES` names a larger file. With a
-directory in place of a count and a seed, it turns the `.toml` files there into cases,
-for example those of the official TOML test suite.
+The rules for the schemas of a catalog have another judge, the JSON Schema engine that reads
+them. `crates/clouddialect-contracts/src/schema/resources/tests.rs` asks it about 16,100 small
+catalogs and some random ones, as part of `cargo test`. For a larger run, raise
+`RANDOM_CATALOGS` there.
+
+`toml_cases.py` does for NFR-1.2 what `reference_cases.py` does for Req 1.3. It writes
+random TOML with the verdict of Python's `tomllib`, so it needs Python 3.11 to 3.14 too.
+`cargo test --test manifest_validation` reads the cases, and `TOML_CASES` names a larger
+file. With a directory in place of a count and a seed, it turns the `.toml` files there
+into cases, for example those of the official TOML test suite.
 
 `survey_schemas.py DIRECTORY` shows which JSON Schemas in a directory the validator would
 refuse inside a contract, and why. Run it on real schemas before you change a rule of

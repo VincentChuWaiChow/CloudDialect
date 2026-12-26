@@ -122,6 +122,10 @@ fn try_every_place(draft: &str) -> (usize, Vec<String>) {
             json!({"allOf": [named]}),
             json!({name: value, "$ref": "#"}),
             json!({"$ref": "#/data"}),
+            json!({"$dynamicRef": "#/data"}),
+            json!({"$recursiveRef": "#/data"}),
+            // The same `$id` twice, or the same anchor under two addresses.
+            json!({"allOf": [named, {id: "https://example.com/a", name: value}]}),
         ] {
             for keyword in KEYWORDS {
                 for (step, held) in [
@@ -328,4 +332,9 @@ fn a_reference_in_an_admitted_catalog_has_one_meaning() {
     }
     println!("{admitted} of {RANDOM_CATALOGS} catalogs are admitted, {working} places work");
     assert!(admitted > RANDOM_CATALOGS / 10 && working > admitted);
+    // The engine does not judge here what is refused, so only these counts show a rule that has
+    // become too strict. If they should change, do a larger run before you write down new ones.
+    if RANDOM_CATALOGS == 1000 {
+        assert_eq!((admitted, working), (152, 1095));
+    }
 }
