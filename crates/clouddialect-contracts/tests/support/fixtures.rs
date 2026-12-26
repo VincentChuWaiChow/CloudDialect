@@ -15,8 +15,9 @@ use serde_json::{Value, json, value::RawValue};
 
 pub const FIXTURE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The parent reads `expected.json` too, where no time limit could stop it. The largest has 16 KB.
-const LONGEST_ORACLE: u64 = 1 << 20;
+/// The parent reads `expected.json` too, where no time limit could stop it. The largest file has
+/// 16 KB.
+const LONGEST_FILE: u64 = 1 << 20;
 
 /// Historical override names that the library must never read.
 pub const CATALOG_VARIABLES: [&str; 2] =
@@ -122,19 +123,17 @@ pub fn write_decoy_catalog(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn read_oracle(directory: &Path) -> Result<Vec<u8>, String> {
-    let file = fs::File::open(directory.join("expected.json")).map_err(|e| e.to_string())?;
-    let mut oracle = Vec::new();
+fn read(directory: &Path, name: &str) -> Result<Vec<u8>, String> {
+    let file = fs::File::open(directory.join(name)).map_err(|e| format!("{name}: {e}"))?;
+    let mut bytes = Vec::new();
     let length = file
-        .take(LONGEST_ORACLE + 1)
-        .read_to_end(&mut oracle)
-        .map_err(|e| e.to_string())?;
-    if length as u64 > LONGEST_ORACLE {
-        return Err(format!(
-            "expected.json has more than {LONGEST_ORACLE} bytes"
-        ));
+        .take(LONGEST_FILE + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("{name}: {e}"))?;
+    if length as u64 > LONGEST_FILE {
+        return Err(format!("{name} has more than {LONGEST_FILE} bytes"));
     }
-    Ok(oracle)
+    Ok(bytes)
 }
 
 /// Runs one fixture. `child` starts this program again to do one job on a path:
@@ -147,7 +146,7 @@ pub fn run_fixture(
     child: impl Fn(&str, &Path) -> Command,
 ) -> Result<(), String> {
     let started = Instant::now();
-    let oracle = read_oracle(directory)?;
+    let oracle = read(directory, "expected.json")?;
     let oracle: Value =
         serde_json::from_slice(&oracle).map_err(|e| format!("invalid expected.json: {e}"))?;
     let name = format!("clouddialect-decoy-{}", uuid::Uuid::new_v4());
@@ -254,7 +253,8 @@ fn visit(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
                 Some("input.json") => json_input = true,
                 Some("input.toml") => toml_input = true,
                 Some("expected.json") => oracle = true,
-                _ => {}
+                Some(name) if name.starts_with('.') => {}
+                _ => return Err(format!("not part of a fixture: {}", path.display())),
             }
         } else {
             return Err(format!("non-regular fixture entry: {}", path.display()));
@@ -349,7 +349,7 @@ pub fn check_fixture(directory: &Path) -> Result<(), String> {
 }
 
 fn check(directory: &Path) -> Result<(), String> {
-    let oracle = read_oracle(directory)?;
+    let oracle = read(directory, "expected.json")?;
     let expected: Expected =
         serde_json::from_slice(&oracle).map_err(|e| format!("invalid expected.json: {e}"))?;
     let raw: Value = serde_json::from_slice(&oracle).map_err(|e| e.to_string())?;
@@ -423,8 +423,8 @@ fn check(directory: &Path) -> Result<(), String> {
             "hostile_catalog_environment requires an accepted structural JSON fixture".to_owned(),
         );
     }
-    let input = fs::read(directory.join(if manifest { "input.toml" } else { "input.json" }))
-        .map_err(|e| e.to_string())?;
+    let input = if manifest { "input.toml" } else { "input.json" };
+    let input = read(directory, input)?;
     let snapshot = CatalogSnapshot::embedded().map_err(|e| e.description)?;
     if expected.hostile_catalog_environment {
         check_hostile_environment(kind.unwrap(), &input, &snapshot)?;

@@ -114,6 +114,21 @@ fn discovery_rejects_incomplete_ambiguous_and_symlinked_pairs() {
     fs::write(path.join("input.toml"), "").unwrap();
     assert!(fixtures::discover(&tree.0, None).is_err());
     fs::remove_file(path.join("input.toml")).unwrap();
+    // A misspelt name hides no fixture. What macOS leaves behind is none.
+    let other = tree.0.join("negative");
+    fs::create_dir(&other).unwrap();
+    for (name, is_harmless) in [
+        (".DS_Store", true),
+        ("Input.json", false),
+        ("expect.json", false),
+        ("input.yaml", false),
+    ] {
+        fs::write(other.join(name), "").unwrap();
+        let found = fixtures::discover(&tree.0, None);
+        assert_eq!(found.is_ok(), is_harmless, "{name}");
+        assert!(found.err().is_none_or(|error| error.contains(name)));
+        fs::remove_file(other.join(name)).unwrap();
+    }
     fs::remove_file(path.join("expected.json")).unwrap();
     assert!(fixtures::discover(&tree.0, None).is_err());
     #[cfg(unix)]
@@ -585,27 +600,31 @@ fn one_wrong_fixture_fails_the_whole_run() {
     assert!(run(&["b", "--fixture-root", root]).is_err());
 }
 
-/// The parent reads this file, and nothing could stop it there.
+/// The parent reads the oracle, and nothing could stop it there. For the input, a time limit
+/// alone would let a child fill the memory.
 #[test]
-fn an_oversized_oracle_is_refused_before_anything_starts() {
+fn an_oversized_file_is_refused_and_an_oracle_before_anything_starts() {
     let tree = Tree::new();
     let path = tree.fixture(
         "case",
         &bytes(&evidence()),
         expected("structural", "evidence-record", "pass"),
     );
-    let oracle = path.join("expected.json");
-    let mut text = fs::read(&oracle).unwrap();
-    text.resize(1 << 20, b' ');
-    fs::write(&oracle, &text).unwrap();
-    fixtures::run_fixture(&path, fixtures::FIXTURE_TIMEOUT, child).unwrap();
-    text.push(b' ');
-    fs::write(&oracle, &text).unwrap();
-    let error = fixtures::run_fixture(&path, fixtures::FIXTURE_TIMEOUT, |_, _| {
-        panic!("nothing may start")
-    })
-    .unwrap_err();
-    assert!(error.contains("expected.json"), "{error}");
+    for (name, may_start) in [("input.json", true), ("expected.json", false)] {
+        let file = path.join(name);
+        let mut text = fs::read(&file).unwrap();
+        text.resize(1 << 20, b' ');
+        fs::write(&file, &text).unwrap();
+        fixtures::run_fixture(&path, fixtures::FIXTURE_TIMEOUT, child).unwrap();
+        fs::write(&file, [text.as_slice(), b" "].concat()).unwrap();
+        let error = fixtures::run_fixture(&path, fixtures::FIXTURE_TIMEOUT, |mode, path| {
+            assert!(may_start, "nothing may start");
+            child(mode, path)
+        })
+        .unwrap_err();
+        assert!(error.contains(name), "{error}");
+        fs::write(&file, text).unwrap();
+    }
 }
 
 /// The parent could not stop work of its own, so the setup runs in a child too.
