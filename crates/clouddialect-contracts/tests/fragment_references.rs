@@ -580,6 +580,11 @@ fn two_schemas_of_a_field_share_no_name() {
             "\"name\"",
         ),
         (
+            json!({"$defs": {"a": {"$anchor": ""}, "b": {"$anchor": ""}}}),
+            ".$defs.b.$anchor",
+            "\"\"",
+        ),
+        (
             json!({"$defs": {"a": {"$anchor": "name"}, "b": {"$dynamicAnchor": "name"}}}),
             ".$defs.b.$dynamicAnchor",
             "\"name\"",
@@ -894,6 +899,13 @@ fn repeated_members_cannot_hide_a_reference() {
             r#"{"$id":"https://example.com/a","$id":"https://example.com/b"}"#.to_owned(),
             ".$id",
             "more than one $id",
+        ),
+        // Implementations keep different ones, so nobody knows which draft counts.
+        (
+            r#"{"$schema":"http://json-schema.org/schema","$schema":"http://json-schema.org/schema"}"#
+                .to_owned(),
+            ".$schema",
+            "more than one $schema",
         ),
     ] {
         assert_rejected(&validator, &fragment, path, named);

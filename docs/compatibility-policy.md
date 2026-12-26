@@ -108,8 +108,8 @@ and `items`. All other values are plain data, for example in `const`, `enum`, `d
   one as in RFC 3986, section 5.2.2, if it is an `http` or `https` address itself. Nothing
   else could complete `"$id": "address.json"`: the field has no address, and
   implementations differ in what they assume instead.
-- In a relative address, `..` can only take back a part made of letters, digits and
-  ``-._~!$&'()*+,;=@``. Implementations differ on others, such as `C:` and `%2E`.
+- In a relative address, `..` can only take back a part made of the letters A to Z, digits
+  and ``-._~!$&'()*+,;=@``. Implementations differ on others, such as `C:` and `%2E`.
 - An `$id` address must be in the normal form of the [URL Standard](https://url.spec.whatwg.org/):
   `https://example.com/a`, not `HTTPS://example.com/a`. The error shows the form to use.
   The limit is 512 bytes.
@@ -119,9 +119,10 @@ and `items`. All other values are plain data, for example in `const`, `enum`, `d
   an empty query count as the same. Implementations disagree on whether
   `https://example.com/a` and `https://example.com/%61` are one address, and the normal
   form keeps both.
-- Two schemas under one address cannot have the same anchor. An anchor is an `$anchor`, a
-  `$dynamicAnchor` or, as up to Draft 7, what follows `#` in an `$id`, percent-decoded.
-- A schema cannot have two members named `$id`, `$anchor` or `$dynamicAnchor`.
+- Two schemas under one address cannot have the same anchor. An anchor is an `$anchor` or
+  `$dynamicAnchor`, even an empty one, or, as up to Draft 7, what follows `#` in an `$id`,
+  percent-decoded.
+- A schema cannot have two members named `$id`, `$anchor`, `$dynamicAnchor` or `$schema`.
 
 `inputs` and `outputs` are separate documents. Both may use an address, and nothing checks
 that it then names the same schema.
@@ -159,19 +160,32 @@ Schema.
 the same address, if one has the address of a built-in dialect, or if one breaks a rule on
 addresses and anchors above. For a catalog schema they are read like this:
 
-- Its address comes from the index and completes relative ones. Its own `$id` can repeat it.
-- The draft that its `$schema` names decides, directly or through other catalog schemas,
-  and otherwise Draft 2020-12. In Draft 4, `id` takes the place of `$id`.
+- Its address comes from the index and completes relative ones. An `$id` at its top must be
+  exactly that address, whatever its draft. In Draft 4 so must an `id`, but it can end in `#`.
+- The draft that the `$schema` at its top names decides, directly or through other catalog
+  schemas, and otherwise Draft 2020-12. In Draft 4, `id` takes the place of `$id`.
+- That draft must be at most 16 steps away. A circle of `$schema` leads to none.
+- `$schema` must be in the normal form.
 - An address or anchor must stand where that draft reads it: not below a keyword that a
   later draft added and, up to Draft 7, not beside a `$ref`.
-- `$schema` must be in the normal form.
+- An anchor must have a form of that draft. What follows `#` in the `$id` is one up to
+  Draft 7, `$anchor` from Draft 2019-09 on and `$dynamicAnchor` from Draft 2020-12 on.
 - A JSON Pointer in a reference must end at a place where a keyword puts a schema. An
   OpenAPI document that uses `#/components/schemas/Address` cannot stand in the catalog.
+- No other value may stand at such a place. The value of a keyword that holds schemas by
+  name, such as `$defs`, cannot be a list, unless it is empty. If the value of a keyword that
+  can hold a list of schemas, such as `allOf` or `items`, is an object, none of its members
+  can have an index as its name, such as `0`.
 
 The JSON Schema engine follows references in random order and takes whatever they lead to
-for a schema, with its addresses. The last three rules make sure that it always finds the
-addresses that were checked. Whether a reference leads anywhere is not checked here
-either.
+for a schema, with its addresses and anchors. These rules make sure that a reference means
+the same in every order. `src/schema/resources/tests.rs` in the contracts crate compares
+them with the engine.
+
+They do no more than that. Whether a reference leads anywhere is not checked here either,
+nor whether a catalog schema is valid. And the engine calls itself for every `$ref` that it
+follows, so a chain of more than a thousand can overflow its stack. Only use a catalog that
+you trust.
 
 The rules on addresses, anchors and targets come from sections 8.1.1, 8.2.1, 8.2.2, 9.1.2
 and 9.4.2 of the [Draft 2020-12 core specification](https://json-schema.org/draft/2020-12/json-schema-core).

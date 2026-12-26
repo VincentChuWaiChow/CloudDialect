@@ -25,6 +25,10 @@ const LONGEST_ADDRESS: usize = 512;
 /// nowhere. The engine recurses for each step and would overflow the stack.
 const DEEPEST_PLACE: usize = 128;
 
+/// The engine calls itself for each step from a schema to the one that its `$schema` names, so a
+/// long chain would overflow the stack.
+const MOST_DIALECT_STEPS: usize = 16;
+
 /// The value at fault and what is wrong with it.
 pub(crate) type Problem<'a> = (&'a Node, String);
 
@@ -109,7 +113,7 @@ impl Node {
         })
     }
 
-    /// The address in `$schema`. The last copy of a repeated member counts, as in the engine.
+    /// The address in `$schema`.
     fn dialect(&self) -> Option<&str> {
         let Self::Object(members) = self else {
             return None;
@@ -197,9 +201,21 @@ pub(crate) fn is_marked(place: &str) -> bool {
     place.matches('/').count() <= DEEPEST_PLACE
 }
 
+/// Whether `is_marked` takes a value below a keyword for a schema, though the keyword holds none
+/// there.
+fn misleads(how: &Holds, value: &Node) -> bool {
+    match (how, value) {
+        (Holds::Named, Node::Array(list)) => !list.is_empty(),
+        (Holds::Listed | Holds::OneOrListed, Node::Object(members)) => {
+            members.keys().any(|name| index(name).is_some())
+        }
+        _ => false,
+    }
+}
+
 /// What a walk finds in a document, wherever a keyword puts a schema.
 pub(crate) struct Found<'a> {
-    /// The draft whose rules count for `$id`.
+    /// The draft whose rules count for names.
     draft: &'static str,
     /// The identity of each address that belongs to a schema elsewhere.
     taken: &'a BTreeSet<Vec<u8>>,
@@ -215,6 +231,8 @@ pub(crate) struct Found<'a> {
     anchors: BTreeMap<(usize, String), &'a Node>,
     /// Keyword, value and the position in `resources` that it counts from.
     pub(crate) references: Vec<(&'a str, &'a Node, usize)>,
+    /// A keyword that misleads `is_marked`.
+    misleading: Option<&'a str>,
 }
 
 /// What the way to a schema decides about it.
@@ -243,6 +261,7 @@ impl<'a> Found<'a> {
             addresses: BTreeMap::new(),
             anchors: BTreeMap::new(),
             references: Vec::new(),
+            misleading: None,
         };
         let place = Place {
             resource: 0,
@@ -260,65 +279,7 @@ impl<'a> Found<'a> {
         let Node::Object(members) = schema else {
             return Ok(());
         };
-        let id = if self.draft == "draft-04" {
-            "id"
-        } else {
-            "$id"
-        };
-        // Up to Draft 7, nothing counts beside a `$ref`.
-        let is_read = place.read && (self.draft > "draft-07" || !members.contains_key("$ref"));
-        for keyword in [id, "$anchor", "$dynamicAnchor"] {
-            let (value, text) = match members.get(keyword).map(Vec::as_slice) {
-                Some([value @ Node::Text(text)]) => (value, text.as_str()),
-                Some([_, second, ..]) => {
-                    let problem = format!("A schema with more than one {keyword} is ambiguous");
-                    return Err((second, problem));
-                }
-                _ => continue,
-            };
-            // Up to Draft 7, `$id` can also hold an anchor.
-            let is_id = keyword == id;
-            let (uri, anchor) = if is_id {
-                split_fragment(text)
-            } else {
-                ("", text)
-            };
-            // A catalog schema states the address that the index gives it.
-            let (known, top) = &self.resources[place.resource];
-            let repeats = !uri.is_empty() && uri == known && ptr::eq(schema, *top);
-            if repeats && anchor.is_empty() {
-                continue;
-            }
-            if !is_read {
-                let draft = self.draft;
-                let problem = format!("{draft}, which counts here, does not read this {keyword}");
-                return Err((value, problem));
-            }
-            if is_id && !repeats && (!uri.is_empty() || anchor.is_empty()) {
-                let address = self
-                    .new_address(text, uri, place.resource)
-                    .map_err(|problem| (value, problem))?;
-                place.resource = self.resources.len();
-                self.addresses.insert(identity(&address), place.resource);
-                self.resources.push((address, schema));
-            }
-            if anchor.is_empty() {
-                continue;
-            }
-            let decoded = is_id.then(|| String::from_utf8(percent_decode(anchor)).ok());
-            let anchor = decoded.flatten().unwrap_or_else(|| anchor.to_owned());
-            match self.anchors.entry((place.resource, anchor)) {
-                Entry::Occupied(other) if !ptr::eq(*other.get(), schema) => {
-                    let (_, anchor) = other.key();
-                    let problem =
-                        format!("{anchor:?} already names another schema of this address");
-                    return Err((value, problem));
-                }
-                entry => {
-                    entry.or_insert(schema);
-                }
-            }
-        }
+        place.resource = self.names(schema, members, place)?;
         for (keyword, values) in members {
             let kept = place.kept && values.len() == 1;
             for value in values {
@@ -331,6 +292,9 @@ impl<'a> Found<'a> {
                 let Some((how, first_draft)) = holds(keyword) else {
                     continue;
                 };
+                if misleads(&how, value) {
+                    self.misleading = Some(keyword);
+                }
                 let read = place.read && first_draft <= self.draft;
                 let inner = Place {
                     kept,
@@ -357,6 +321,86 @@ impl<'a> Found<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Records the names that a schema gives itself. Returns the position in `resources` that
+    /// whatever it holds counts from.
+    fn names(
+        &mut self,
+        schema: &'a Node,
+        members: &'a BTreeMap<String, Vec<Node>>,
+        mut place: Place,
+    ) -> Result<usize, Problem<'a>> {
+        let id = if self.draft == "draft-04" {
+            "id"
+        } else {
+            "$id"
+        };
+        for keyword in [id, "$anchor", "$dynamicAnchor", "$schema"] {
+            if let Some([_, second, ..]) = members.get(keyword).map(Vec::as_slice) {
+                let problem = format!("A schema with more than one {keyword} is ambiguous");
+                return Err((second, problem));
+            }
+        }
+        let in_catalog = !self.resources[0].0.is_empty();
+        // Up to Draft 7, nothing counts beside a `$ref`.
+        let is_read = place.read && (self.draft > "draft-07" || !members.contains_key("$ref"));
+        for keyword in [id, "$anchor", "$dynamicAnchor"] {
+            let Some([value @ Node::Text(text)]) = members.get(keyword).map(Vec::as_slice) else {
+                continue;
+            };
+            let is_id = keyword == id;
+            let (uri, anchor) = if is_id {
+                split_fragment(text)
+            } else {
+                ("", text.as_str())
+            };
+            if is_id && in_catalog && ptr::eq(schema, self.resources[0].1) {
+                let (address, _) = &self.resources[0];
+                if uri == address && anchor.is_empty() {
+                    continue;
+                }
+                let problem = format!("{text:?} is not its address in the index");
+                return Err((value, problem));
+            }
+            let is_known = match keyword {
+                "$anchor" => self.draft >= "draft/2019-09",
+                "$dynamicAnchor" => self.draft >= "draft/2020-12",
+                // Up to Draft 7, `$id` can also hold an anchor. A contract can use every form.
+                _ => anchor.is_empty() || self.draft <= "draft-07" || !in_catalog,
+            };
+            if !is_read || !is_known {
+                let draft = self.draft;
+                let problem =
+                    format!("{draft}, which counts here, does not read {keyword} {text:?}");
+                return Err((value, problem));
+            }
+            if is_id && (!uri.is_empty() || anchor.is_empty()) {
+                let address = self
+                    .new_address(text, uri, place.resource)
+                    .map_err(|problem| (value, problem))?;
+                place.resource = self.resources.len();
+                self.addresses.insert(identity(&address), place.resource);
+                self.resources.push((address, schema));
+            }
+            if is_id && anchor.is_empty() {
+                continue;
+            }
+            let decoded = is_id.then(|| String::from_utf8(percent_decode(anchor)).ok());
+            let anchor = decoded.flatten().unwrap_or_else(|| anchor.to_owned());
+            match self.anchors.entry((place.resource, anchor)) {
+                Entry::Occupied(other) if !ptr::eq(*other.get(), schema) => {
+                    let (_, anchor) = other.key();
+                    let problem =
+                        format!("{anchor:?} already names another schema of this address");
+                    return Err((value, problem));
+                }
+                entry => {
+                    entry.or_insert(schema);
+                }
+            }
+        }
+        Ok(place.resource)
     }
 
     /// The address that an `$id` gives, or why it cannot give one. No other schema that its
@@ -396,8 +440,14 @@ impl<'a> Found<'a> {
         ))
     }
 
-    /// What would let the engine read other addresses in a catalog schema than this walk does.
+    /// What would let the engine read other names in a catalog schema than this walk does. It reads
+    /// those below the target of any JSON Pointer.
     fn unsafe_reference(&self) -> Option<String> {
+        if let Some(keyword) = self.misleading {
+            return Some(format!(
+                "A JSON Pointer could take a value below this {keyword} for a schema"
+            ));
+        }
         let dialect = self.resources[0].1.dialect().filter(|address| {
             draft_of(address).is_none() && external_address(address).as_deref() != Some(address)
         });
@@ -486,32 +536,52 @@ impl<'a> CatalogSchemas<'a> {
         Some(parsed.get_or_init(|| serde_json::from_slice(bytes).expect("it is JSON")))
     }
 
-    /// The draft that a schema names, maybe through other schemas of the catalog. The engine uses
-    /// no schema that leads elsewhere or in a circle.
-    fn draft(&self, top: &Node) -> &'static str {
+    /// Where the `$schema` of a schema leads, step by step.
+    fn dialects<'b>(&'b self, top: &'b Node) -> impl Iterator<Item = &'b str> {
         iter::successors(top.dialect(), |address| self.top(address)?.dialect())
-            .take(self.schemas.len() + 1)
+    }
+
+    /// The draft that a schema names, maybe through other schemas of the catalog. The engine uses
+    /// no schema that leads elsewhere.
+    fn draft(&self, top: &Node) -> &'static str {
+        self.dialects(top)
+            .take(MOST_DIALECT_STEPS)
             .find_map(draft_of)
             .unwrap_or(NEWEST_DRAFT)
     }
 
-    /// Whether the engine always finds the same addresses in these schemas. It takes the target of a
-    /// JSON Pointer for a schema, reads its addresses only then, and follows references in random
-    /// order. Whether a reference leads anywhere is not looked at.
+    /// Whether the engine always finds the same names in these schemas. It follows references in
+    /// random order. Whether one leads anywhere is not looked at.
     pub(crate) fn check(&self) -> Result<(), String> {
         for address in self.schemas.keys() {
-            let found = self.read(address).expect("one of these schemas");
-            let problem = match found {
-                Err((_, problem)) => problem,
-                Ok(found) => match found.unsafe_reference() {
-                    Some(problem) => problem,
-                    None => continue,
-                },
-            };
-            return Err(format!(
-                "Catalog schema {address} has no clear resource identity: {problem}"
-            ));
+            if let Some(problem) = self.problem(address) {
+                return Err(format!(
+                    "Catalog schema {address} has no clear resource identity: {problem}"
+                ));
+            }
         }
         Ok(())
     }
+
+    fn problem(&self, address: &str) -> Option<String> {
+        if address.len() > LONGEST_ADDRESS {
+            return Some(format!("Its address has more than {LONGEST_ADDRESS} bytes"));
+        }
+        if self
+            .dialects(self.top(address)?)
+            .nth(MOST_DIALECT_STEPS)
+            .is_some()
+        {
+            return Some(format!(
+                "Its $schema leads to no draft in {MOST_DIALECT_STEPS} steps"
+            ));
+        }
+        match self.read(address)? {
+            Err((_, problem)) => Some(problem),
+            Ok(found) => found.unsafe_reference(),
+        }
+    }
 }
+
+#[cfg(test)]
+mod tests;

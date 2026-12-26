@@ -163,7 +163,8 @@ FOUND = "        let schema = if place.is_empty() || place.starts_with('/') {"
 SCHEMA_FIELD = '#[serde(rename = "$schema", skip_serializing_if = "Option::is_none")]'
 
 # (test target, test that must fail): [(task, criterion, file, defect)]
-# The "doc" entry stands for the six conversion doctests; all of them must fail.
+# The "doc" entry stands for the six conversion doctests; all of them must fail. "lib" has the
+# tests of private functions.
 MUST_CATCH = {
     ("behavioral_schema", "minimal_contract_and_explicit_schema_selector_validate"): [
         (2, "$schema is declared", BC, drop("$schema")),
@@ -296,7 +297,7 @@ MUST_CATCH = {
             "self.walk(schema, Place { kept, ..inner })?;", "let _ = self.walk(schema, Place { kept, ..inner });")),
     ],
     ("catalog_loading", "an_unreadable_or_repeated_name_cannot_hide_a_shadowing_resource_id"): [
-        (8, "no other problem hides a shadowing address", RESOURCES, swap("Err((_, problem)) => problem,", "Err(_) => continue,")),
+        (8, "no other problem hides a shadowing address", RESOURCES, swap("Err((_, problem)) => Some(problem),", "Err(_) => None,")),
     ],
     ("catalog_loading", "a_catalog_schema_keeps_the_rules_of_a_contract_field"): [
         (8, "a problem with an address is a refusal", CATALOG, swap(".map_err(|problem| invalid(&problem))?;", ".ok();")),
@@ -304,31 +305,70 @@ MUST_CATCH = {
             "taken.extend(dialect_addresses()", "taken.extend(dialect_addresses().take(0)")),
         (8, "support schemas are checked", CATALOG, swap(".chain(support.map(", ".chain(support.take(0).map(")),
         (8, "the refusal names the schema", RESOURCES, swap('"Catalog schema {address} has', '"A catalog schema has')),
-        (8, "a catalog schema has its own address", RESOURCES, swap("let repeats = ", "let repeats = false && ")),
         (8, "the address of a catalog schema completes relative ones", RESOURCES, swap("Found::new(address, top, &self.taken", 'Found::new("", top, &self.taken')),
     ],
     ("catalog_loading", "a_draft_4_schema_gives_its_addresses_with_id"): [
         (8, "Draft 4 calls it id", RESOURCES, swap('let id = if self.draft == "draft-04" {', "let id = if false {")),
         (8, "a schema can name its draft through another", RESOURCES, swap("|address| self.top(address)?.dialect())", "|_| None)")),
-        (8, "a draft can be several schemas away", RESOURCES, swap(".take(self.schemas.len() + 1)", ".take(2)")),
+        (8, "a draft can be several schemas away", RESOURCES, swap(".take(MOST_DIALECT_STEPS)", ".take(2)")),
         (8, "a dialect is named without its fragment", RESOURCES, swap("Self::Text(uri) => Some(split_fragment(uri).0),", "Self::Text(uri) => Some(uri),")),
         (8, "the fragment of a dialect does not count", RESOURCES, swap('*keyword != "$schema"\n                && ', "true && ")),
         (8, "the newest draft counts where none is known", RESOURCES, swap(".unwrap_or(NEWEST_DRAFT)", '.unwrap_or("draft-04")')),
         (8, "a dialect has one spelling", RESOURCES, swap("draft_of(address).is_none() && ", "false && ")),
     ],
-    ("catalog_loading", "an_id_in_a_catalog_schema_stands_where_its_own_draft_reads_it"): [
+    ("catalog_loading", "a_catalog_schema_names_its_draft_in_at_most_16_steps"): [
+        (8, "17 steps are too many", RESOURCES, swap(".nth(MOST_DIALECT_STEPS)", ".nth(MOST_DIALECT_STEPS + 1)")),
+        (8, "16 steps lead to the draft", RESOURCES, swap(".take(MOST_DIALECT_STEPS)", ".take(MOST_DIALECT_STEPS - 1)")),
+    ],
+    ("catalog_loading", "a_catalog_schema_has_the_address_of_the_index"): [
+        (8, "the index gives a catalog schema its address", RESOURCES, swap("if is_id && in_catalog && ", "if false && is_id && in_catalog && ")),
+        (8, "no anchor is in that address", RESOURCES, swap("if uri == address && anchor.is_empty() {", "if uri == address {")),
+        (8, "an address in the index stays short", RESOURCES, swap("address.len() > LONGEST_ADDRESS", "address.len() > usize::MAX - 1")),
+    ],
+    ("catalog_loading", "an_anchor_in_a_catalog_schema_has_a_form_that_its_own_draft_knows"): [
+        (8, "$anchor came with Draft 2019-09", RESOURCES, swap('"$anchor" => self.draft >= "draft/2019-09",', '"$anchor" => true,')),
+        (8, "$dynamicAnchor came with Draft 2020-12", RESOURCES, swap(
+            '"$dynamicAnchor" => self.draft >= "draft/2020-12",', '"$dynamicAnchor" => self.draft >= "draft/2019-09",')),
+        (8, "from Draft 2019-09 on, $id has no anchor", RESOURCES, swap('self.draft <= "draft-07" || !in_catalog', "true")),
+    ],
+    ("catalog_loading", "no_value_in_a_catalog_schema_only_looks_like_a_schema_to_a_json_pointer"): [
+        (8, "a list does not hold named schemas", RESOURCES, swap("Node::Array(list)) => !list.is_empty(),", "Node::Array(_)) => false,")),
+        (8, "an empty list does no harm", RESOURCES, swap("Node::Array(list)) => !list.is_empty(),", "Node::Array(_)) => true,")),
+        (8, "a number names no member in items", RESOURCES, swap(
+            "(Holds::Listed | Holds::OneOrListed, Node::Object(members)) => {", "(Holds::Listed, Node::Object(members)) => {")),
+        (8, "a number names no member in allOf", RESOURCES, swap(
+            "(Holds::Listed | Holds::OneOrListed, Node::Object(members)) => {", "(Holds::OneOrListed, Node::Object(members)) => {")),
+        (8, "01 is no index", RESOURCES, swap(".any(|name| index(name).is_some())", ".any(|name| name.parse::<usize>().is_ok())")),
+        (8, "a repeated member hides no such value", RESOURCES, swap("if misleads(&how, value) {", "if misleads(&how, value) && values.len() == 1 {")),
+    ],
+    ("catalog_loading", "a_name_in_a_catalog_schema_stands_where_its_own_draft_reads_it"): [
+        (8, "an anchor stands where an address does", RESOURCES, swap("if !is_read || !is_known {", "if (is_id && !is_read) || !is_known {")),
         (8, "no address is under a newer keyword", RESOURCES, swap("place.read && first_draft <= self.draft", "place.read")),
         (8, "no address is below a newer keyword", RESOURCES, swap("place.read && first_draft <= self.draft", "first_draft <= self.draft")),
         (8, "up to Draft 7 no address is beside a $ref", RESOURCES, swap(' || !members.contains_key("$ref")', " || true")),
         (8, "later drafts read an address beside a $ref", RESOURCES, swap('self.draft > "draft-07" || ', "")),
         (8, "contains came with Draft 6", RESOURCES, swap('"propertyNames" => (Holds::One, "draft-06")', '"propertyNames" => (Holds::One, "draft-04")')),
         (8, "then came with Draft 7", RESOURCES, swap('"then" => (Holds::One, "draft-07")', '"then" => (Holds::One, "draft-06")')),
-        (8, "$defs came with Draft 2019-09", RESOURCES, swap('"dependentSchemas" => (Holds::Named, "draft/2019-09")', '"dependentSchemas" => (Holds::Named, "draft-07")')),
         (8, "prefixItems came with Draft 2020-12", RESOURCES, swap('(Holds::Listed, "draft/2020-12")', '(Holds::Listed, "draft/2019-09")')),
     ],
     ("catalog_loading", "a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema"): [
         (8, "a reference ends at a schema", RESOURCES, swap('&& place.starts_with(b"/")', "&& false")),
         (8, "the place in a reference is decoded", RESOURCES, swap("percent_decode(split_fragment(reference).1)", "split_fragment(reference).1.as_bytes().to_vec()")),
+        (8, "128 steps are not too many", RESOURCES, swap("count() <= DEEPEST_PLACE", "count() < DEEPEST_PLACE")),
+        (8, "129 steps are too many", RESOURCES, swap("count() <= DEEPEST_PLACE", "count() <= DEEPEST_PLACE + 1")),
+    ],
+    ("lib", "a_dialect_belongs_to_the_draft_that_the_engine_uses_for_it"): [
+        (8, "a part of a dialect has its draft", ADDRESSES, swap('.or(dialect.find("/meta/"))', "")),
+    ],
+    ("lib", "a_name_is_admitted_where_the_engine_always_finds_it"): [
+        (8, "$defs came with Draft 2019-09", RESOURCES, swap('"dependentSchemas" => (Holds::Named, "draft/2019-09")', '"dependentSchemas" => (Holds::Named, "draft-07")')),
+        (8, "a wrong admission differs from the engine", RESOURCES, swap("if misleads(&how, value) {", "if false && misleads(&how, value) {")),
+        (8, "a wrong refusal differs from the engine", RESOURCES, swap("steps.next_if(|step| index(step).is_some());", "")),
+        (8, "only an index follows items", RESOURCES, swap("steps.next_if(|step| index(step).is_some());", "steps.next();")),
+        (8, "a name where the draft does not read it differs from the engine", RESOURCES, swap("if !is_read || !is_known {", "if !is_known {")),
+    ],
+    ("lib", "a_reference_in_an_admitted_catalog_has_one_meaning"): [
+        (8, "a reference to other data gets two meanings", RESOURCES, swap('&& place.starts_with(b"/")', "&& false")),
     ],
     ("catalog_loading", "library_code_names_no_network_environment_process_or_file_api"): [
         (8, "loader opens no connection", LOADER, swap(
@@ -461,6 +501,7 @@ MUST_CATCH = {
         (10, "hexadecimal digits have two cases", ADDRESSES, swap(
             ".and_then(|digit| char::from(*digit).to_digit(16))",
             ".filter(|digit| !digit.is_ascii_lowercase())\n                .and_then(|digit| char::from(*digit).to_digit(16))")),
+        (10, "a field can use every form of an anchor", RESOURCES, swap(' || self.draft <= "draft-07" || !in_catalog', ' || self.draft <= "draft-07"')),
         (10, "an address counts from its base", RESOURCES, swap("None => elsewhere(&address, fragment),", "None => elsewhere(uri, fragment),")),
     ],
     ("fragment_references", "a_field_cannot_take_an_address_that_every_schema_can_see"): [
@@ -476,6 +517,7 @@ MUST_CATCH = {
         (10, "a question mark in a query makes another address", ADDRESSES, swap("[path @ .., b'?'] if !path.contains(&b'?')", "[.., b'?']")),
         (10, "the case of a letter outside A to Z makes another address", ADDRESSES, swap(
             "percent_decode(address).to_ascii_lowercase()", "String::from_utf8_lossy(&percent_decode(address)).to_lowercase().into_bytes()")),
+        (10, "an empty anchor is a name", RESOURCES, swap("if is_id && anchor.is_empty() {", "if anchor.is_empty() {")),
         (10, "an empty $id repeats the address around it", RESOURCES, swap("(!uri.is_empty() || anchor.is_empty())", "!uri.is_empty()")),
         (10, "two schemas share no anchor", RESOURCES, swap("if !ptr::eq(*other.get(), schema) =>", "if false && !ptr::eq(*other.get(), schema) =>")),
         (10, "an anchor in an $id is decoded", RESOURCES, swap("let decoded = is_id.then(", "let decoded = (is_id && false).then(")),
@@ -494,7 +536,10 @@ MUST_CATCH = {
     ("fragment_references", "repeated_members_cannot_hide_a_reference"): [
         (10, "repeated member hides no reference", RESOURCES, swap("members.entry(name).or_default().push(value);", "members.insert(name, vec![value]);")),
         (10, "every copy of a member is searched", RESOURCES, swap("            for value in values {\n", "            for value in values.last() {\n")),
-        (10, "a repeated anchor is ambiguous", RESOURCES, swap("Some([_, second, ..]) => {", 'Some([_, second, ..]) if keyword == id => {')),
+        (10, "a repeated anchor is ambiguous", RESOURCES, swap(
+            'in [id, "$anchor", "$dynamicAnchor", "$schema"]', 'in [id, "$schema"]')),
+        (10, "a repeated $schema is ambiguous", RESOURCES, swap(
+            'in [id, "$anchor", "$dynamicAnchor", "$schema"]', 'in [id, "$anchor", "$dynamicAnchor"]')),
         (10, "no target is below a repeated keyword", RESOURCES, swap("let kept = place.kept && values.len() == 1;", "let kept = place.kept || values.is_empty();")),
         (10, "no target is below a repeated name", RESOURCES, swap("kept && schemas.len() == 1", "kept")),
     ],
@@ -507,7 +552,7 @@ MUST_CATCH = {
         (10, "an index has one spelling", RESOURCES, swap("(index.to_string() == step).then_some(index)", "Some(index)")),
     ],
     ("fragment_references", "a_hostile_fragment_costs_neither_the_stack_nor_quadratic_memory"): [
-        (10, "embedded addresses stay short", RESOURCES, swap("> LONGEST_ADDRESS {", "> usize::MAX - 1 {")),
+        (10, "embedded addresses stay short", RESOURCES, swap("String::len)) > LONGEST_ADDRESS {", "String::len)) > usize::MAX - 1 {")),
         (10, "normal forms stay short", RESOURCES, swap("address.len().max(normal.as_ref().map_or(0, String::len))", "address.len()")),
         (10, "a long place cannot use up the stack", RESOURCES, swap("place.matches('/').count() <= DEEPEST_PLACE", "true")),
         (10, "a dialect is compiled once", REFERENCES, swap("compile(&reference, &mut self.compiled)", "compile(&reference, &mut Schemas::new())")),
@@ -668,7 +713,7 @@ def run(copy, target, test="", binary=None):
     """Return ({test name: "ok" or "FAILED"}, output) for one test target."""
     command = [binary] if binary else [*CARGO, "test", "--offline", "--locked"]
     if not binary:
-        command += ["--doc"] if target == "doc" else ["--test", target]
+        command += {"doc": ["--doc"], "lib": ["--lib"]}.get(target, ["--test", target])
     if target == "conformance" and test:
         command += ["--", test]  # its runner takes a fixture path and prints no test lines
     done = subprocess.run(
@@ -699,7 +744,7 @@ def judge(copy, case, binary):
     if "ok" in states:
         return {**row, "status": "survived"}
     name = re.escape(test)
-    found = re.search(rf"'{name}'[^\n]* (?:panicked at (.+\n.*)|has (overflowed its stack))|{name}: (.+)|(Test compiled successfully.*)|^(error\[.+)", output, re.M)
+    found = re.search(rf"{name}'[^\n]* (?:panicked at (.+\n.*)|has (overflowed its stack))|{name}: (.+)|(Test compiled successfully.*)|^(error\[.+)", output, re.M)
     reason = " ".join(next(filter(None, found.groups())).split())[:300] if found else ""
     return {**row, "status": "killed", "reason": reason}
 

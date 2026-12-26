@@ -195,7 +195,32 @@ mod tests {
     use boon::{CompileError, Schemas};
     use serde_json::json;
 
-    use super::{engine_without_catalog, external_address, join, remove_dot_segments};
+    use super::{
+        NEWEST_DRAFT, dialect_addresses, draft_of, engine_without_catalog, external_address, join,
+        remove_dot_segments,
+    };
+
+    #[test]
+    fn a_dialect_belongs_to_the_draft_that_the_engine_uses_for_it() {
+        // Each draft finds one of these anchors that the drafts before it do not.
+        let anchors = [
+            ("draft-04", "not", json!({"id": "#a"})),
+            ("draft-06", "not", json!({"$id": "#a"})),
+            ("draft-07", "if", json!({"$id": "#a"})),
+            ("draft/2019-09", "not", json!({"$anchor": "a"})),
+            (NEWEST_DRAFT, "not", json!({"$dynamicAnchor": "a"})),
+        ];
+        for address in dialect_addresses() {
+            let newest = anchors.iter().rfind(|(_, keyword, named)| {
+                let schema = json!({"$schema": address, *keyword: named});
+                let mut engine = engine_without_catalog();
+                engine.add_resource("https://a/", schema).unwrap();
+                engine.compile("https://a/#a", &mut Schemas::new()).is_ok()
+            });
+            let theirs = newest.map(|(draft, ..)| *draft);
+            assert_eq!(draft_of(&address), theirs, "{address}");
+        }
+    }
 
     #[test]
     fn references_resolve_as_in_the_rfc_3986_examples() {

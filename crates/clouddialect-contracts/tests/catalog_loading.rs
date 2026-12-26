@@ -528,7 +528,15 @@ fn a_catalog_schema_keeps_the_rules_of_a_contract_field() {
             twice(r#"{"$anchor":"n"}"#, r#"{"$dynamicAnchor":"n"}"#),
             "already names",
         ),
+        (
+            twice(r#"{"$anchor":""}"#, r#"{"$anchor":""}"#),
+            "already names",
+        ),
         (twice(r#"{"$id":"b","$id":"c"}"#, "{}"), "more than one $id"),
+        (
+            format!(r#"{{"$schema":"{META}","$schema":"{META}"}}"#),
+            "more than one $schema",
+        ),
         // A repeated member does not hide what stands in its first copy.
         (
             format!(r#"{{"not":{{"$id":"{EVIDENCE}"}},"not":{{}}}}"#),
@@ -569,7 +577,7 @@ fn a_draft_4_schema_gives_its_addresses_with_id() {
         assert!(admits(dialect, "$id"), "{dialect}");
     }
     // The newest draft counts where none is known. The engine cannot use such a schema.
-    for dialect in [DRAFT_7, META, HOME, "urn:unlisted"] {
+    for dialect in [DRAFT_7, META, "urn:unlisted"] {
         assert!(admits(dialect, "id"), "{dialect}");
         assert!(!admits(dialect, "$id"), "{dialect}");
     }
@@ -582,74 +590,54 @@ fn a_draft_4_schema_gives_its_addresses_with_id() {
     }
 }
 
-/// The engine reads an address under an unknown keyword only after a reference has led there, and
-/// up to Draft 7 it reads none beside a `$ref`. Other readers may see it or count from it.
+/// The engine reads a name under an unknown keyword only after a reference has led there, and up to
+/// Draft 7 it reads none beside a `$ref`. Other readers may see it or count from it.
+/// src/schema/resources/tests.rs tries this with every keyword.
 #[test]
-fn an_id_in_a_catalog_schema_stands_where_its_own_draft_reads_it() {
-    let keywords: [&[&str]; 5] = [
-        &[
-            "definitions",
-            "patternProperties",
-            "not",
-            "allOf",
-            "additionalItems",
-        ],
-        &["contains", "propertyNames"],
-        &["if", "then", "else"],
-        &[
-            "$defs",
-            "dependentSchemas",
-            "contentSchema",
-            "unevaluatedItems",
-            "unevaluatedProperties",
-        ],
-        &["prefixItems"],
-    ];
-    let place = |schema: &mut Value, keyword: &str, inner: Value| {
-        schema[keyword] = match keyword {
-            "definitions" | "patternProperties" | "$defs" | "dependentSchemas" => {
-                json!({"a": inner})
-            }
-            "allOf" | "prefixItems" => json!([inner]),
-            _ => inner,
+fn a_name_in_a_catalog_schema_stands_where_its_own_draft_reads_it() {
+    for (draft, id, later) in [
+        ("draft-04", "id", "contains"),
+        ("draft-06", "$id", "if"),
+        ("draft-07", "$id", "unevaluatedItems"),
+        ("draft/2019-09", "$id", "prefixItems"),
+    ] {
+        let admit = |keyword: &str, schema: Value| {
+            let schema = if keyword == "prefixItems" {
+                json!([schema])
+            } else {
+                schema
+            };
+            let dialect = format!("http://json-schema.org/{draft}/schema#");
+            let text = json!({"$schema": dialect, keyword: schema}).to_string();
+            with_support(&[(HOME, &text)]).map_err(|error| error.description)
         };
-    };
-    for (age, draft) in [
-        "draft-04",
-        "draft-06",
-        "draft-07",
-        "draft/2019-09",
-        "draft/2020-12",
-    ]
-    .iter()
-    .enumerate()
-    {
-        let empty = json!({"$schema": format!("http://json-schema.org/{draft}/schema#")});
-        let id = if age == 0 { "id" } else { "$id" };
-        let mut all = empty.clone();
-        for keyword in keywords[..=age].concat() {
-            place(&mut all, keyword, json!({id: keyword, "$anchor": keyword}));
+        // Without a name there, the keyword means nothing and does no harm.
+        admit(later, json!({"not": {"$ref": "#/not"}})).unwrap();
+        for (name, value) in [
+            (id, "a"),
+            (id, "#a"),
+            ("$anchor", "a"),
+            ("$dynamicAnchor", "a"),
+        ] {
+            let error = admit(later, json!({"not": {name: value}})).map(|_| ());
+            let reason = format!("{draft}, which counts here, does not read {name} {value:?}");
+            assert!(
+                error.as_ref().is_err_and(|error| error.contains(&reason)),
+                "{error:?}"
+            );
         }
-        with_support(&[(HOME, &all.to_string())]).unwrap();
-        for keyword in keywords[age + 1..].concat() {
-            // Without an address or an anchor there, the keyword means nothing and does no harm.
-            place(&mut all, keyword, json!({"$ref": "#/not"}));
-            for (name, value) in [(id, "a"), (id, "#a"), ("$anchor", "a")] {
-                let mut schema = empty.clone();
-                place(&mut schema, keyword, json!({"not": {name: value}}));
-                let error = with_support(&[(HOME, &schema.to_string())]).map(|_| ());
-                let error = error.expect_err(&format!("{draft} {schema}")).description;
-                let reason = format!("{draft}, which counts here, does not read this {name}");
-                assert!(error.contains(&reason), "{schema}: {error}");
-            }
+        for name in ["a", "#a"].map(|value| json!({id: value, "$ref": "#"})) {
+            let beside = admit("not", name.clone()).is_ok();
+            assert_eq!(
+                beside,
+                draft == "draft/2019-09" && name[id] == "a",
+                "{draft} {name}"
+            );
         }
         // The address of the whole schema is known without its `$id`.
-        all[id] = json!(HOME);
-        all["$ref"] = json!("#/definitions/a");
-        with_support(&[(HOME, &all.to_string())]).unwrap();
-        all["not"]["$ref"] = json!("#");
-        let beside = with_support(&[(HOME, &all.to_string())]);
-        assert_eq!(beside.is_ok(), age > 2, "{draft}");
+        let dialect = format!("http://json-schema.org/{draft}/schema#");
+        let text = json!({"$schema": dialect, id: HOME, "$ref": "#/not", "not": {}}).to_string();
+        with_support(&[(HOME, &text)]).unwrap();
     }
 }
 
@@ -667,7 +655,8 @@ fn a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema() {
         with_support(&[(HOME, &schema.to_string())]).map_err(|error| error.description)
     };
     let evidence = format!("{EVIDENCE}#/patternProperties");
-    let too_deep = format!("#{}", "/not".repeat(200_000));
+    let [deepest, too_deep, far_too_deep] =
+        [128, 129, 200_000].map(|steps| format!("#{}", "/not".repeat(steps)));
     for reference in [
         "#/components/a",
         "#/%63omponents/a",
@@ -678,6 +667,7 @@ fn a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema() {
         "#/$defs",
         &evidence,
         &too_deep,
+        &far_too_deep,
     ] {
         for keyword in ["$ref", "$dynamicRef", "$recursiveRef"] {
             let error = refers(keyword, reference).map(|_| ()).unwrap_err();
@@ -692,6 +682,7 @@ fn a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema() {
         "#/$defs/missing",
         "#missing",
         "https://unlisted.invalid/schema.json#/$defs/a",
+        &deepest,
     ] {
         refers("$ref", reference).unwrap();
     }
@@ -710,6 +701,187 @@ fn a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema() {
         for _ in 0..20 {
             assert!(with_support(&[(HOME, &schema)]).is_err(), "{schema}");
         }
+    }
+}
+
+/// Admission judges a JSON Pointer by its text. So no value may stand where the text promises a
+/// schema, unless a keyword puts it there. src/schema/resources/tests.rs tries every keyword.
+#[test]
+fn no_value_in_a_catalog_schema_only_looks_like_a_schema_to_a_json_pointer() {
+    // The engine used to find the hidden address in about 6 of 10 attempts.
+    let hidden = "https://example.com/hidden";
+    let schema = json!({
+        "$id": HOME,
+        "$defs": {
+            "a": {"$dynamicAnchor": "a", "$ref": "#/items/0"},
+            "b": {"$dynamicAnchor": "b", "$ref": "#/$defs/c"},
+            "c": {"$ref": "#/$defs/d"},
+            "d": {"$ref": hidden},
+        },
+        "items": {"0": {"$ref": "#/foo"}},
+        "foo": {"$id": hidden},
+    });
+    let error = with_support(&[(HOME, &schema.to_string())]).map(|_| ());
+    let error = error.unwrap_err().description;
+    assert!(error.contains(HOME) && error.contains("items"), "{error}");
+
+    for (admitted, schema) in [
+        (false, json!({"$defs": [{}]})),
+        (false, json!({"properties": [true]})),
+        (false, json!({"allOf": {"0": {}}})),
+        (false, json!({"prefixItems": {"a": {}, "17": {}}})),
+        (false, json!({"not": {"items": {"0": {}}}})),
+        // No text of a JSON Pointer that is admitted leads into these.
+        (true, json!({"$defs": []})),
+        (
+            true,
+            json!({"allOf": {"a": {}, "01": {}, "+1": {}, "-": {}}}),
+        ),
+        (true, json!({"items": {"a": {}, "01": {}}})),
+        (true, json!({"items": [{}], "$defs": {"0": {}}})),
+        (
+            true,
+            json!({"const": {"items": {"0": {}}}, "components": {"items": {"0": {}}}}),
+        ),
+        (
+            true,
+            json!({"dependencies": {"a": ["b"]}, "properties": 5, "allOf": "x"}),
+        ),
+    ] {
+        let text = schema.to_string();
+        assert_eq!(with_support(&[(HOME, &text)]).is_ok(), admitted, "{text}");
+    }
+    // A repeated member hides no such value.
+    let twice = r#"{"items":{"0":{}},"items":{}}"#;
+    assert!(with_support(&[(HOME, twice)]).is_err());
+}
+
+/// The engine calls itself for each step, so it used to overflow the stack.
+#[test]
+fn a_catalog_schema_names_its_draft_in_at_most_16_steps() {
+    let address = |step: usize| format!("https://example.com/{step}");
+    let admits = |steps: usize, last: &str| {
+        let chain: Vec<_> = (1..steps)
+            .map(|step| {
+                let next = if step + 1 == steps {
+                    last.to_owned()
+                } else {
+                    address(step + 1)
+                };
+                (address(step), json!({"$schema": next}).to_string())
+            })
+            .collect();
+        let first = if steps == 1 {
+            last.to_owned()
+        } else {
+            address(1)
+        };
+        let schema = json!({"$schema": first, "not": {"$id": SUPPORT}}).to_string();
+        let mut schemas: Vec<_> = chain.iter().map(|(uri, text)| (&**uri, &**text)).collect();
+        schemas.extend([(HOME, &*schema), (SUPPORT, "true")]);
+        with_support(&schemas)
+            .map(|_| ())
+            .map_err(|error| error.description)
+    };
+    // Only Draft 4 ignores this `$id`, which belongs to another schema.
+    let draft_4 = "http://json-schema.org/draft-04/schema";
+    for steps in [1, 2, 3, 4, 15, 16] {
+        assert_eq!(admits(steps, draft_4), Ok(()), "{steps}");
+        assert!(
+            admits(steps, DRAFT_7).unwrap_err().contains("belongs to"),
+            "{steps}"
+        );
+    }
+    for steps in [17, 5000] {
+        let error = admits(steps, draft_4).unwrap_err();
+        assert!(error.contains("16 steps"), "{steps}: {error}");
+    }
+    // Nor does a circle lead to a draft.
+    for (first, second) in [
+        (HOME, "true"),
+        (SUPPORT, &*json!({"$schema": HOME}).to_string()),
+    ] {
+        let schema = json!({"$schema": first}).to_string();
+        let error = with_support(&[(HOME, &schema), (SUPPORT, second)]).map(|_| ());
+        assert!(
+            error.unwrap_err().description.contains("16 steps"),
+            "{first}"
+        );
+    }
+}
+
+/// An anchor that only some implementations find would make a reference to it ambiguous.
+#[test]
+fn an_anchor_in_a_catalog_schema_has_a_form_that_its_own_draft_knows() {
+    let drafts = [
+        "draft-04",
+        "draft-06",
+        "draft-07",
+        "draft/2019-09",
+        "draft/2020-12",
+    ];
+    for (form, known) in [
+        (json!({"id": "#a"}), &drafts[..1]),
+        (json!({"$id": "#a"}), &drafts[1..3]),
+        (json!({"$id": "https://example.com/a#a"}), &drafts[1..3]),
+        (json!({"$anchor": "a"}), &drafts[3..]),
+        (json!({"$dynamicAnchor": "a"}), &drafts[4..]),
+    ] {
+        for draft in drafts {
+            let schema = json!({
+                "$schema": format!("http://json-schema.org/{draft}/schema"),
+                "not": form,
+            });
+            let admitted = with_support(&[(HOME, &schema.to_string())]).map(|_| ());
+            // Draft 4 has no `$id` and the others no `id`, so there it is no name at all.
+            let is_name = form.get("$anchor").or(form.get("$dynamicAnchor")).is_some()
+                || form.get("id").is_some() == (draft == drafts[0]);
+            let expected = known.contains(&draft) || !is_name;
+            assert_eq!(admitted.is_ok(), expected, "{schema}: {admitted:?}");
+            if let Err(error) = admitted {
+                let reason = format!("{draft}, which counts here, does not read ");
+                assert!(error.description.contains(&reason), "{error:?}");
+            }
+        }
+    }
+}
+
+/// The index gives a catalog schema its address. Another one at its top would be a second.
+#[test]
+fn a_catalog_schema_has_the_address_of_the_index() {
+    let draft_4 = "http://json-schema.org/draft-04/schema";
+    let admits = |dialect: &str, keyword: &str, address: &str| {
+        let schema = json!({"$schema": dialect, keyword: address}).to_string();
+        with_support(&[(HOME, &schema)]).is_ok()
+    };
+    for (dialect, keyword) in [
+        (draft_4, "id"),
+        (draft_4, "$id"),
+        (DRAFT_7, "$id"),
+        (META, "$id"),
+    ] {
+        assert!(admits(dialect, keyword, HOME), "{dialect} {keyword}");
+        for other in [
+            &format!("{HOME}#a"),
+            "https://example.com/a",
+            "support.json",
+            "#",
+            "",
+            "#a",
+            SUPPORT,
+        ] {
+            assert!(
+                !admits(dialect, keyword, other),
+                "{dialect} {keyword} {other}"
+            );
+        }
+    }
+    assert!(admits(DRAFT_7, "id", "support.json"));
+
+    // The limit of 512 bytes counts for it as well.
+    for (length, admitted) in [(512, true), (513, false)] {
+        let address = format!("https://example.com/{}", "a".repeat(length - 20));
+        assert_eq!(false_support(&address).is_ok(), admitted, "{length}");
     }
 }
 
