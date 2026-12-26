@@ -65,6 +65,10 @@ Every refusal in this table, and every repair, was tried with the current librar
 manifest that refers to a refused contract fails semantic validation too. So does a manifest
 with syntax that only TOML 1.1 has; it must be written in TOML 1.0.
 
+A document of any kind now fails if it has a member named `$serde_json::private::RawValue`.
+The JSON library would replace the object around it, so two readers would see different
+documents. Another name for the member repairs that. None of the 713 schemas below has one.
+
 The caller of the library can also supply a catalog of its own. It must now keep the same
 rules, and a few more, because the JSON Schema engine reads these schemas:
 
@@ -79,10 +83,11 @@ rules, and a few more, because the JSON Schema engine reads these schemas:
 | A `$schema` in another spelling than the normal one, in a circle, or more than 16 steps away from a draft | Name the draft itself. |
 | A JSON Pointer to a place where no keyword puts a schema, such as `#/components/schemas/Address` or `#/$defs` | Move the definition directly below `$defs`. |
 | A list of schemas as the value of `$defs` or `properties`, or a member named like an index, such as `0`, in the object below `items` or `allOf` | Give each schema a name, or put it in a list. |
+| A member named `$serde_json::private::RawValue` in a schema or in the index | Use another name. |
 
-38 small catalogs that each break one of these rules were tried with both libraries. The
-current one refuses all of them. The one on `master` refuses 5 and admits 33, and the
-engine could use the schemas of 25 of these. In the other 8 cases it reported an error as
+39 small catalogs that each break one of these rules were tried with both libraries. The
+current one refuses all of them. The one on `master` refuses 5 and admits 34, and the
+engine could use the schemas of 26 of these. In the other 8 cases it reported an error as
 soon as the schema was used.
 
 ### How many real schemas would fail

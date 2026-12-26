@@ -1,7 +1,7 @@
 Req 1.3: references inside a contract's inputs and outputs, and the schemas of a catalog
 Measured on 2026-12-26 with rustc 1.97.0. The rules are in docs/compatibility-policy.md.
 
-Five reviews in a row found something wrong with these rules, so this file names each state:
+Six reviews in a row found something wrong with these rules, so this file names each state:
 
    cb9131c   A schema in a contract could take the address of a catalog schema, and relative
              addresses were completed from an invented one (third review).
@@ -11,16 +11,22 @@ Five reviews in a row found something wrong with these rules, so this file names
    0bf4001   One walk now reads contracts and catalogs. In a schema of an odd shape, a reference
              could still mean something else by chance (sixth review).
    e12aba2   A Draft 4 schema in a catalog could repeat `$id`, against the policy (follow-up).
-   now       Commit 405c5bf.
+   405c5bf   The JSON library puts the JSON in the text of a member with the name
+             $serde_json::private::RawValue in place of the object around it. The engine saw that
+             JSON and the rules did not. All earlier states have this gap for contracts, and those
+             from 0bf4001 on have it for catalogs (last of the five agents).
+   now       The library of commit 557f8e9. The agent who had found that gap could not refute the
+             repair.
 
 Earlier commits hold this file for the earlier states.
 
 1. Today's tests on the older code (the library of that commit)
-                                       cb9131c   5f62d4c   5328657   0bf4001   e12aba2
-   tests/fragment_references.rs         8 of 13   8 of 13   4 of 13   2 of 13   0 of 13  fail
-   tests/catalog_loading.rs            11 of 28   9 of 28   8 of 28   7 of 28   1 of 28  fail
-   tests/catalog_index.rs               1 of 9    1 of 9    0 of 9    0 of 9    0 of 9   fail
-   the 400 cases of reference_cases       177        14        0         0         0     wrong
+                                  cb9131c  5f62d4c  5328657  0bf4001  e12aba2  405c5bf
+   13 of fragment_references.rs         8        8        4        2        0        0   fail
+   29 of catalog_loading.rs            12       10        9        8        2        1   fail
+    9 of catalog_index.rs               1        1        0        0        0        0   fail
+   23 of structural_validation.rs       1        1        1        1        1        1   fail
+   400 cases of reference_cases       177       14        0        0        0        0   wrong
 
 2. Contracts: comparison with two other implementations
    reference_cases.py in scripts/verification/contracts-evidence-foundation/ writes random
@@ -107,33 +113,44 @@ Earlier commits hold this file for the earlier states.
    anything about schemas with repeated members or with addresses in other spellings, which only
    the chosen examples have.
 
+   The same text. The rules read a file in one form, which keeps repeated members, and the engine
+   in another. A unit test writes 10,000 random texts, some with the names that the JSON library
+   treats in a special way, and compares the two forms. A run with 5,000,000 texts, of which
+   3,180,261 could be read, found no difference. This holds for the features of serde_json that
+   this crate turns on. If another crate in the same build turns on `arbitrary_precision`, the
+   test fails, because the rules then see some numbers as objects.
+
 4. Relative addresses
    Unit tests in src/schema/addresses.rs compare our result with that of the engine's URL parser:
    for all 29,524 paths of up to 10 characters from "/", "." and "a", and for 8,421 texts of up
    to three pieces such as "..", "%2e", "C:" and "\", each with three base addresses.
 
-5. Cost: release build, best of three runs, time and memory of the whole program
+5. Cost: release build, best of six runs, time and memory of the whole program
    One contract with                                        size       time      memory
-   100,000 local references                                 2.1 MB     0.15 s    163 MB
-   100,000 references into the catalog                      9.2 MB     0.22 s    189 MB
-   100,000 references into a dialect                        5.6 MB     0.39 s    176 MB
-   100,000 $schema                                          5.9 MB     0.36 s    177 MB
-   100,000 $id                                              3.6 MB     0.28 s    183 MB
-   100,000 $id with percent-encoding                        4.6 MB     0.29 s    185 MB
-   100,000 relative $id with a base of the longest size     1.6 MB     0.72 s    267 MB
-   100,000 $id and a reference to each                      7.3 MB     0.51 s    345 MB
-   100,000 anchors                                          2.1 MB     0.16 s    169 MB
+   100,000 local references                                 2.1 MB     0.18 s    163 MB
+   100,000 references into the catalog                      9.2 MB     0.26 s    189 MB
+   100,000 references into a dialect                        5.6 MB     0.43 s    176 MB
+   100,000 $schema                                          5.9 MB     0.42 s    177 MB
+   100,000 $id                                              3.6 MB     0.34 s    183 MB
+   100,000 $id with percent-encoding                        4.6 MB     0.35 s    185 MB
+   100,000 relative $id with a base of the longest size     1.6 MB     0.93 s    267 MB
+   100,000 $id and a reference to each                      7.3 MB     0.56 s    345 MB
+   100,000 anchors                                          2.1 MB     0.18 s    168 MB
    one JSON Pointer                                         8.0 MB     0.04 s     52 MB
 
-   Admission of a catalog                                                now     `master`
-   with 100 more schemas                                             0.007 s      0.047 s
-   with 800 more schemas                                             0.014 s      3.2 s
-   with one more schema that has 100,000 $id                          0.29 s      over 60 s
-   with one more schema that has 100,000 anchors                      0.16 s      58 s
+   Admission of a catalog, best of three                                 now     `master`
+   with 100 more schemas                                             0.009 s      0.053 s
+   with 800 more schemas                                             0.019 s      3.4 s
+   with one more schema that has 100,000 $id                          0.40 s      over 60 s
+   with one more schema that has 100,000 anchors                      0.23 s      58 s
+
+   Since 557f8e9 every file is read twice. For the contracts in the first table that changes
+   nothing that could be measured, because their `inputs` and `outputs` were read twice before.
+   What it costs for other documents is in limits-2026-12-26.txt.
 
    Some catalog schemas can still make the engine crash or stall, on `master` too. See
    limits-2026-12-26.txt.
 
 6. Can the tests fail?
-   mutation_audit.py plants 119 defects in the four files with these rules, one at a time, and the
+   mutation_audit.py plants 127 defects in the four files with these rules, one at a time, and the
    test named for each one notices it.

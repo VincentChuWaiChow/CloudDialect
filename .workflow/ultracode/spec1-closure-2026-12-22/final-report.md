@@ -17,7 +17,7 @@ outside.
 | 2026-12-22 to 23 | The run, its first review and one repair pass. |
 | 2026-12-24 | A second review found a bug behind task 10's tick and claims in this report that went too far. The owner decided that unresolvable references inside a contract must fail. |
 | 2026-12-25 | The owner approved batch 3.2.61 and then sent a third review, with [four findings](#third-review-2026-12-25) and [six rulings](#rulings-of-2026-12-25). It also asked to review the repairs again. The [fourth review](#fourth-review-2026-12-25) did, and found more; the [fifth](#fifth-review-2026-12-25) looked at the repairs of those. |
-| 2026-12-26 | The fifth review had led to a rewrite of the rules for catalogs. The [sixth](#sixth-review-2026-12-26) found a gap in it, which led to one more repair. Then the owner asked for [several agents](#five-more-agents-2026-12-26). |
+| 2026-12-26 | The fifth review had led to a rewrite of the rules for catalogs. The [sixth](#sixth-review-2026-12-26) found a gap in it, which led to one more repair. Then the owner asked for [several agents](#five-more-agents-2026-12-26). The last of them found another gap, which is closed too. |
 
 ## Delivered
 | Item | Result |
@@ -26,17 +26,18 @@ outside.
 | Req 6.5, identifiers | `new_document_id()` returns a version 4 UUID. A test creates 10,000 identifiers in four processes, and all of them differ. |
 | Req 8.5 | Every document schema now states that a structurally valid document never, by itself, establishes migration correctness. |
 | Req 11.1, error positions | When a document repeats a member, `byte_offset` now gives its place in the whole document. It used to count from the start of the object inside, so it was wrong for nested objects and after leading whitespace. |
+| JSON that hides JSON | A document, catalog index or catalog schema with a member named `$serde_json::private::RawValue` is refused. The JSON library would read the text of that member as JSON and put that in place of the object around it. `master` accepts such documents. |
 | NFR-1.2, TOML 1.0 | A manifest with syntax that only TOML 1.1 has is refused, whichever parser version is locked. |
 | Req 1.1, NFR-1 (partly) | `cross_validate.py` compares the recorded fixture verdicts with Python `jsonschema` (81 JSON fixtures) and `tomllib` (22 TOML files, syntax only). Eleven verdicts differ, each listed with its reason. |
 | Batch 3.2.47 | One fixture shows that structural validation of one evidence record, the embedded catalog and the static schema accessor ignore hostile catalog variables ([record](results/batch-3.2.47.json)). |
 | Batch 3.2.61 | One fixture shows that a contract with an unknown `$ref` fails and that the error names the URI ([record](results/batch-3.2.61.json)). |
 | Catalog admission | The schemas of a catalog now keep the same rules as a contract, so that a reference in an admitted catalog always means the same. On `master`, chance could decide what one meant and whether some catalogs were admitted at all. No test has found this with the current rules. |
 | No network, environment, process or file access | A test checks that the library's source names no such API. This covers what the fixture does not: the loader, semantic validation and manifest validation. Dependencies were only read. |
-| Tasks 2–12 and 15 | `mutation_audit.py` planted 250 defects, 15 of them in the TOML 1.0 rule and the others against the criteria of these tasks. Each was caught by the test named for it ([results](results/planted-defects.json)). Two kinds of criteria have none: task 4's review of format migrations is a decision, and every build shows that the crate compiles (tasks 9 and 15). |
+| Tasks 2–12 and 15 | `mutation_audit.py` planted 258 defects, 15 of them in the TOML 1.0 rule and the others against the criteria of these tasks. Each was caught by the test named for it ([results](results/planted-defects.json)). Two kinds of criteria have none: task 4's review of format migrations is a decision, and every build shows that the crate compiles (tasks 9 and 15). |
 | The five schemas | The same script deleted all 729 rules and list entries one at a time. Tests noticed 674; the other 55 are implied by a neighbouring rule. It also made 313 edits that turn a rule too generous or too strict, and tests noticed every one. |
 | Schema tests | At the baseline the schemas' own test files missed 305 of the 729 deletions, and before 2026-12-24 also 170 of the 313 looser or stricter edits. Both were counted once, by programs that were not kept. New tests damage every field of a complete document of each kind, and try values at the edge of every string rule and closed list. |
 | Comparisons that stay | `reference_cases.py` and `toml_cases.py` write random cases with the expected answers. These come from other implementations and, for rules that only this project has, from a second version of the rules in Python. 400 cases of each kind run with the tests, and one command writes more. Unit tests compare the rules for a catalog with the JSON Schema engine itself. `survey_schemas.py` shows which real schemas the validator would refuse. |
-| Coverage | 96.3% of the lines of production code run in the tests, 93.9% of its functions. One file is below 80%: `mandatory_extensions.rs`, at 76.2%. The lines it misses guard against declarations that structural validation has already refused ([results](results/coverage-2026-12-26.json)). |
+| Coverage | 96.4% of the lines of production code run in the tests, 94.4% of its functions. One file is below 80%: `mandatory_extensions.rs`, at 76.2%. The lines it misses guard against declarations that structural validation has already refused ([results](results/coverage-2026-12-26.json)). |
 
 Every fix to the library was made test first. Most of the other new tests passed at once,
 because the code was already right where they look. The planted defects show that they can
@@ -70,11 +71,11 @@ owner's decisions is how this run reads this.
 ## Checks on the final tree
 | Check | Result |
 |---|---|
-| Rust suite, `--locked --offline` | 347 tests passed, including doctests; 103 fixtures, all admitted |
+| Rust suite, `--locked --offline` | 350 tests passed, including doctests; 103 fixtures, all admitted |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` | Clean |
 | Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 35, 7, 3, 25 and 17 tests passed |
 | `cross_validate.py`; embedded-schema test of `verify-p0.py` | Passed |
-| `mutation_audit.py` | 250 of 250 defects caught; 0 of 1042 schema edits left a gap |
+| `mutation_audit.py` | 258 of 258 defects caught; 0 of 1042 schema edits left a gap |
 
 Not run: `cargo-deny`, Spec 3's `check_docs.py` (it already failed at the baseline), and
 any native or network-disabled probe. The runner, its tests and all fixtures also passed
@@ -127,7 +128,7 @@ reproduced before they were fixed.
 | Medium: one planted defect opened a real loopback connection | Fixed, test first (`2870667`). No planted defect may call a network or process interface. |
 | Low: the Python comparison accepted time offsets such as `+01:99` | Fixed, test first (`add138e`). |
 | The comparison programs were thrown away | New ones stay in the repository (`c7083ee`). |
-| The reference check is a lot of code to maintain | Still true, and more so. The check had 361 lines then, and `catalog.rs`, which it shares its rules on addresses with, had 318. Now the two and the two files split off from them have 956. In return, contracts and catalogs keep one set of rules instead of two. Blank lines, comments and tests are not counted. |
+| The reference check is a lot of code to maintain | Still true, and more so. The check had 361 lines then, and `catalog.rs`, which it shares its rules on addresses with, had 318. Now the two and the two files split off from them have 959. In return, contracts and catalogs keep one set of rules instead of two. Blank lines, comments and tests are not counted. |
 
 Four more problems came to light on the way:
 
@@ -168,7 +169,7 @@ for a wrong verdict to pass the fixture runner.
 | Four smaller faults of the reference check and its messages | Fixed, test first (`f6c02fd`), or the policy corrected (`cc76850`). |
 | The runner skipped a misspelt fixture file without a word and read files of any size | Fixed, test first (`0664700`). It now reads up to 4 MiB (`cee3f3f`). |
 | Three scripts failed on rare but valid input: the year 0, a file that is not UTF-8, a row of an array in TOML | Fixed, test first (`0bf4001`). |
-| Admission of 800 catalog schemas took 37 s in a debug build. Older than this run. | Gone with the rewrite: a release build took 3.2 s and now takes 0.014 s. |
+| Admission of 800 catalog schemas took 37 s in a debug build. Older than this run. | Gone with the rewrite: a release build took 3.4 s and now takes 0.02 s. |
 
 ### Sixth review, 2026-12-26
 Another read-only agent examined the rewrite, at `0bf4001`. A Codex comment on the same commit
@@ -214,6 +215,20 @@ its own, without network access and with a time limit. This run repeated their m
 | Strengthen the test with the engine as its judge | Nine more lines, 16,100 catalogs in place of 9,200. |
 | Look for a smaller design of the reference check | Two loaders were not needed, so 21 lines are gone (`eab0767`). A much simpler rule for catalogs is [decision 6](#decisions-for-the-owner). |
 | Compare the records of this run with the data | Nine statements were wrong, out of date or went too far, five of them in this report. All are corrected. |
+| Look for bugs in everything since the sixth review | One of high severity, described below. The policy also went too far in one sentence and left something out in another. Both are corrected. A private name of the TOML library is now a [known limit](#consequences-and-disclosures). |
+
+The bug: `serde_json`, the JSON library, treats a member with the name
+`$serde_json::private::RawValue` in a special way. It reads the text of that member as JSON and
+puts the result in place of the object around it. The rules saw the text and the engine the
+result. So a contract could still take an address of the catalog, which was the high finding of
+the third review, or refer to nothing, and any schema of a catalog could do so since the
+rewrite. Now such a file is refused, test first (`557f8e9`). Another new test compares what
+the rules and the engine see, for 10,000 random texts
+([evidence](results/req-1.3-references.txt), section 3).
+
+The same agent then tried to refute this repair and could not. It named three small points, all
+corrected (`cade5c8`, `d520121`): no test would have noticed if similar names were refused too,
+and one sentence each in the policy and in `design.md` promised slightly too much.
 
 ## What earlier versions of this report got wrong
 - Task 10 was ticked although the reported position of a repeated member was wrong.
@@ -241,6 +256,9 @@ its own, without network access and with a time limit. This run repeated their m
 - They said that chance no longer decides about a catalog. It still did after `9f699ed`, and
   for schemas of an odd shape after `f6c02fd`. The message of `f6c02fd`, "the engine finds
   exactly the addresses that were checked", was wrong too.
+- They said that a contract fails if a reference leads nowhere or an address is ambiguous, and
+  that a reference in an admitted catalog always means the same. Until `557f8e9` neither held
+  for JSON in the text of a member named `$serde_json::private::RawValue`.
 - The coverage counted the unit tests inside `src/` as production code, and some lines twice.
 - They called this run's reading of the owner's message the owner's decision.
 - They reopened task 16 for Req 11.3 but took the requirement off unit 2.7 of the
@@ -273,7 +291,7 @@ The new checks refuse 75 of 713 public schemas that `master` accepts inside a co
 them because they refer to another document
 ([survey](version-review.md#how-many-real-schemas-would-fail)).
 
-The `url` crate, which the engine already brings along, could replace 44 of the 956 lines in
+The `url` crate, which the engine already brings along, could replace 44 of the 959 lines in
 the four files. It would become a direct dependency, always in the version that the engine
 uses. This run would leave it for now.
 
@@ -326,7 +344,7 @@ hosted runner stays a poor basis for the supported profile
    documents from outside.
 6. **Make the rules for catalogs simpler?** They took three repairs, because following a
    reference can teach the engine new names. If a schema in a catalog could have no name but
-   its own address, there would be nothing to teach. In a trial, 93 of the 956 lines were gone
+   its own address, there would be nothing to teach. In a trial, 93 of 956 lines were gone
    and no reference in 50,000 random catalogs had two meanings
    ([evidence](results/smaller-rules-2026-12-26.txt)). But a catalog could then hold no schema
    with anchors, with other schemas that have an `$id`, or with a `$schema` from the same
@@ -360,6 +378,12 @@ hosted runner stays a poor basis for the supported profile
   surrogate such as `"\ud800"`, or more than 126 nested arrays makes the whole document
   `unparseable`. A catalog index with version `1.0.0+build.1` passes structural validation,
   but no snapshot can be built from it. An approval time with a lowercase `t` passes.
+- A manifest with the key `$__toml_private_datetime` in its free table `[x]` can be refused,
+  although it is valid TOML. The TOML library keeps that name for dates. `master` has this too.
+- The checks were tested with the features of `serde_json` that this crate turns on. If another
+  crate in the same program turns on `arbitrary_precision`, the rules see numbers in another
+  form. A reference to a number such as `5.5` then passes, and so does the value `1e400`. One
+  unit test fails in such a build.
 - Validation fails if a schema of the caller's catalog has a `$ref` that leads nowhere, but
   the message leaves the address out. A test on `master` requires that.
 - `cross_validate.py` needs Python 3.11 to 3.14. From 3.15 `tomllib` parses TOML 1.1, and

@@ -3,19 +3,19 @@
   "method": "All 43 test binaries, built by rustc 1.97.0 with -Cinstrument-coverage in a scratch copy of the final tree, then llvm-cov export. Production code in src/ only: unit tests are left out, and each line counts once. Doctests are not measured. The files of 2026-12-24 and 25 counted the unit tests in src/ too.",
   "totals": {
     "lines": {
-      "covered": 2113,
-      "count": 2195,
-      "percent": 96.3
+      "covered": 2120,
+      "count": 2199,
+      "percent": 96.4
     },
     "functions": {
-      "covered": 216,
-      "count": 230,
-      "percent": 93.9
+      "covered": 218,
+      "count": 231,
+      "percent": 94.4
     },
     "regions": {
-      "covered": 3357,
-      "count": 3487,
-      "percent": 96.3
+      "covered": 3372,
+      "count": 3498,
+      "percent": 96.4
     }
   },
   "percent_by_file": {
@@ -60,9 +60,9 @@
       "regions": 94.7
     },
     "schema/resources.rs": {
-      "lines": 96.8,
-      "functions": 94.2,
-      "regions": 97.3
+      "lines": 97.6,
+      "functions": 96.2,
+      "regions": 97.9
     },
     "schema/snapshot.rs": {
       "lines": 84.0,
@@ -95,7 +95,7 @@
       "regions": 87.9
     },
     "validator/fragment_references.rs": {
-      "lines": 96.8,
+      "lines": 96.6,
       "functions": 100.0,
       "regions": 98.4
     },

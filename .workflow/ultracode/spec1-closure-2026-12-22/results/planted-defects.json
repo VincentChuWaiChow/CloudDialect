@@ -1,6 +1,6 @@
 {
   "summary": {
-    "killed": 250,
+    "killed": 258,
     "survived": 0,
     "invalid": 0
   },
@@ -367,7 +367,7 @@
       "target": "catalog_loading",
       "test": "pinned_engine_compiles_all_embedded_schemas_and_validates_real_catalog_documents",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:165:67: called `Result::unwrap()` on an `Err` value: ValidatorError { document_id: None, format_version: None, category: Structural, field_path: None, description: \"Catalog index does not match its schema\", byte_offset: None }"
+      "reason": "tests/catalog_loading.rs:167:67: called `Result::unwrap()` on an `Err` value: ValidatorError { document_id: None, format_version: None, category: Structural, field_path: None, description: \"Catalog index does not match its schema\", byte_offset: None }"
     },
     {
       "task": 8,
@@ -376,7 +376,7 @@
       "target": "catalog_loading",
       "test": "normalized_builtin_aliases_and_fragment_resource_identifiers_are_rejected",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:396:9: https://json-schema.org/draft/2020%2D12/schema"
+      "reason": "tests/catalog_loading.rs:398:9: https://json-schema.org/draft/2020%2D12/schema"
     },
     {
       "task": 8,
@@ -385,7 +385,7 @@
       "target": "catalog_loading",
       "test": "unknown_uri_errors_include_exact_uri_without_prefix_or_file_fallback",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:154:9: Unresolvable catalog URI"
+      "reason": "tests/catalog_loading.rs:156:9: Unresolvable catalog URI"
     },
     {
       "task": 8,
@@ -394,7 +394,7 @@
       "target": "catalog_loading",
       "test": "unknown_uri_errors_include_exact_uri_without_prefix_or_file_fallback",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:153:38: called `Result::unwrap_err()` on an `Ok` value: Object {\"$id\": String(\"https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json\"), \"$schema\": String(\"https://json-schema.org/draft/2020-12/schema\"), \"description\": String(\"One classified claim and its declared"
+      "reason": "tests/catalog_loading.rs:155:38: called `Result::unwrap_err()` on an `Ok` value: Object {\"$id\": String(\"https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json\"), \"$schema\": String(\"https://json-schema.org/draft/2020-12/schema\"), \"description\": String(\"One classified claim and its declared"
     },
     {
       "task": 8,
@@ -403,7 +403,7 @@
       "target": "catalog_loading",
       "test": "actual_boon_adapter_returns_only_the_owned_snapshot_values",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:125:5: assertion `left == right` failed"
+      "reason": "tests/catalog_loading.rs:127:5: assertion `left == right` failed"
     },
     {
       "task": 8,
@@ -412,7 +412,7 @@
       "target": "catalog_loading",
       "test": "nested_resource_ids_cannot_shadow_a_dialect_that_the_engine_has_built_in",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:466:18: a dialect must keep its meaning inside every catalog schema: ()"
+      "reason": "tests/catalog_loading.rs:468:18: a dialect must keep its meaning inside every catalog schema: ()"
     },
     {
       "task": 8,
@@ -421,7 +421,16 @@
       "target": "catalog_loading",
       "test": "an_unreadable_or_repeated_name_cannot_hide_a_shadowing_resource_id",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:491:18: https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json: ()"
+      "reason": "tests/catalog_loading.rs:493:18: https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json: ()"
+    },
+    {
+      "task": 8,
+      "criterion": "catalog files are read as they are written",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_loading",
+      "test": "no_catalog_file_can_hide_json_in_a_member_that_serde_json_replaces",
+      "status": "killed",
+      "reason": "src/schema/resources.rs:553:66: it is JSON: Error(\"this member would hide JSON\", line: 1, column: 38)"
     },
     {
       "task": 8,
@@ -430,7 +439,7 @@
       "target": "catalog_loading",
       "test": "a_catalog_schema_keeps_the_rules_of_a_contract_field",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:506:14: {\"$defs\":{\"a\":{\"$id\":\"https://schemas.clouddialect.io/evidence-record/1.0.0/Schema.json\"}},\"$id\":\"https://schemas.example.com/support.json\"}: ()"
+      "reason": "tests/catalog_loading.rs:539:14: {\"$defs\":{\"a\":{\"$id\":\"https://schemas.clouddialect.io/evidence-record/1.0.0/Schema.json\"}},\"$id\":\"https://schemas.example.com/support.json\"}: ()"
     },
     {
       "task": 8,
@@ -439,7 +448,7 @@
       "target": "catalog_loading",
       "test": "a_catalog_schema_keeps_the_rules_of_a_contract_field",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:506:14: {\"$defs\":{\"a\":{\"$id\":\"https://json-schema.org/draft/2020%2D12/schema\"}},\"$id\":\"https://schemas.example.com/support.json\"}: ()"
+      "reason": "tests/catalog_loading.rs:539:14: {\"$defs\":{\"a\":{\"$id\":\"https://json-schema.org/draft/2020%2D12/schema\"}},\"$id\":\"https://schemas.example.com/support.json\"}: ()"
     },
     {
       "task": 8,
@@ -448,7 +457,7 @@
       "target": "catalog_loading",
       "test": "a_catalog_schema_keeps_the_rules_of_a_contract_field",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:506:14: {\"$defs\":{\"a\":{\"$id\":\"https://schemas.clouddialect.io/evidence-record/1.0.0/Schema.json\"}},\"$id\":\"https://schemas.example.com/support.json\"}: ()"
+      "reason": "tests/catalog_loading.rs:539:14: {\"$defs\":{\"a\":{\"$id\":\"https://schemas.clouddialect.io/evidence-record/1.0.0/Schema.json\"}},\"$id\":\"https://schemas.example.com/support.json\"}: ()"
     },
     {
       "task": 8,
@@ -457,7 +466,7 @@
       "target": "catalog_loading",
       "test": "a_catalog_schema_keeps_the_rules_of_a_contract_field",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:508:9: ValidatorError { document_id: None, format_version: None, category: Structural, field_path: None, description: \"A catalog schema has no clear resource identity: \\\"https://schemas.clouddialect.io/evidence-record/1.0.0/Schema.json\\\" belongs to the bundled catalog or a b"
+      "reason": "tests/catalog_loading.rs:541:9: ValidatorError { document_id: None, format_version: None, category: Structural, field_path: None, description: \"A catalog schema has no clear resource identity: \\\"https://schemas.clouddialect.io/evidence-record/1.0.0/Schema.json\\\" belongs to the bundled catalog or a b"
     },
     {
       "task": 8,
@@ -466,7 +475,7 @@
       "target": "catalog_loading",
       "test": "a_catalog_schema_keeps_the_rules_of_a_contract_field",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:508:9: ValidatorError { document_id: None, format_version: None, category: Structural, field_path: None, description: \"Catalog schema https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json has no clear resource identity: \\\"https://schemas.clouddialect.io/behav"
+      "reason": "tests/catalog_loading.rs:541:9: ValidatorError { document_id: None, format_version: None, category: Structural, field_path: None, description: \"Catalog schema https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json has no clear resource identity: \\\"https://schemas.clouddialect.io/behav"
     },
     {
       "task": 8,
@@ -475,7 +484,7 @@
       "target": "catalog_loading",
       "test": "a_draft_4_schema_gives_its_addresses_with_id",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:576:9: http://json-schema.org/draft-04/schema"
+      "reason": "tests/catalog_loading.rs:609:9: http://json-schema.org/draft-04/schema"
     },
     {
       "task": 8,
@@ -484,7 +493,7 @@
       "target": "catalog_loading",
       "test": "a_draft_4_schema_gives_its_addresses_with_id",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:576:9: https://example.com/custom"
+      "reason": "tests/catalog_loading.rs:609:9: https://example.com/custom"
     },
     {
       "task": 8,
@@ -493,7 +502,7 @@
       "target": "catalog_loading",
       "test": "a_draft_4_schema_gives_its_addresses_with_id",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:576:9: https://example.com/further"
+      "reason": "tests/catalog_loading.rs:609:9: https://example.com/further"
     },
     {
       "task": 8,
@@ -502,7 +511,7 @@
       "target": "catalog_loading",
       "test": "a_draft_4_schema_gives_its_addresses_with_id",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:577:9: http://json-schema.org/draft-04/schema"
+      "reason": "tests/catalog_loading.rs:610:9: http://json-schema.org/draft-04/schema"
     },
     {
       "task": 8,
@@ -511,7 +520,7 @@
       "target": "catalog_loading",
       "test": "a_draft_4_schema_gives_its_addresses_with_id",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:577:9: http://json-schema.org/draft-04/schema#/"
+      "reason": "tests/catalog_loading.rs:610:9: http://json-schema.org/draft-04/schema#/"
     },
     {
       "task": 8,
@@ -520,7 +529,7 @@
       "target": "catalog_loading",
       "test": "a_draft_4_schema_gives_its_addresses_with_id",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:581:9: urn:unlisted"
+      "reason": "tests/catalog_loading.rs:614:9: urn:unlisted"
     },
     {
       "task": 8,
@@ -529,7 +538,7 @@
       "target": "catalog_loading",
       "test": "a_draft_4_schema_gives_its_addresses_with_id",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:589:9: HTTPS://example.com/custom"
+      "reason": "tests/catalog_loading.rs:622:9: HTTPS://example.com/custom"
     },
     {
       "task": 8,
@@ -538,7 +547,7 @@
       "target": "catalog_loading",
       "test": "a_draft_4_schema_gives_its_addresses_with_id",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:593:5: assertion failed: with_support(&[(HOME, &twice)]).is_err()"
+      "reason": "tests/catalog_loading.rs:626:5: assertion failed: with_support(&[(HOME, &twice)]).is_err()"
     },
     {
       "task": 8,
@@ -547,7 +556,7 @@
       "target": "catalog_loading",
       "test": "a_catalog_schema_names_its_draft_in_at_most_16_steps",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:800:9: 17: Catalog schema https://schemas.example.com/support.json has no clear resource identity: \"urn:clouddialect:test:support\" belongs to the bundled catalog or a built-in JSON Schema dialect, in this or in another spelling"
+      "reason": "tests/catalog_loading.rs:833:9: 17: Catalog schema https://schemas.example.com/support.json has no clear resource identity: \"urn:clouddialect:test:support\" belongs to the bundled catalog or a built-in JSON Schema dialect, in this or in another spelling"
     },
     {
       "task": 8,
@@ -556,7 +565,7 @@
       "target": "catalog_loading",
       "test": "a_catalog_schema_names_its_draft_in_at_most_16_steps",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:792:9: assertion `left == right` failed: 16"
+      "reason": "tests/catalog_loading.rs:825:9: assertion `left == right` failed: 16"
     },
     {
       "task": 8,
@@ -565,7 +574,7 @@
       "target": "catalog_loading",
       "test": "a_catalog_schema_has_the_address_of_the_index",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:866:9: http://json-schema.org/draft-04/schema id"
+      "reason": "tests/catalog_loading.rs:899:9: http://json-schema.org/draft-04/schema id"
     },
     {
       "task": 8,
@@ -574,7 +583,7 @@
       "target": "catalog_loading",
       "test": "a_catalog_schema_has_the_address_of_the_index",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:876:13: http://json-schema.org/draft-04/schema id https://schemas.example.com/support.json#a"
+      "reason": "tests/catalog_loading.rs:909:13: http://json-schema.org/draft-04/schema id https://schemas.example.com/support.json#a"
     },
     {
       "task": 8,
@@ -583,7 +592,7 @@
       "target": "catalog_loading",
       "test": "a_catalog_schema_has_the_address_of_the_index",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:887:9: assertion `left == right` failed: 513"
+      "reason": "tests/catalog_loading.rs:920:9: assertion `left == right` failed: 513"
     },
     {
       "task": 8,
@@ -592,7 +601,7 @@
       "target": "catalog_loading",
       "test": "an_anchor_in_a_catalog_schema_has_a_form_that_its_own_draft_knows",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:843:13: assertion `left == right` failed: {\"$schema\":\"http://json-schema.org/draft-04/schema\",\"not\":{\"$anchor\":\"a\"}}: Ok(())"
+      "reason": "tests/catalog_loading.rs:876:13: assertion `left == right` failed: {\"$schema\":\"http://json-schema.org/draft-04/schema\",\"not\":{\"$anchor\":\"a\"}}: Ok(())"
     },
     {
       "task": 8,
@@ -601,7 +610,7 @@
       "target": "catalog_loading",
       "test": "an_anchor_in_a_catalog_schema_has_a_form_that_its_own_draft_knows",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:843:13: assertion `left == right` failed: {\"$schema\":\"http://json-schema.org/draft/2019-09/schema\",\"not\":{\"$dynamicAnchor\":\"a\"}}: Ok(())"
+      "reason": "tests/catalog_loading.rs:876:13: assertion `left == right` failed: {\"$schema\":\"http://json-schema.org/draft/2019-09/schema\",\"not\":{\"$dynamicAnchor\":\"a\"}}: Ok(())"
     },
     {
       "task": 8,
@@ -610,7 +619,7 @@
       "target": "catalog_loading",
       "test": "an_anchor_in_a_catalog_schema_has_a_form_that_its_own_draft_knows",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:843:13: assertion `left == right` failed: {\"$schema\":\"http://json-schema.org/draft/2019-09/schema\",\"not\":{\"$id\":\"#a\"}}: Ok(())"
+      "reason": "tests/catalog_loading.rs:876:13: assertion `left == right` failed: {\"$schema\":\"http://json-schema.org/draft/2019-09/schema\",\"not\":{\"$id\":\"#a\"}}: Ok(())"
     },
     {
       "task": 8,
@@ -619,7 +628,7 @@
       "target": "catalog_loading",
       "test": "no_value_in_a_catalog_schema_only_looks_like_a_schema_to_a_json_pointer",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:755:9: assertion `left == right` failed: {\"$defs\":[{}]}"
+      "reason": "tests/catalog_loading.rs:788:9: assertion `left == right` failed: {\"$defs\":[{}]}"
     },
     {
       "task": 8,
@@ -628,7 +637,7 @@
       "target": "catalog_loading",
       "test": "no_value_in_a_catalog_schema_only_looks_like_a_schema_to_a_json_pointer",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:755:9: assertion `left == right` failed: {\"$defs\":[]}"
+      "reason": "tests/catalog_loading.rs:788:9: assertion `left == right` failed: {\"$defs\":[]}"
     },
     {
       "task": 8,
@@ -637,7 +646,7 @@
       "target": "catalog_loading",
       "test": "no_value_in_a_catalog_schema_only_looks_like_a_schema_to_a_json_pointer",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:728:23: called `Result::unwrap_err()` on an `Ok` value: ()"
+      "reason": "tests/catalog_loading.rs:761:23: called `Result::unwrap_err()` on an `Ok` value: ()"
     },
     {
       "task": 8,
@@ -646,7 +655,7 @@
       "target": "catalog_loading",
       "test": "no_value_in_a_catalog_schema_only_looks_like_a_schema_to_a_json_pointer",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:755:9: assertion `left == right` failed: {\"allOf\":{\"0\":{}}}"
+      "reason": "tests/catalog_loading.rs:788:9: assertion `left == right` failed: {\"allOf\":{\"0\":{}}}"
     },
     {
       "task": 8,
@@ -655,7 +664,7 @@
       "target": "catalog_loading",
       "test": "no_value_in_a_catalog_schema_only_looks_like_a_schema_to_a_json_pointer",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:755:9: assertion `left == right` failed: {\"allOf\":{\"+1\":{},\"-\":{},\"01\":{},\"a\":{}}}"
+      "reason": "tests/catalog_loading.rs:788:9: assertion `left == right` failed: {\"allOf\":{\"+1\":{},\"-\":{},\"01\":{},\"a\":{}}}"
     },
     {
       "task": 8,
@@ -664,7 +673,7 @@
       "target": "catalog_loading",
       "test": "no_value_in_a_catalog_schema_only_looks_like_a_schema_to_a_json_pointer",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:759:5: assertion failed: with_support(&[(HOME, twice)]).is_err()"
+      "reason": "tests/catalog_loading.rs:792:5: assertion failed: with_support(&[(HOME, twice)]).is_err()"
     },
     {
       "task": 8,
@@ -673,7 +682,7 @@
       "target": "catalog_loading",
       "test": "a_name_in_a_catalog_schema_stands_where_its_own_draft_reads_it",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:627:13: Ok(())"
+      "reason": "tests/catalog_loading.rs:660:13: Ok(())"
     },
     {
       "task": 8,
@@ -682,7 +691,7 @@
       "target": "catalog_loading",
       "test": "a_name_in_a_catalog_schema_stands_where_its_own_draft_reads_it",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:627:13: Ok(())"
+      "reason": "tests/catalog_loading.rs:660:13: Ok(())"
     },
     {
       "task": 8,
@@ -691,7 +700,7 @@
       "target": "catalog_loading",
       "test": "a_name_in_a_catalog_schema_stands_where_its_own_draft_reads_it",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:627:13: Ok(())"
+      "reason": "tests/catalog_loading.rs:660:13: Ok(())"
     },
     {
       "task": 8,
@@ -700,7 +709,7 @@
       "target": "catalog_loading",
       "test": "a_name_in_a_catalog_schema_stands_where_its_own_draft_reads_it",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:634:13: assertion `left == right` failed: draft-04 {\"$ref\":\"#\",\"id\":\"a\"}"
+      "reason": "tests/catalog_loading.rs:667:13: assertion `left == right` failed: draft-04 {\"$ref\":\"#\",\"id\":\"a\"}"
     },
     {
       "task": 8,
@@ -709,7 +718,7 @@
       "target": "catalog_loading",
       "test": "a_name_in_a_catalog_schema_stands_where_its_own_draft_reads_it",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:634:13: assertion `left == right` failed: draft/2019-09 {\"$id\":\"a\",\"$ref\":\"#\"}"
+      "reason": "tests/catalog_loading.rs:667:13: assertion `left == right` failed: draft/2019-09 {\"$id\":\"a\",\"$ref\":\"#\"}"
     },
     {
       "task": 8,
@@ -718,7 +727,7 @@
       "target": "catalog_loading",
       "test": "a_name_in_a_catalog_schema_stands_where_its_own_draft_reads_it",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:627:13: Ok(())"
+      "reason": "tests/catalog_loading.rs:660:13: Ok(())"
     },
     {
       "task": 8,
@@ -727,7 +736,7 @@
       "target": "catalog_loading",
       "test": "a_name_in_a_catalog_schema_stands_where_its_own_draft_reads_it",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:627:13: Ok(())"
+      "reason": "tests/catalog_loading.rs:660:13: Ok(())"
     },
     {
       "task": 8,
@@ -736,7 +745,7 @@
       "target": "catalog_loading",
       "test": "a_name_in_a_catalog_schema_stands_where_its_own_draft_reads_it",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:627:13: Ok(())"
+      "reason": "tests/catalog_loading.rs:660:13: Ok(())"
     },
     {
       "task": 8,
@@ -745,7 +754,7 @@
       "target": "catalog_loading",
       "test": "a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:676:64: called `Result::unwrap_err()` on an `Ok` value: ()"
+      "reason": "tests/catalog_loading.rs:709:64: called `Result::unwrap_err()` on an `Ok` value: ()"
     },
     {
       "task": 8,
@@ -754,7 +763,7 @@
       "target": "catalog_loading",
       "test": "a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:676:64: called `Result::unwrap_err()` on an `Ok` value: ()"
+      "reason": "tests/catalog_loading.rs:709:64: called `Result::unwrap_err()` on an `Ok` value: ()"
     },
     {
       "task": 8,
@@ -763,7 +772,7 @@
       "target": "catalog_loading",
       "test": "a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:690:35: called `Result::unwrap()` on an `Err` value: \"Catalog schema https://schemas.example.com/support.json has no clear resource identity: \\\"#/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/n"
+      "reason": "tests/catalog_loading.rs:723:35: called `Result::unwrap()` on an `Err` value: \"Catalog schema https://schemas.example.com/support.json has no clear resource identity: \\\"#/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/not/n"
     },
     {
       "task": 8,
@@ -772,7 +781,7 @@
       "target": "catalog_loading",
       "test": "a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:676:64: called `Result::unwrap_err()` on an `Ok` value: ()"
+      "reason": "tests/catalog_loading.rs:709:64: called `Result::unwrap_err()` on an `Ok` value: ()"
     },
     {
       "task": 8,
@@ -781,7 +790,7 @@
       "target": "catalog_loading",
       "test": "library_code_names_no_network_environment_process_or_file_api",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:330:13: crates/clouddialect-contracts/src/schema/loader.rs names net"
+      "reason": "tests/catalog_loading.rs:332:13: crates/clouddialect-contracts/src/schema/loader.rs names net"
     },
     {
       "task": 8,
@@ -790,88 +799,7 @@
       "target": "catalog_loading",
       "test": "library_code_names_no_network_environment_process_or_file_api",
       "status": "killed",
-      "reason": "tests/catalog_loading.rs:330:13: crates/clouddialect-contracts/src/validator/semantic.rs names env"
-    },
-    {
-      "task": 8,
-      "criterion": "manifest validation ignores the environment",
-      "file": "crates/clouddialect-contracts/src/manifest/validator.rs",
-      "target": "catalog_loading",
-      "test": "library_code_names_no_network_environment_process_or_file_api",
-      "status": "killed",
-      "reason": "tests/catalog_loading.rs:330:13: crates/clouddialect-contracts/src/manifest/validator.rs names env"
-    },
-    {
-      "task": 8,
-      "criterion": "formats are asserted",
-      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
-      "target": "structural_validation",
-      "test": "schema_formats_are_assertions_not_only_annotations",
-      "status": "killed",
-      "reason": "tests/structural_validation.rs:513:5: assertion `left == right` failed"
-    },
-    {
-      "task": 8,
-      "criterion": "one URI for two files fails",
-      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
-      "target": "catalog_index",
-      "test": "exact_uri_uniqueness_and_path_aliasing_span_both_lists",
-      "status": "killed",
-      "reason": "tests/catalog_index.rs:107:9: assertion failed: admit(&duplicate, &material).is_err()"
-    },
-    {
-      "task": 8,
-      "criterion": "two URIs for one file fail",
-      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
-      "target": "catalog_index",
-      "test": "exact_uri_uniqueness_and_path_aliasing_span_both_lists",
-      "status": "killed",
-      "reason": "tests/catalog_index.rs:114:5: assertion failed: admit(&aliased, &material).is_err()"
-    },
-    {
-      "task": 8,
-      "criterion": "a respelled URI for another file fails",
-      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
-      "target": "catalog_index",
-      "test": "another_spelling_of_an_address_is_no_other_address",
-      "status": "killed",
-      "reason": "tests/catalog_index.rs:140:9: https://example.test/One"
-    },
-    {
-      "task": 8,
-      "criterion": "schema at another path fails",
-      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
-      "target": "catalog_index",
-      "test": "application_identity_kind_version_and_directory_must_agree",
-      "status": "killed",
-      "reason": "tests/catalog_index.rs:201:9: catalog_path"
-    },
-    {
-      "task": 8,
-      "criterion": "path traversal fails",
-      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
-      "target": "catalog_index",
-      "test": "noncanonical_paths_and_reserved_index_material_are_rejected",
-      "status": "killed",
-      "reason": "tests/catalog_index.rs:181:9: ../outside.json"
-    },
-    {
-      "task": 8,
-      "criterion": "NUL in a path fails",
-      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
-      "target": "catalog_index",
-      "test": "noncanonical_paths_and_reserved_index_material_are_rejected",
-      "status": "killed",
-      "reason": "tests/catalog_index.rs:181:9: support/\u0000schema.json"
-    },
-    {
-      "task": 8,
-      "criterion": "index error has its position",
-      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
-      "target": "catalog_index",
-      "test": "malformed_and_shape_invalid_index_bytes_are_rejected",
-      "status": "killed",
-      "reason": "tests/catalog_index.rs:67:5: assertion `left == right` failed"
+      "reason": "tests/catalog_loading.rs:332:13: crates/clouddialect-contracts/src/validator/semantic.rs names env"
     },
     {
       "task": 8,
@@ -938,6 +866,78 @@
     },
     {
       "task": 8,
+      "criterion": "formats are asserted",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "structural_validation",
+      "test": "schema_formats_are_assertions_not_only_annotations",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:561:5: assertion `left == right` failed"
+    },
+    {
+      "task": 8,
+      "criterion": "one URI for two files fails",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "exact_uri_uniqueness_and_path_aliasing_span_both_lists",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:107:9: assertion failed: admit(&duplicate, &material).is_err()"
+    },
+    {
+      "task": 8,
+      "criterion": "two URIs for one file fail",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "exact_uri_uniqueness_and_path_aliasing_span_both_lists",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:114:5: assertion failed: admit(&aliased, &material).is_err()"
+    },
+    {
+      "task": 8,
+      "criterion": "a respelled URI for another file fails",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "another_spelling_of_an_address_is_no_other_address",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:140:9: https://example.test/One"
+    },
+    {
+      "task": 8,
+      "criterion": "schema at another path fails",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "application_identity_kind_version_and_directory_must_agree",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:201:9: catalog_path"
+    },
+    {
+      "task": 8,
+      "criterion": "path traversal fails",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "noncanonical_paths_and_reserved_index_material_are_rejected",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:181:9: ../outside.json"
+    },
+    {
+      "task": 8,
+      "criterion": "NUL in a path fails",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "noncanonical_paths_and_reserved_index_material_are_rejected",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:181:9: support/\u0000schema.json"
+    },
+    {
+      "task": 8,
+      "criterion": "index error has its position",
+      "file": "crates/clouddialect-contracts/src/schema/catalog.rs",
+      "target": "catalog_index",
+      "test": "malformed_and_shape_invalid_index_bytes_are_rejected",
+      "status": "killed",
+      "reason": "tests/catalog_index.rs:67:5: assertion `left == right` failed"
+    },
+    {
+      "task": 8,
       "criterion": "embedded catalog ignores the environment",
       "file": "crates/clouddialect-contracts/src/schema/embedded.rs",
       "target": "conformance",
@@ -953,6 +953,15 @@
       "test": "integration/catalog/snapshot-environment-immunity",
       "status": "killed",
       "reason": "fixture validator exit status: 1: crates/clouddialect-contracts/fixtures/integration/catalog/snapshot-environment-immunity: static accessor differs from the repository catalog: https://schemas.clouddialect.io/behavioral-contract/1.0.0/schema.json"
+    },
+    {
+      "task": 8,
+      "criterion": "manifest validation ignores the environment",
+      "file": "crates/clouddialect-contracts/src/manifest/validator.rs",
+      "target": "catalog_loading",
+      "test": "library_code_names_no_network_environment_process_or_file_api",
+      "status": "killed",
+      "reason": "tests/catalog_loading.rs:332:13: crates/clouddialect-contracts/src/manifest/validator.rs names env"
     },
     {
       "task": 8,
@@ -988,7 +997,7 @@
       "target": "document_identifiers",
       "test": "a_new_identifier_is_valid_in_every_kind_of_document_that_has_one",
       "status": "killed",
-      "reason": "tests/document_identifiers.rs:74:9: assertion `left == right` failed: BehavioralContract: [ValidatorError { document_id: Some(\"BA9A418A-FEDE-40AE-B404-E0D4908A5379\"), format_version: Some(\"1.0.0\"), category: Structural, field_path: Some(\"id\"), description: \"Field does not match the required grammar\""
+      "reason": "tests/document_identifiers.rs:74:9: assertion `left == right` failed: BehavioralContract: [ValidatorError { document_id: Some(\"2CC3FE66-AB82-4FBC-ABF5-B3A5AFBAA8F6\"), format_version: Some(\"1.0.0\"), category: Structural, field_path: Some(\"id\"), description: \"Field does not match the required grammar\""
     },
     {
       "task": 9,
@@ -1055,6 +1064,15 @@
     },
     {
       "task": 10,
+      "criterion": "a name that hides JSON makes the two readings differ",
+      "file": "crates/clouddialect-contracts/src/schema/resources.rs",
+      "target": "lib",
+      "test": "the_engine_reads_what_the_rules_have_seen",
+      "status": "killed",
+      "reason": "src/schema/resources/tests.rs:424:17: {\"$serde_json::private::Number\":{},\"a\":{},\"\\u0024serde_json::private::RawValue\":\"1\"}"
+    },
+    {
+      "task": 10,
       "criterion": "valid document passes",
       "file": "crates/clouddialect-contracts/src/validator/structural.rs",
       "target": "structural_validation",
@@ -1097,6 +1115,51 @@
       "test": "malformed_json_reports_bounded_approximate_offsets_and_scalars_fail_structurally",
       "status": "killed",
       "reason": "tests/structural_validation.rs:424:9: offset 0, failure at 43"
+    },
+    {
+      "task": 10,
+      "criterion": "a member that hides JSON fails",
+      "file": "crates/clouddialect-contracts/src/schema/resources.rs",
+      "target": "structural_validation",
+      "test": "no_document_can_hide_json_in_a_member_that_serde_json_replaces",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:470:17: assertion `left == right` failed: BehavioralContract: {\"\\u0024serde_json::private::RawValue\":\"{\\\"format_version\\\":\\\"1.0.0\\\",\\\"id\\\":\\\"550e8400-e29b-41d4-a716-446655440000\\\",\\\"inputs\\\":{},\\\"obligations\\\":[{\\\"behavioral_fidelity\\\":\\\"unknown\\\",\\\"obligation_id\\\":\\\"o"
+    },
+    {
+      "task": 10,
+      "criterion": "it fails behind another member too",
+      "file": "crates/clouddialect-contracts/src/schema/resources.rs",
+      "target": "structural_validation",
+      "test": "no_document_can_hide_json_in_a_member_that_serde_json_replaces",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:470:17: assertion `left == right` failed: BehavioralContract: {\"acme:custom\":{\"$\":1,\"\\u0024serde_json::private::RawValue\":\"1\"},\"format_version\":\"1.0.0\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"inputs\":{},\"obligations\":[{\"behavioral_fidelity\":\"unknown\",\"obligation_i"
+    },
+    {
+      "task": 10,
+      "criterion": "the error is at its name",
+      "file": "crates/clouddialect-contracts/src/schema/resources.rs",
+      "target": "structural_validation",
+      "test": "no_document_can_hide_json_in_a_member_that_serde_json_replaces",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:474:17: assertion `left == right` failed: {\"\\u0024serde_json::private::RawValue\":\"{\\\"format_version\\\":\\\"1.0.0\\\",\\\"id\\\":\\\"550e8400-e29b-41d4-a716-446655440000\\\",\\\"inputs\\\":{},\\\"obligations\\\":[{\\\"behavioral_fidelity\\\":\\\"unknown\\\",\\\"obligation_id\\\":\\\"o1\\\",\\\"unresolved_ass"
+    },
+    {
+      "task": 10,
+      "criterion": "a longer name is an ordinary one",
+      "file": "crates/clouddialect-contracts/src/schema/resources.rs",
+      "target": "structural_validation",
+      "test": "no_document_can_hide_json_in_a_member_that_serde_json_replaces",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:485:13: assertion `left == right` failed: BehavioralContract: {\"acme:custom\":[{\"$serde_json::private::RawValues\":\"1\"}],\"format_version\":\"1.0.0\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"inputs\":{},\"obligations\":[{\"behavioral_fidelity\":\"unknown\",\"obligation_id\":\"o1\","
+    },
+    {
+      "task": 10,
+      "criterion": "the case of its letters counts",
+      "file": "crates/clouddialect-contracts/src/schema/resources.rs",
+      "target": "structural_validation",
+      "test": "no_document_can_hide_json_in_a_member_that_serde_json_replaces",
+      "status": "killed",
+      "reason": "tests/structural_validation.rs:485:13: assertion `left == right` failed: BehavioralContract: {\"acme:custom\":[{\"$serde_json::private::rawvalue\":\"1\"}],\"format_version\":\"1.0.0\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"inputs\":{},\"obligations\":[{\"behavioral_fidelity\":\"unknown\",\"obligation_id\":\"o1\",\""
     },
     {
       "task": 10,
@@ -1249,7 +1312,7 @@
       "target": "fragment_references",
       "test": "a_reference_that_leads_nowhere_is_rejected_by_name",
       "status": "killed",
-      "reason": "src/validator/fragment_references.rs:98:24: a catalog with a problem is not admitted: \"\\\"https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json\\\" is not its address in the index\""
+      "reason": "src/validator/fragment_references.rs:89:24: a catalog with a problem is not admitted: \"\\\"https://schemas.clouddialect.io/evidence-record/1.0.0/schema.json\\\" is not its address in the index\""
     },
     {
       "task": 10,
@@ -1802,6 +1865,15 @@
     },
     {
       "task": 10,
+      "criterion": "the last copy of a repeated member counts",
+      "file": "crates/clouddialect-contracts/src/schema/resources.rs",
+      "target": "lib",
+      "test": "the_engine_reads_what_the_rules_have_seen",
+      "status": "killed",
+      "reason": "src/schema/resources/tests.rs:424:17: [{\"\":[{\"$serde_json::private::Number\":{\"\\u0061\":0},\"\":[1.5,\"{}\"],\"$id\":[]},null],\"\":{}},[null]]"
+    },
+    {
+      "task": 10,
       "criterion": "contract references are checked",
       "file": "crates/clouddialect-contracts/src/validator/structural.rs",
       "target": "manifest_semantic",
@@ -1834,7 +1906,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"if\":{\"required\":[\"future\"]},\"then\":{\"required\":[\"absent\"]}}"
+      "reason": "tests/structural_validation.rs:641:9: assertion `left == right` failed: {\"if\":{\"required\":[\"future\"]},\"then\":{\"required\":[\"absent\"]}}"
     },
     {
       "task": 11,
@@ -1843,7 +1915,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"anyOf\":[{\"properties\":{\"future\":{\"type\":\"integer\"}}}]}"
+      "reason": "tests/structural_validation.rs:641:9: assertion `left == right` failed: {\"anyOf\":[{\"properties\":{\"future\":{\"type\":\"integer\"}}}]}"
     },
     {
       "task": 11,
@@ -1852,7 +1924,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"oneOf\":[{\"properties\":{\"future\":{\"type\":\"integer\"}}}]}"
+      "reason": "tests/structural_validation.rs:641:9: assertion `left == right` failed: {\"oneOf\":[{\"properties\":{\"future\":{\"type\":\"integer\"}}}]}"
     },
     {
       "task": 11,
@@ -1861,7 +1933,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"dependentSchemas\":{\"extensions\":{\"properties\":{\"future\":{\"type\":\"integer\"}}}}}"
+      "reason": "tests/structural_validation.rs:641:9: assertion `left == right` failed: {\"dependentSchemas\":{\"extensions\":{\"properties\":{\"future\":{\"type\":\"integer\"}}}}}"
     },
     {
       "task": 11,
@@ -1870,7 +1942,16 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"propertyNames\":{\"not\":{\"const\":\"future\"}}}"
+      "reason": "tests/structural_validation.rs:641:9: assertion `left == right` failed: {\"propertyNames\":{\"not\":{\"const\":\"future\"}}}"
+    },
+    {
+      "task": 11,
+      "criterion": "no partial output after unsupported MAJOR",
+      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
+      "target": "extension_validation",
+      "test": "reserved_warnings_coexist_with_minor_warning_without_promoting_failures",
+      "status": "killed",
+      "reason": "tests/extension_validation.rs:143:5: assertion failed: r.warnings.is_empty()"
     },
     {
       "task": 11,
@@ -1879,7 +1960,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"unevaluatedProperties\":{\"type\":\"integer\"}}"
+      "reason": "tests/structural_validation.rs:641:9: assertion `left == right` failed: {\"unevaluatedProperties\":{\"type\":\"integer\"}}"
     },
     {
       "task": 11,
@@ -1888,7 +1969,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"if\":{\"required\":[\"future\"]},\"then\":{\"required\":[\"absent\"]}}"
+      "reason": "tests/structural_validation.rs:641:9: assertion `left == right` failed: {\"if\":{\"required\":[\"future\"]},\"then\":{\"required\":[\"absent\"]}}"
     },
     {
       "task": 11,
@@ -1897,7 +1978,7 @@
       "target": "structural_validation",
       "test": "every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check",
       "status": "killed",
-      "reason": "tests/structural_validation.rs:593:9: assertion `left == right` failed: {\"$defs\":{\"extra\":{\"$dynamicAnchor\":\"extra\",\"properties\":{\"future\":{\"type\":\"integer\"}}}},\"$dynamicRef\":\"#extra\"}"
+      "reason": "tests/structural_validation.rs:641:9: assertion `left == right` failed: {\"$defs\":{\"extra\":{\"$dynamicAnchor\":\"extra\",\"properties\":{\"future\":{\"type\":\"integer\"}}}},\"$dynamicRef\":\"#extra\"}"
     },
     {
       "task": 11,
@@ -1916,15 +1997,6 @@
       "test": "actual_production_dispatch_enforces_every_version_disposition",
       "status": "killed",
       "reason": "tests/structural_validation.rs:244:13: assertion failed: e.description.contains(declared)"
-    },
-    {
-      "task": 11,
-      "criterion": "no partial output after unsupported MAJOR",
-      "file": "crates/clouddialect-contracts/src/validator/structural.rs",
-      "target": "extension_validation",
-      "test": "reserved_warnings_coexist_with_minor_warning_without_promoting_failures",
-      "status": "killed",
-      "reason": "tests/extension_validation.rs:143:5: assertion failed: r.warnings.is_empty()"
     },
     {
       "task": 11,
