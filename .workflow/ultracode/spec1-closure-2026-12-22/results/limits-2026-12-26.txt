@@ -8,7 +8,8 @@ each document can be rebuilt from its description.
 
    Memory. Every error holds a copy of the document's `id` and `format_version`, however long they
    are, and nothing limits the number of errors. If one of the two is long, memory grows with the
-   square of the size. Release build:
+   square of the size. This run knew this since 2026-12-24 (open-points-2026-12-24.txt), but not
+   how far it goes. Release build:
 
    document                                                    size       errors      memory
    evidence record, one half is its `id`, the other half       0.1 MB      25,003     1.2 GB

@@ -44,7 +44,7 @@
     "a limit on the memory that an invalid document can take",
     "simpler rules for the schemas of a catalog"
   ],
-  "dispatch_note": "Both limits are those of the plan. What went beyond them followed requests. On 2026-12-24 the owner asked for a review by other agents (three agents). The review that the owner passed on on 2026-12-25 asked to review its repairs again (two agents, then one for the repairs of those, then one for the next repair and its follow-up). On 2026-12-26 the owner asked for several agents (five). Repairs count one pass after each review and one after the follow-up.",
+  "dispatch_note": "Both limits are those of the plan. What went beyond them followed requests. On 2026-12-24 the owner asked for a review by other agents (three agents). The review that the owner passed on on 2026-12-25 asked to review its repairs again (two agents, then one for the repairs of those, then one for the next repair, which was sent out a second time for the follow-up). On 2026-12-26 the owner asked for several agents (five). A second task for the same agent counts as a dispatch. Repairs count one pass after each review and one after the follow-up.",
   "repairs_reviewed_independently": false,
   "implementation_plan_units_closed": [
     "2.6"

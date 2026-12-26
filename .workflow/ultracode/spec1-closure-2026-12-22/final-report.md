@@ -30,7 +30,7 @@ outside.
 | Req 1.1, NFR-1 (partly) | `cross_validate.py` compares the recorded fixture verdicts with Python `jsonschema` (81 JSON fixtures) and `tomllib` (22 TOML files, syntax only). Eleven verdicts differ, each listed with its reason. |
 | Batch 3.2.47 | One fixture shows that structural validation of one evidence record, the embedded catalog and the static schema accessor ignore hostile catalog variables ([record](results/batch-3.2.47.json)). |
 | Batch 3.2.61 | One fixture shows that a contract with an unknown `$ref` fails and that the error names the URI ([record](results/batch-3.2.61.json)). |
-| Catalog admission | The schemas of a catalog now keep the same rules as a contract, so a reference in an admitted catalog always means the same. On `master`, chance could decide what one meant and whether some catalogs were admitted at all. |
+| Catalog admission | The schemas of a catalog now keep the same rules as a contract, so that a reference in an admitted catalog always means the same. On `master`, chance could decide what one meant and whether some catalogs were admitted at all. No test has found this with the current rules. |
 | No network, environment, process or file access | A test checks that the library's source names no such API. This covers what the fixture does not: the loader, semantic validation and manifest validation. Dependencies were only read. |
 | Tasks 2–12 and 15 | `mutation_audit.py` planted 250 defects, 15 of them in the TOML 1.0 rule and the others against the criteria of these tasks. Each was caught by the test named for it ([results](results/planted-defects.json)). Two kinds of criteria have none: task 4's review of format migrations is a decision, and every build shows that the crate compiles (tasks 9 and 15). |
 | The five schemas | The same script deleted all 729 rules and list entries one at a time. Tests noticed 674; the other 55 are implied by a neighbouring rule. It also made 313 edits that turn a rule too generous or too strict, and tests noticed every one. |
@@ -78,7 +78,8 @@ owner's decisions is how this run reads this.
 
 Not run: `cargo-deny`, Spec 3's `check_docs.py` (it already failed at the baseline), and
 any native or network-disabled probe. The runner, its tests and all fixtures also passed
-as a Windows build under Wine; nothing ran on Windows itself.
+as a Windows build under Wine ([record](results/batch-3.2.47-runner.txt)); nothing ran on
+Windows itself.
 
 ## Independent reviews
 ### First review, 2026-12-22 to 23
@@ -212,6 +213,7 @@ its own, without network access and with a time limit. This run repeated their m
 | Measure what can crash or stall the validator | With the bundled schemas, no nested document can end the process. But an invalid one of 200 KB can take 4.8 GB of memory, on `master` too. This is [decision 5](#decisions-for-the-owner). |
 | Strengthen the test with the engine as its judge | Nine more lines, 16,100 catalogs in place of 9,200. |
 | Look for a smaller design of the reference check | Two loaders were not needed, so 21 lines are gone (`eab0767`). A much simpler rule for catalogs is [decision 6](#decisions-for-the-owner). |
+| Compare the records of this run with the data | Nine statements were wrong, out of date or went too far, five of them in this report. All are corrected. |
 
 ## What earlier versions of this report got wrong
 - Task 10 was ticked although the reported position of a repeated member was wrong.
@@ -317,19 +319,20 @@ hosted runner stays a poor basis for the supported profile
    compatible versions, such as `serde = "1.0.230"`, before Spec 2 starts to use the crate.
 5. **Limit the memory that an invalid document can take.** Every error holds a copy of the
    document's `id` and `format_version`, however long they are. A document of 200 KB can take
-   4.8 GB, and a larger one ends the process ([evidence](results/limits-2026-12-26.txt)).
+   4.8 GB ([evidence](results/limits-2026-12-26.txt)). If the memory runs out, the process ends.
    `master` has this too. Leaving overlong ones out of the errors would remove the worst of it.
    A limit on the number of errors would remove the rest, but task 10 says to collect all of
    them. Recommendation: do both, in a pull request of its own, before anybody validates
    documents from outside.
 6. **Make the rules for catalogs simpler?** They took three repairs, because following a
    reference can teach the engine new names. If a schema in a catalog could have no name but
-   its own address, there would be nothing to teach. A trial of this kept every other guarantee
-   and took 93 of the 956 lines away ([evidence](results/smaller-rules-2026-12-26.txt)). But a
-   catalog could then hold no schema with anchors or with other schemas that have an `$id`, and
-   a test on `master` says that some of these remain supported. Allowing them later breaks
-   nobody; forbidding them later would. Recommendation: do it before the first release, in a
-   pull request of its own.
+   its own address, there would be nothing to teach. In a trial, 93 of the 956 lines were gone
+   and no reference in 50,000 random catalogs had two meanings
+   ([evidence](results/smaller-rules-2026-12-26.txt)). But a catalog could then hold no schema
+   with anchors, with other schemas that have an `$id`, or with a `$schema` from the same
+   catalog, and a test on `master` says that some of these remain supported. Allowing them
+   later breaks nobody; forbidding them later would. Recommendation: do it before the first
+   release, in a pull request of its own.
 
 ## Consequences and disclosures
 - **Do not validate manifests from untrusted sources before decision 1.** With Rust's
@@ -356,9 +359,9 @@ hosted runner stays a poor basis for the supported profile
   ([output](results/open-points-2026-12-24.txt)). An extension value of `1e400`, a lone
   surrogate such as `"\ud800"`, or more than 126 nested arrays makes the whole document
   `unparseable`. A catalog index with version `1.0.0+build.1` passes structural validation,
-  but no snapshot can be built from it. An approval time with a lowercase `t` passes. An
-  unlisted `$ref` in a schema that the caller supplies fails, but the message leaves the URI
-  out, and an existing test requires that.
+  but no snapshot can be built from it. An approval time with a lowercase `t` passes.
+- Validation fails if a schema of the caller's catalog has a `$ref` that leads nowhere, but
+  the message leaves the address out. A test on `master` requires that.
 - `cross_validate.py` needs Python 3.11 to 3.14. From 3.15 `tomllib` parses TOML 1.1, and
   the check fails there rather than overstate its result.
 - `rtk` was not installed, so commands ran without the prefix `CLAUDE.md` asks for.

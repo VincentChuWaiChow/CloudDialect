@@ -79,7 +79,7 @@ rule (NFR-1.2); its docstring names the two kinds of criteria that have none. Th
 edits the five schemas one rule at a time: it deletes every rule, and it makes rules
 too generous or too strict. It works in copies of the git-tracked files under the given
 directory, which must not exist yet and is not removed afterwards. A run takes
-about four minutes on four cores and needs the crate's dependencies in the local
+about five minutes on four cores and needs the crate's dependencies in the local
 Cargo cache. `tests/test_mutation_audit.py` tests the script itself.
 The coverage script requires the documented compiler-matched LLVM tools and
 isolated Cargo cache under `/tmp`; it does not install dependencies or tools.
