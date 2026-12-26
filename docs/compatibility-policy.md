@@ -6,8 +6,8 @@ The maintainer attests that this is a new project and approves document/catalog
 **1.0.0** and crate API **0.1.0** as the first MVP versions. This is an owner
 publication-history statement, not an independent registry audit or a release
 receipt. No publication, successor or end-of-life date is invented here. The schemas
-have stood on the public `master` branch as 1.0.0 since 2026-10-23, the day after that
-statement. Whether this counts as publication is still open
+have stood on `master` as 1.0.0 since 2026-10-23, the day after that statement, and the
+repository is public. Whether this counts as publication is still open
 ([version review](../.workflow/ultracode/spec1-closure-2026-12-22/version-review.md#was-100-published-before)).
 
 The source-tested format profile is deliberately narrow:
@@ -104,18 +104,21 @@ and `items`. All other values are plain data, for example in `const`, `enum`, `d
 
 **An address or anchor names one schema.** This holds even if nothing refers to it.
 
-- An `$id` must give an absolute address, by itself or together with an `$id` around it
-  that has a host. Nothing else could complete `"$id": "address.json"`: the field has no
-  address, and implementations differ in what they assume instead.
+- An `$id` must give an absolute address. The nearest `$id` around it completes a relative
+  one as in RFC 3986, section 5.2.2, if it is an `http` or `https` address itself. Nothing
+  else could complete `"$id": "address.json"`: the field has no address, and
+  implementations differ in what they assume instead.
+- In a relative address, `..` can only take back a part made of letters, digits and
+  ``-._~!$&'()*+,;=@``. Implementations differ on others, such as `C:` and `%2E`.
 - An `$id` address must be in the normal form of the [URL Standard](https://url.spec.whatwg.org/):
   `https://example.com/a`, not `HTTPS://example.com/a`. The error shows the form to use.
   The limit is 512 bytes.
 - Two schemas in a field cannot have the same address. Nor can a schema take an address
   of the catalog in use or of a built-in dialect, even as an exact copy.
-- Addresses that differ only in letter case, percent-encoding or an empty query count as
-  the same. Implementations disagree on whether `https://example.com/a` and
-  `https://example.com/%61` are one address, and the normal form keeps both. A catalog
-  that has two such addresses, or one of a built-in dialect, is refused.
+- Addresses that differ only in the case of the letters A to Z, in percent-encoding or in
+  an empty query count as the same. Implementations disagree on whether
+  `https://example.com/a` and `https://example.com/%61` are one address, and the normal
+  form keeps both.
 - Two schemas under one address cannot have the same anchor. An anchor is an `$anchor`, a
   `$dynamicAnchor` or, as up to Draft 7, what follows `#` in an `$id`, percent-decoded.
 - A schema cannot have two members named `$id`, `$anchor` or `$dynamicAnchor`.
@@ -131,8 +134,9 @@ stands in one of these places. A field cannot supply its own dialect, so for `$s
 only the last two count.
 
 - The same field, by JSON Pointer, anchor or `$id`.
-- The catalog in use. An `$id` inside one of its schemas counts only in that schema, and
-  a schema that breaks one of these rules cannot be referred to.
+- The catalog in use. An `$id` inside one of its schemas counts only in that schema. Where
+  such a schema refers to is not checked here; an error there only shows when a value is
+  validated against it.
 - A JSON Schema dialect that the validator has built in: Draft 4, 6, 7, 2019-09 or
   2020-12. Each is known under `http` and `https`. The address without a version,
   `https://json-schema.org/schema`, is reserved but leads nowhere: it means whichever
@@ -140,9 +144,8 @@ only the last two count.
 
 The reference is read like this:
 
-- A relative one is completed from the nearest `$id` around it (RFC 3986, section 5.2.2).
-  An absolute one stays as written, and a `$schema` must be absolute. The result must
-  equal the address character for character.
+- A relative one is completed like a relative `$id`. An absolute one stays as written, and
+  a `$schema` must be absolute. The result must equal the address character for character.
 - A JSON Pointer must end at a schema as defined above, in the catalog and the dialects
   too: `#/$defs/Address` passes and `#/components/schemas/Address` fails.
 - Nothing below a repeated member is a target, not even by its anchor or `$id`. Readers
@@ -152,12 +155,30 @@ The reference is read like this:
 **Nothing else is checked.** A contract can pass although its `inputs` is not a valid JSON
 Schema.
 
+**The catalog keeps the same rules.** It is refused as a whole if two of its schemas have
+the same address, if one has the address of a built-in dialect, or if one breaks a rule on
+addresses and anchors above. For a catalog schema they are read like this:
+
+- Its address comes from the index and completes relative ones. Its own `$id` can repeat it.
+- The draft that its `$schema` names decides, directly or through other catalog schemas,
+  and otherwise Draft 2020-12. In Draft 4, `id` takes the place of `$id`.
+- An address or anchor must stand where that draft reads it: not below a keyword that a
+  later draft added and, up to Draft 7, not beside a `$ref`.
+- `$schema` must be in the normal form.
+- A JSON Pointer in a reference must end at a place where a keyword puts a schema. An
+  OpenAPI document that uses `#/components/schemas/Address` cannot stand in the catalog.
+
+The JSON Schema engine follows references in random order and takes whatever they lead to
+for a schema, with its addresses. The last three rules make sure that it always finds the
+addresses that were checked. Whether a reference leads anywhere is not checked here
+either.
+
 The rules on addresses, anchors and targets come from sections 8.1.1, 8.2.1, 8.2.2, 9.1.2
 and 9.4.2 of the [Draft 2020-12 core specification](https://json-schema.org/draft/2020-12/json-schema-core).
 It requires absolute addresses, recommends an error if schemas compete for one, and leaves
 repeated anchors and targets that are no schemas undefined.
 
-The rules date from 2026-12-24 and 25, when the repository had no tag and no release. Once
+The rules date from 2026-12-24 to 26, when the repository had no tag and no release. Once
 1.0.0 counts as published, making them stricter is a breaking change; making them more
 lenient is not.
 
