@@ -462,8 +462,8 @@ MUST_CATCH = {
             "if name == REPLACED_BY_ITS_TEXT {", "if name == REPLACED_BY_ITS_TEXT && members.is_empty() {")),
         (10, "the error is at its name", RESOURCES, swap(
             "if name == REPLACED_BY_ITS_TEXT {", "if name == REPLACED_BY_ITS_TEXT && map.next_value::<Node>().is_ok() {")),
-        (10, "a longer name is an ordinary one", RESOURCES, swap("if name == REPLACED_BY_ITS_TEXT {", "if name.starts_with(REPLACED_BY_ITS_TEXT) {")),
-        (10, "the case of its letters counts", RESOURCES, swap("if name == REPLACED_BY_ITS_TEXT {", "if name.eq_ignore_ascii_case(REPLACED_BY_ITS_TEXT) {")),
+        (10, "a longer name is an ordinary one", RESOURCES, swap("if name == REPLACED_BY_ITS_TEXT {", "if String::as_str(&name).starts_with(REPLACED_BY_ITS_TEXT) {")),
+        (10, "the case of its letters counts", RESOURCES, swap("if name == REPLACED_BY_ITS_TEXT {", "if String::as_str(&name).eq_ignore_ascii_case(REPLACED_BY_ITS_TEXT) {")),
     ],
     ("structural_validation", "build_metadata_does_not_create_a_new_schema_uri_or_change_reported_version"): [
         (10, "build version is representable", VERSION, swap("if !version.pre.is_empty() {", "if !version.pre.is_empty() || !version.build.is_empty() {")),
