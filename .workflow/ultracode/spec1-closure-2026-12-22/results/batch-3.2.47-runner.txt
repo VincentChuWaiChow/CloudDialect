@@ -49,3 +49,13 @@ x86_64-pc-windows-gnu under Wine 9.0, not Windows itself.
    warning or a blocker too many, and with the flag misspelled or written as text.
    Without the flag it passes, as an ordinary fixture that proves nothing about the variables.
    Only the hashes in the fixture inventory would show such an edit, and no script compares them.
+
+6. After the fourth review (commits 10ae98e and cb5f5bc)
+
+   The parent read expected.json itself, outside the limit. It now refuses one of more than 1 MB
+   before anything starts.
+   No test noticed a runner that ignores every result, or that checks only one of the two
+   variables. Both defects were planted again by hand, and the runner's tests caught them.
+   A fixture that fails now shows the whole result.
+   Windows: all 103 fixtures and the runner's tests, now 18, pass. One new test failed there at
+   first, because it looked for a path with "/" in the runner's message.

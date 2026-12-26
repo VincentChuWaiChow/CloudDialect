@@ -2,7 +2,7 @@
   "title": "Spec 1 closure",
   "slug": "spec1-closure-2026-12-22",
   "created_at": "2026-12-22",
-  "updated_at": "2026-12-25",
+  "updated_at": "2026-12-26",
   "status": "partial",
   "mode": "delegated",
   "baseline_ref": "6a70dd52749d4b4640a0548e76c99b4a800c8310",
@@ -13,10 +13,10 @@
     "status": "met",
     "unmet": []
   },
-  "dispatches": 4,
-  "dispatch_limit": 4,
-  "repairs_used": 2,
-  "repair_limit": 2,
+  "dispatches": 14,
+  "dispatch_limit": 1,
+  "repairs_used": 7,
+  "repair_limit": 1,
   "integration_owner": "parent",
   "numbered_tasks_closed": 12,
   "numbered_tasks_open": {
@@ -37,23 +37,25 @@
   "native_probes_run": false,
   "release_authorized": false,
   "awaiting_owner": [
-    "serde 1.0.230 and toml_parser 1.1.7 (G-DEPS)",
-    "confirmation that nobody was given version 1.0.0",
+    "serde 1.0.230, toml_parser 1.1.7 and rust-version 1.89 (G-DEPS)",
+    "whether standing on master publishes a format, or only a release",
     "fixtures for competing addresses and TOML 1.1",
-    "exact versions in Cargo.toml"
+    "exact versions in Cargo.toml",
+    "a limit on the memory that an invalid document can take",
+    "simpler rules for the schemas of a catalog"
   ],
-  "dispatch_note": "The plan allowed one reviewer. The owner asked for a further review by other agents on 2026-12-24; three were used.",
+  "dispatch_note": "Both limits are those of the plan. What went beyond them followed requests. On 2026-12-24 the owner asked for a review by other agents (three agents). The review that the owner passed on on 2026-12-25 asked to review its repairs again (two agents, then one for the repairs of those, then one for the next repair and its follow-up). On 2026-12-26 the owner asked for several agents (five). Repairs count one pass after each review and one after the follow-up.",
   "repairs_reviewed_independently": false,
   "implementation_plan_units_closed": [
     "2.6"
   ],
   "planted_defects": {
-    "planted": 174,
-    "caught": 174,
+    "planted": 250,
+    "caught": 250,
     "schema_edits": 1042,
     "schema_edits_with_a_gap": 0
   },
-  "line_coverage_percent": 95.6,
+  "line_coverage_percent": 96.3,
   "hosted_metadata_preflight_runs": 2,
   "numbered_tasks_reopened": [
     16
@@ -64,6 +66,9 @@
     "D3": "done",
     "D4": "done",
     "D5": "done",
-    "D6": "done except for the owner's confirmation"
-  }
+    "D6": "done; whether 1.0.0 counts as published is for the owner to decide"
+  },
+  "implementation_plan_units_reopened": [
+    "2.7"
+  ]
 }

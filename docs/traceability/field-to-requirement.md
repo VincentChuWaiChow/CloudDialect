@@ -270,7 +270,7 @@ Paths follow the actual nested Rust manifest declarations. Req 5.8/P0-B requests
 | manifest | `operations` | Req 5.2, Req 5.7 | Supported-operation declarations retain unsupported entries rather than silently dropping them. |
 | manifest | `operations[*].assumptions` | Req 5.2 | Optional assumptions relied on by the transformation; no automatic evidence promotion. |
 | manifest | `operations[*].behavioral_fidelity` | Req 5.2, Req 5.7, Req 2.3 | Closed full/partial/unsupported summary; semantic fidelity mapping checks the referenced detailed contract obligations. |
-| manifest | `operations[*].id` | Req 5.2, Req 11.3 | Operation identity used for coverage and explicit unsupported diagnostics. |
+| manifest | `operations[*].id` | Req 5.2, Req 11.3 | Operation identity used for coverage. Req 11.3 also needs it to name operations that a manifest does not cover, which nothing does yet (task 16). |
 | manifest | `operations[*].limitations` | Req 5.2 | Optional known limitations; not silently removed to claim full coverage. |
 | manifest | `pack` | Req 5.1 | Pack metadata table; parsing never authenticates the pack publisher. |
 | manifest | `pack.description` | Req 5.1 | Human-readable scope/description; not evidence that transformations work. |

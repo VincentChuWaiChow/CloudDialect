@@ -1,19 +1,20 @@
-Two dependency updates that wait for approval (G-DEPS)
-Measured on 2026-12-25 with rustc 1.97.0 in scratch copies. Neither is applied. Both problems
-affect `master` as well, because it has the same Cargo.toml and Cargo.lock.
+Two dependency updates and a Rust version that wait for approval (G-DEPS)
+Measured on 2026-12-25 and 26 with rustc 1.97.0 in scratch copies. Nothing here is applied. All
+of it affects `master` as well, because it has the same Cargo.toml and Cargo.lock.
 
 1. serde 1.0.229 was withdrawn, so a new project cannot use this crate
-   Cargo.toml requires exactly this version. crates.io withdrew ("yanked") it on 2026-12-08, 26
-   minutes after 1.0.230 came out, and gives no reason. This repository still builds, because
-   Cargo accepts a withdrawn version that a lockfile names. A new project that depends on the
-   crate has no such lockfile and gets:
+   Cargo.toml requires exactly this version. crates.io withdrew ("yanked") it on 2026-12-08 at
+   22:55 UTC, 26 minutes after 1.0.230 came out, and gives no reason. The times come from its
+   API, read on 2026-12-25 (https://crates.io/api/v1/crates/serde/1.0.229 and /1.0.230). This
+   repository still builds, because Cargo accepts a withdrawn version that a lockfile names. A
+   new project that depends on the crate has no such lockfile and gets:
 
       error: failed to select a version for the requirement `serde = "=1.0.229"`
         version 1.0.229 is yanked
 
    Between the two versions, serde, serde_core and serde_derive only drop support for compilers
    older than Rust 1.71, remove two attributes from generated code and spell some statements
-   differently. This crate needs Rust 1.88 anyway.
+   differently. This crate needs a newer compiler anyway, see 5.
 
 2. toml_parser 1.1.5 lets a small manifest end the process
    See toml-1.0-enforcement.txt, sections 3 and 4.
@@ -25,7 +26,7 @@ affect `master` as well, because it has the same Cargo.toml and Cargo.lock.
       Command      cargo update -p toml_parser --precise 1.1.7   (after the edit of Cargo.toml)
 
                                                  as it is                 with both updates
-   complete Rust suite                           331 tests, 103 fixtures  331 tests, 103 fixtures
+   complete Rust suite, commit e12aba2           347 tests, 103 fixtures  347 tests, 103 fixtures
    manifest of 45 KB with nested brackets        ends the process         refused, `unparseable`
    the same with 300 KB                          ends the process         refused, `unparseable`
    a new project that depends on this crate      cannot be resolved       builds and runs
@@ -33,3 +34,12 @@ affect `master` as well, because it has the same Cargo.toml and Cargo.lock.
 4. The other locked packages
    The checksums of all 100 packages match the index of crates.io. One more is withdrawn,
    pin-project-lite 0.2.17. It stands in the lockfile, but no build of this crate uses it.
+
+5. The declared Rust version
+   Cargo.toml says `rust-version = "1.88"`, but the locked uuid 1.28.0 needs 1.89. Cargo 1.88.0
+   refuses to build the crate, here and on `master`:
+
+      error: rustc 1.88.0 is not supported by the following package:
+        uuid@1.28.0 requires rustc 1.89.0
+
+   With 1.89.0 the complete suite passes: 347 tests, 103 fixtures. So the line should say 1.89.

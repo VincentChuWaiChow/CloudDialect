@@ -1427,7 +1427,7 @@ sequenceDiagram
 
 **Remaining risk:** Minimal. The `toml` crate is part of the `toml-rs` organization and tracks the `toml_edit` parser as its backend since toml v0.6+. No risk of divergence.
 
-**Enforcement (2026-12-25):** The statement above was too optimistic. Depending on the versions that Cargo selects, the crate also reads TOML 1.1, and a TOML 1.0 parser could not read every manifest that passes here (NFR-1.2). `validate_manifest` therefore refuses what TOML 1.1 added. Pinning the crate's own parsers to their last TOML 1.0 versions was tried and rejected, because those versions crash on manifests that the locked ones survive.
+**Enforcement (2026-12-25):** The statement above was too optimistic. Depending on the versions that Cargo selects, the crate also reads TOML 1.1, and a TOML 1.0 parser could not read every manifest that passes here (NFR-1.2). `validate_manifest` therefore refuses what TOML 1.1 added. Pinning the crate's own parsers to their last TOML 1.0 versions was tried and rejected, because hostile manifests crash those versions even more easily than the locked ones ([numbers](../../../.workflow/ultracode/spec1-closure-2026-12-22/results/toml-1.0-enforcement.txt)). The locked ones are not safe either: a manifest of 7 KB can end the process until `toml_parser` is updated.
 
 ---
 

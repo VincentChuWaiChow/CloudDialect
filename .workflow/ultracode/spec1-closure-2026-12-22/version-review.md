@@ -1,58 +1,94 @@
-# Version review, 2026-12-25
+# Version review, 2026-12-25 and 26
 
 [Ruling D6](final-report.md#rulings-of-2026-12-25) approves the five schema descriptions,
 keeps version 1.0.0 only if no earlier format was published, and asks for a separate
 review of the stricter reference checks as a possible breaking change. This is that
-review. It also covers the TOML 1.0 rule for manifests, which was added on the same day.
+review. It also covers two later changes: the TOML 1.0 rule for manifests and the rules for
+the catalog.
 
 ## Outcome
 | Question | Answer |
 |---|---|
 | The five descriptions | Approved. They change no rule and no verdict. |
-| Version 1.0.0 | Kept for now. GitHub shows no earlier release, but not every place was checked. **The owner still has to confirm that nobody was given 1.0.0.** |
-| The stricter checks | Breaking, as the compatibility policy defines it. They fit into 1.0.0 only if it has not been released. Otherwise they need 2.0.0. |
+| Version 1.0.0 | Kept for now. It was never released. But it has stood on `master` since 2026-10-23, and the repository is public. **The owner has to decide whether that counts as publishing it.** |
+| The stricter checks | Breaking, as the compatibility policy defines it. They fit into 1.0.0 only if it does not count as published. Otherwise they need 2.0.0. |
 
 ## Was 1.0.0 published before?
-The repository on GitHub shows no sign of it. It has no release, tag, deployment, stored
-build artifact, Pages site or fork. The only workflow ever committed, on any branch,
-collects metadata about its runner. Every committed `Cargo.toml` of the crate says
-`publish = false`.
+**It was not released.** GitHub shows no release, tag, deployment, stored build artifact,
+Pages site or fork. The only workflow ever committed, on any branch, collects metadata
+about its runner. Every committed `Cargo.toml` of the crate says `publish = false`.
+
+**But others may have it.** Merge `619cf63` put the five schemas on `master` as 1.0.0 on
+2026-10-23, and the index calls each of them `current`. The repository is public; GitHub
+does not show since when. Its clone statistics, which only the owner can see, show how
+often it was copied in the last 14 days, but not by whom. The owner's statement that 1.0.0
+is the first version is from 2026-10-22, the day before that merge.
+
+So nobody can confirm that no one else has 1.0.0. What the owner can decide is which event
+publishes a format. This run recommends that only a tagged release does, and that the
+compatibility policy says so. Otherwise every change of a schema on `master` needs a new
+version at once.
 
 Not checked:
 
 - GitHub Packages, because this session may read only the repository.
 - crates.io and `schemas.clouddialect.io`, the host in the schemas' addresses. Asking
   them would have sent the project's name to outside services.
-- Copies given to someone directly. The repository is public, so anyone can read or copy
-  the schemas on `master`.
 
 ## The five descriptions
 Each schema gained one `description`. Nothing else in `catalog/` changed. The digest of
 the catalog changed all the same, from `58db9c1e…` on `master` to `63d19c97…`, so a record
-that names the old one no longer matches. After a release, such a change needs a new
-PATCH version.
+that names the old one no longer matches. Once 1.0.0 counts as published, such a change
+needs a new PATCH version.
 
 ## The stricter checks
 On `master`, `inputs` and `outputs` only had to be JSON objects, and a manifest could use
 TOML 1.1. The [compatibility policy](../../../docs/compatibility-policy.md#references-in-inputs-and-outputs)
 has the new rules. All 101 fixtures of `master` give the same result with both libraries.
 
-| Refused now | Repair |
+| Refused in `inputs` and `outputs` | Repair |
 |---|---|
 | A reference to another document, such as `address.json` | Embed that document under `$defs`, with the full address as its `$id`, and refer to it by that address. |
+| A reference to a definition that does not exist | Add the definition or correct the reference. |
 | A reference into a group, such as `#/definitions/common/Task` | Move the definition directly below `definitions` or `$defs`. |
-| A `$schema` that names another dialect, such as OpenAPI's or Draft 3 | Name Draft 4, 6, 7, 2019-09 or 2020-12, or leave `$schema` out. |
-| An `$id` such as `address.json` or `/schemas/address`, with no full address around it | Write the full address, or leave `$id` out. |
+| A reference to an address that only a Draft 4 `id` gives | Refer to it by JSON Pointer, or use a newer draft and `$id`. |
+| A reference that spells the address of its target differently | Copy the address exactly. |
+| A `$schema` that names another dialect, such as OpenAPI's or Draft 3, or no version, or that is relative | Name Draft 4, 6, 7, 2019-09 or 2020-12 by its full address, or leave `$schema` out. |
+| An `$id` such as `address.json` or `/schemas/address`, with no full address around it, or one without a host | Write the full address, or leave `$id` out. |
 | An `$id` in another spelling, such as `https://example.com` | Use the form that the error shows. |
-| Two schemas with one address or one anchor, or an address of the catalog or a dialect | Rename or remove one. |
-| A manifest with syntax that only TOML 1.1 has | Write it in TOML 1.0. |
-| A catalog, supplied by the caller, in which a schema has a dialect's address | Give that schema its own address. |
+| An `$id` that gives an address of more than 512 bytes | Shorten it. |
+| Two schemas with one address, even if they spell it differently, or with one anchor | Rename or remove one. |
+| An `$id` that takes an address of the catalog or a dialect, in any spelling | Choose another address. |
+| A schema with two members named `$id`, `$anchor`, `$dynamicAnchor` or `$schema`, or a reference to something below any repeated member | Leave only one of them. |
 
-A manifest that refers to a refused contract fails semantic validation too.
+Every refusal in this table, and every repair, was tried with the current library. A
+manifest that refers to a refused contract fails semantic validation too. So does a manifest
+with syntax that only TOML 1.1 has; it must be written in TOML 1.0.
+
+The caller of the library can also supply a catalog of its own. It must now keep the same
+rules, and a few more, because the JSON Schema engine reads these schemas:
+
+| Refused in such a catalog | Repair |
+|---|---|
+| A schema with the address of a dialect or of another schema, even in another spelling | Give each schema its own address. |
+| An address in another spelling than the normal one, one that cannot be read, a relative one that nothing completes, or one of more than 512 bytes | Write the form that the error shows, or a shorter address. |
+| Two schemas under one address with the same anchor | Rename one. |
+| An address or anchor that the draft of the schema does not read, because of where it stands or because of the form of the anchor | Move it, use the form of that draft, or name another draft in `$schema`. |
+| A Draft 4 `id` at the top that is not the address in the index | Write that address, or leave `id` out. |
+| Two members named `$id`, `$anchor`, `$dynamicAnchor` or `$schema` in one schema | Leave only one. |
+| A `$schema` in another spelling than the normal one, in a circle, or more than 16 steps away from a draft | Name the draft itself. |
+| A JSON Pointer to a place where no keyword puts a schema, such as `#/components/schemas/Address` or `#/$defs` | Move the definition directly below `$defs`. |
+| A list of schemas as the value of `$defs` or `properties`, or a member named like an index, such as `0`, in the object below `items` or `allOf` | Give each schema a name, or put it in a list. |
+
+38 small catalogs that each break one of these rules were tried with both libraries. The
+current one refuses all of them. The one on `master` refuses 5 and admits 33, and the
+engine could use the schemas of 25 of these. In the other 8 cases it reported an error as
+soon as the schema was used.
 
 ### How many real schemas would fail
-SchemaStore serves 713 schemas from its own host. Each was used as the `inputs` of a valid
-contract. The library on `master` accepts all of them, and the current one refuses 75:
+SchemaStore serves 713 schemas from its own hosts. Each was used as the `inputs` of a valid
+contract. The library on `master` accepts all of them, and the current one refuses 75
+([source, program and names](results/schemastore-survey-2026-12-25.txt)):
 
 - 71 refer to another document, 51 by a relative address and 20 by an absolute one. The
   owner decided on 2026-12-24 that such contracts must fail. For 34 of them the other
@@ -71,9 +107,13 @@ The policy calls a change breaking if it makes a valid document invalid. Req 1.3
 NFR-1.2 asked for most of these checks from the start; the rules on competing addresses go
 further than the words of Req 1.3. Neither helps someone whose contract stops passing.
 
-- **If 1.0.0 has not been released,** the checks belong to it, and the crate stays at 0.1.0.
-- **If it has,** the contract format needs 2.0.0 with a migration guide and fixtures. If the
-  crate was given out as well, it needs 0.2.0.
+- **If 1.0.0 does not count as published,** the checks belong to it, and the crate stays at
+  0.1.0.
+- **If it does,** the contract format needs 2.0.0 with a migration guide and fixtures, and
+  the crate needs 0.2.0.
+
+The rules for the catalog change no format. They break only a program that supplies a
+catalog of its own, so they concern the version of the crate alone.
 
 ### Other changes since `master`
 - For a repeated member, `byte_offset` now counts from the start of the document.

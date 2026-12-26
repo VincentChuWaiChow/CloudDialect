@@ -6,11 +6,22 @@ directory. toml-1.1-probe.txt has the first, smaller measurement of 2026-12-23.
    toml_parser =1.0.5 and toml_datetime =0.7.4 judge all 709 files that the official test
    corpus (toml-test-data 2.14.1) lists for TOML 1.0 correctly. The locked 1.1.5 and 0.7.5
    accept nine that they should refuse.
-   But the older parser calls itself once for each repeated "=", "+" or "-". One line with
-   100,000 of them ends the process with a stack overflow. In a release build with a stack of
-   8 MB about 19,000 are enough. The locked version reports an error instead. The pins would
-   also keep consumers from using toml 1.x beside this crate.
-   Result: not adopted. The approval depended on full regression evidence.
+   But with the pins it is easier to end the process with a hostile manifest. The smallest one
+   of each shape that does so, in bytes, release build:
+
+                                      locked parsers          pinned parsers
+      stack                         2 MB        8 MB        2 MB        8 MB
+      nested brackets (section 3)   7,108       28,954      6,385       26,044
+      repeated "=" in a value       none up to 100,000      4,845       19,409
+      repeated "+" or "-"           none up to 100,000      4,507       18,067
+
+   Rust gives a thread 2 MB unless told otherwise; the main thread on Linux usually has 8 MB.
+   The pins would also keep consumers from using toml 1.x beside this crate.
+   The suite of 2026-12-23 passed with the pins. Of the 335 tests at 5328657, one fails with them,
+   toml_1_1_syntax_is_unparseable_where_it_starts. That one is harmless: the older parser
+   refuses the syntax itself, at the same place, with a message that does not name TOML 1.0.
+   Result: not adopted, because of the crashes. The approval depended on full regression
+   evidence.
 
 2. What was done instead
    validate_manifest refuses what TOML 1.1 added, with `unparseable` and the byte offset. The
@@ -21,15 +32,27 @@ directory. toml-1.1-probe.txt has the first, smaller measurement of 2026-12-23.
    80,000 random texts, half of them only TOML 1.1     40,000 wrong   0 wrong
    240,000 random edits of the official files          2,421 wrong    0 wrong
 
-   The random texts come from toml_cases.py in scripts/verification/contracts-evidence-foundation/
-   (seeds 11 to 14, 20,000 each); 400 others are committed and run with the other tests. Two
-   independent TOML 1.0 readers judged every text: Python's tomllib and toml 0.8.23. In the
-   240,000 edits they and our parser differ on 18 more, none because of the check: numbers too
-   large for 64 bits, a repeated byte order mark, and a table that tomllib extends wrongly.
+   Two of these can be repeated with toml_cases.py in
+   scripts/verification/contracts-evidence-foundation/. It takes the verdicts from Python's
+   tomllib:
+
+      python3 toml_cases.py /tmp/11.jsonl 20000 11          random texts; here the seeds 11 to 14
+      python3 toml_cases.py /tmp/official.jsonl DIRECTORY   the .toml files of that corpus
+      TOML_CASES=/tmp/11.jsonl cargo test --locked --offline --test manifest_validation
+
+   A manifest that is no valid manifest tells nothing about its syntax. So the script moves the
+   tables of the official files below [x.probe]. 768 of the corpus's 777 files are UTF-8, and
+   the validator agrees with tomllib on all of them. tomllib agrees with the corpus on every
+   file that it lists for TOML 1.0. 400 random texts are committed and run with the other tests.
+
+   Measured once, programs not kept: the 240,000 edits, and a second opinion from the crate
+   toml 0.8.23 on every text above. In the edits, the two readers and our parser differ on 18
+   more, none because of the check: numbers too large for 64 bits, a repeated byte order mark,
+   and a table that tomllib extends wrongly.
    All 15 defects planted in the check were caught. Two of them survived at first and showed
    that two test cases proved nothing; those were replaced. Thirteen manifests of 4 MB that each
    repeat one construct take 0.5 s at most.
-   Both TOML 1.0 readers read all 22 manifest fixtures.
+   tomllib reads all 22 manifest fixtures (cross_validate.py), and so did toml 0.8.23, once.
 
 3. An older defect that the experiment brought to light: a manifest can end the process
    The locked toml_parser 1.1.5 loses count of nested brackets after "[]" where a key belongs:
@@ -37,9 +60,9 @@ directory. toml-1.1-probe.txt has the first, smaller measurement of 2026-12-23.
       v={[][][]...}
       w=[[[...
 
-   Smallest file that ends the process           8 MB stack     2 MB stack (Rust's default for threads)
-   release build                                 29,026 bytes   7,204 bytes
-   debug build                                    6,349 bytes   1,570 bytes
+   Smallest file that ends the process           2 MB stack     8 MB stack
+   release build                                 7,108 bytes    28,954 bytes
+   debug build                                   1,435 bytes     6,211 bytes
 
    `master` has the same lockfile, so it is affected too. The new check cannot help, because it
    runs after the parser. toml_parser 1.1.6 and 1.1.7 fix this and a similar overflow.
@@ -49,9 +72,10 @@ directory. toml-1.1-probe.txt has the first, smaller measurement of 2026-12-23.
    change                                 two lines in Cargo.lock     pin in Cargo.toml, 8 entries in Cargo.lock
    nine shapes that crashed or could      no crash                    no crash
    30 other shapes, 100,000 repetitions   no crash                    no crash
-   complete Rust suite                    327 passed, 103 fixtures    324 passed, 103 fixtures
+   complete Rust suite                    347 passed, 103 fixtures    324 passed, 103 fixtures
    official files judged wrongly          0 with the check            0 without it
    maintained                             yes (November 2026)         last release of an older line
    type of PackManifest.x                 unchanged                   another toml::Value
 
-   Recommendation: toml_parser 1.1.7. The suite for 0.8.23 ran before the three new tests existed.
+   Recommendation: toml_parser 1.1.7. Its suite ran together with serde 1.0.230 (see
+   dependency-updates-2026-12-25.txt). The suite for toml 0.8.23 ran earlier, on fewer tests.

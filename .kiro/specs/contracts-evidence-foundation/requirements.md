@@ -517,7 +517,7 @@ The labels below retain the original full-conformance baseline, not a claim that
 
 2. THE Pack_Manifest_Schema SHALL be expressed in TOML 1.0 compatible syntax such that any conforming TOML 1.0 parser can read a valid manifest.
    - Verification method: Conformance fixture parsed by at least two independent TOML 1.0 parsers.
-   - Evidence status: `VERIFIED WITHIN A DECLARED SCOPE` — Python's `tomllib` and `toml` 0.8.23 read every manifest fixture, and a manifest with syntax that only TOML 1.1 has is `unparseable` ([evidence](../../../.workflow/ultracode/spec1-closure-2026-12-22/results/toml-1.0-enforcement.txt)).
+   - Evidence status: `VERIFIED WITHIN A DECLARED SCOPE` — Python's `tomllib` reads every manifest fixture (`cross_validate.py`), and `toml` 0.8.23 did so in one run that this repository cannot repeat. A manifest with syntax that only TOML 1.1 has is `unparseable` ([evidence](../../../.workflow/ultracode/spec1-closure-2026-12-22/results/toml-1.0-enforcement.txt)).
 
 ### NFR-2: Traceability
 

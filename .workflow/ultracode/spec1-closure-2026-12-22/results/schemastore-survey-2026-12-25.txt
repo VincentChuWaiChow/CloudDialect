@@ -1,0 +1,99 @@
+Ruling D6: which published JSON Schemas the validator refuses as the inputs of a contract
+
+Files     Every schema in https://www.schemastore.org/api/json/catalog.json whose address is on
+          www.schemastore.org or json.schemastore.org: 713, downloaded on 2026-12-25 at 10:42 UTC.
+          They are not in this repository. `sha256sum` of the files in the order of their names
+          gives a list that has the SHA-256 sum
+          d8c4429828905646bf52fb19b49af8c8f21b2cf94b5e5dd9d16a7dbc2b05ad86
+Program   scripts/verification/contracts-evidence-foundation/survey_schemas.py DIRECTORY
+Result    The library on `master` (6a70dd5) refuses none, the current one 75:
+             51  a reference to another document by a relative address
+             20  a reference to another document by its full address
+              4  a reference to a place in the same document
+
+The run was repeated on 2026-12-26 with the same files and commit e12aba2: the same 75.
+SchemaStore changes often, so a new download will give slightly different numbers.
+
+Two checks were run once, with programs that are not in this repository:
+- For 34 of the 71 schemas that refer to another document, the other documents were among the 713
+  files. Embedded as version-review.md describes, all 34 pass.
+- The 638 accepted schemas hold 20,190 references. A checker that shares no code with the
+  validator found that each leads to a schema.
+
+The refused files, each with the first reference that leads nowhere:
+
+azure-deviceupdate-import-manifest-5.0.json    .definitions.inlineStep.properties.files.items.$ref = azure-deviceupdate-manifest-definitions-5.0.json#/definitions/filename
+azure-deviceupdate-update-manifest-5.json      .definitions.fullUpdateManifest.properties.compatibility.$ref = azure-deviceupdate-manifest-definitions-5.0.json#/definitions/compatibility
+azure-iot-edge-deployment-template-4.0.json    .definitions.moduleSettings.properties.image.$ref = azure-iot-edgeagent-deployment-1.1.json#/definitions/moduleSettings/properties/image
+bitrise.json                                   .definitions.StepBundleModel.properties.steps.items.patternProperties["^(?!bundle::)(?!with$).*"].$ref = bitrise-step.json
+cargo.json                                     .definitions.Lints.properties.cargo.$ref = https://www.schemastore.org/cargo-lints-cargo.json
+cheatsheets.json                               .properties.cheatpaths.items.properties.path.$ref = base.json#/definitions/path
+cinnamon-spice.info.json                       .oneOf[1].properties.license.$ref = base.json#/definitions/license
+circleciconfig.json                            .$ref = https://raw.githubusercontent.com/CircleCI-Public/circleci-yaml-language-server/refs/heads/main/schema.json
+clangd.json                                    .definitions.oneOrMorePath.oneOf[0].$ref = base.json#/definitions/path
+compilerconfig.json                            .definitions.babelOptions.properties.minify.$ref = compilerdefaults.json#/definitions/javascriptMinify
+djlint.json                                    .$ref = https://djlint.com/schema/djlint.json
+drone.json                                     .definitions.pipeline_kubernetes.properties.dns_config.$ref = kubernetes-definitions.json#/definitions/io.k8s.api.core.v1.PodDNSConfig
+drupal-recipe.json                             .properties.config.properties.actions.additionalProperties.properties.cloneAs.$ref = #/$defs/actionsList/generic/cloneAs
+eslintrc.json                                  .properties.rules.allOf[8].$ref = partial-eslint-plugins.json
+feed.json                                      .definitions.item.patternProperties["^_[a-zA-Z]([^.]+)$"].$ref = feed-1#/definitions/extension
+foundryvtt-module-manifest.json                .allOf[0].$ref = foundryvtt-base-package-manifest.json#
+foundryvtt-system-manifest.json                .allOf[0].$ref = foundryvtt-base-package-manifest.json#
+foundryvtt-world-manifest.json                 .allOf[0].$ref = foundryvtt-base-package-manifest.json#
+gematik-test-hcpis.json                        .definitions.Hcpi.properties.cards.items.$ref = gematik-test-patients.json#/definitions/Card
+gematik-test-hcps.json                         .definitions.Hcp.properties.cards.items.$ref = gematik-test-patients.json#/definitions/Card
+github-pages-jekyll.json                       .allOf[0].$ref = jekyll.json
+grunt-clean-task.json                          .additionalProperties.anyOf[0].$ref = grunt-task#/definitions/fileFormat
+grunt-copy-task.json                           .additionalProperties.allOf[0].$ref = grunt-task#/additionalProperties
+grunt-cssmin-task.json                         .additionalProperties.allOf[0].$ref = grunt-task#/additionalProperties
+grunt-jshint-task.json                         .additionalProperties.anyOf[0].$ref = grunt-task#/definitions/fileFormat
+hammerkit.json                                 .definitions.buildFileIncludes.additionalProperties.$ref = base.json#/definitions/path
+jekyll.json                                    .definitions.nullable-timezone.oneOf[0].$ref = base.json#/definitions/timezone
+jfrog-pipelines.json                           .definitions.Pipeline.properties.postRun.properties.execution.properties.onCancel.oneOf[1].$ref = #/definitions/common/Task
+jsbeautifyrc-nested.json                       .allOf[0].$ref = jsbeautifyrc#/definitions/CHJProperties
+k2f-manifest.json                              .properties.running_blocks.items.properties.node.$ref = https://www.schemastore.org/k2f-nodes.json
+k2f-nodes.json                                 .$defs.pt_nonneg.$ref = https://www.schemastore.org/partial-k2f-visual-primitives.json#/$defs/pt_nonneg
+k2f-styles.json                                .properties.modifiers.properties.styles.additionalProperties.additionalProperties.$ref = https://www.schemastore.org/partial-k2f-visual-primitives.json#/$defs/text_style_patch
+lsdlschema.json                                .anyOf[0].$ref = lsdlschema-4.1.json
+mdxlintrc.json                                 .properties.plugins.$ref = remarkrc.json#/properties/plugins
+minecraft-advancement.json                     .properties.display.properties.background.$ref = base.json#/definitions/path
+minecraft-pack-mcmeta.json                     .properties.fusion.$ref = partial-fusion-pack-metadata.json#/definitions/fusion-properties
+minecraft-texture-mcmeta.json                  .oneOf[1].properties.fusion.$ref = partial-fusion-texture-metadata.json#/definitions/fusion-properties
+mta.json                                       .definitions.hooks.$ref = mtad.json#/definitions/hooks
+mtaext.json                                    .definitions.hooks-parameters.$ref = mtad.json#/definitions/hooks-parameters
+ogen.json                                      .$ref = https://raw.githubusercontent.com/ogen-go/ogen/main/schemas/ogen.jsonschema.json
+openapi-3.X.json                               .allOf[0].then.$ref = https://spec.openapis.org/oas/3.0/schema/2024-10-18
+openapi-arazzo-1.X.json                        .allOf[0].then.$ref = https://spec.openapis.org/arazzo/1.0/schema/2025-10-15
+openapi-overlay-1.X.json                       .allOf[0].then.$ref = https://spec.openapis.org/overlay/1.0/schema/2026-04-01
+package.json                                   .properties.ava.$ref = ava.json
+podman-desktop-extension.json                  .allOf[0].$ref = https://json.schemastore.org/package.json
+pre-commit-config.json                         .definitions.hook_definition.properties.exclude_types.$ref = pre-commit-hooks.json#/definitions/file_types
+prisma.json                                    .properties.generate.items.properties.output.$ref = base.json#/definitions/path
+rc3-collection-0.0.3.json                      .properties.auth.$ref = rc3-auth-0.0.3.json
+rc3-folder-0.0.3.json                          .properties.auth.$ref = rc3-auth-0.0.3.json
+rc3-request-0.0.3.json                         .properties.auth.$ref = rc3-auth-0.0.3.json
+rehyperc.json                                  .properties.plugins.$ref = remarkrc.json#/properties/plugins
+sarif-external-property-file-2.1.0-rtm.2.json  .properties.addresses.items.$ref = sarif-2.1.0-rtm.2.json#/definitions/address
+sarif-external-property-file-2.1.0-rtm.3.json  .properties.addresses.items.$ref = sarif-2.1.0-rtm.3.json#/definitions/address
+sarif-external-property-file-2.1.0-rtm.4.json  .properties.addresses.items.$ref = sarif-2.1.0-rtm.4.json#/definitions/address
+sarif-external-property-file-2.1.0-rtm.5.json  .properties.addresses.items.$ref = sarif-2.1.0-rtm.5.json#/definitions/address
+sarif-external-property-file-2.1.0.json        .properties.addresses.items.$ref = https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json#/definitions/address
+schema-org-action.json                         .$ref = schema-org-thing.json
+schema-org-contact-point.json                  .$ref = schema-org-thing.json
+schema-org-place.json                          .$ref = schema-org-thing.json
+schema-org-thing.json                          .$ref = jsonld.json
+semgrep.json                                   .$ref = https://raw.githubusercontent.com/returntocorp/semgrep-interfaces/main/rule_schema_v1.yaml
+ti8m-cdk-concrete-environment-config.json      .definitions.concrete-environment-spec.additionalProperties.$ref = ti8m-cdk-environment-definition.json#/definitions/serviceConfiguration
+ti8m-cdk-concrete-environments.json            .additionalProperties.anyOf[0].$ref = ti8m-cdk-concrete-environment-config.json#/definitions/concrete-environment-spec
+travis.json                                    .allOf[1].properties.notifications.properties.campfire.oneOf[2].$ref = #/definitions/notificationObject/campfire
+tsbuild.json                                   .allOf[0].$ref = https://json.schemastore.org/jsconfig.json
+tsoa.json                                      .allOf[0].$ref = tsconfig#/definitions/compilerOptionsDefinition
+typo3-file-storages.json                       .properties.imports.$ref = https://www.schemastore.org/partial-typo3-imports.json
+typo3-set-route-enhancers.json                 .properties.imports.$ref = https://www.schemastore.org/partial-typo3-imports.json
+typo3-site-csp.json                            .properties.imports.$ref = https://www.schemastore.org/partial-typo3-imports.json
+typo3.json                                     .properties.imports.$ref = https://www.schemastore.org/partial-typo3-imports.json
+vhwdebugger-binding-schema.json                .$ref = #/definitions/20a6a/full
+vs-2017.3.host.json                            .$ref = ide.host.json
+web-manifest-combined.json                     .allOf[0].$ref = web-manifest.json
+xunit.runner.schema.json                       .$ref = https://xunit.net/schema/current/xunit.runner.schema.json
+zeropress-wxr-import-base-0.7.json             .$defs.site.properties.archive.$ref = https://www.schemastore.org/zeropress-preview-data-0.7.json#/$defs/siteFeatureState

@@ -18,7 +18,7 @@
     "source": "A review of pull request 6 that the owner sent on 2026-12-25, ruling D3",
     "text": "Approve the narrow structural fixture after addressing runner timeout scope and path portability. No native isolation claim.",
     "conditions_met": "batch-3.2.47-runner.txt",
-    "note": "The review calls its rulings recommendations. This run takes them as the owner's decisions, because the owner sent them in answer to the open questions of the final report. The files are those of commit fbb65bb."
+    "note": "The owner pasted the review without words of their own and later wrote \"Go\". The review calls its rulings recommendations and answers the open questions of the final report. That they are the owner's decisions is how this run reads this. The files are those of commit fbb65bb."
   },
   "tested_commit": "48f9bc40f90e202e0a0984caa8f35502e19e1ec0",
   "full_test_command": [
