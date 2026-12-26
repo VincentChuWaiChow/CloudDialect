@@ -59,7 +59,9 @@ STRUCTURAL, REFERENCES, VERSION, RESERVED, MANDATORY, SEMANTIC, COMPLETENESS = (
     f"{CRATE}/src/validator/{name}.rs"
     for name in ("structural", "fragment_references", "version", "extensions", "mandatory_extensions", "semantic", "behavioral")
 )
-LOADER, SNAPSHOT, EMBEDDED, CATALOG = (f"{CRATE}/src/schema/{name}.rs" for name in ("loader", "snapshot", "embedded", "catalog"))
+LOADER, SNAPSHOT, EMBEDDED, CATALOG, ADDRESSES, RESOURCES = (
+    f"{CRATE}/src/schema/{name}.rs" for name in ("loader", "snapshot", "embedded", "catalog", "addresses", "resources")
+)
 VERIFICATION, EVIDENCE, CONTRACT, IDENTITY = (
     f"{CRATE}/src/documents/{name}.rs" for name in ("verification", "evidence", "behavioral_contract", "references")
 )
@@ -290,13 +292,43 @@ MUST_CATCH = {
         (8, "static accessor ignores the environment", EMBEDDED, swap(ACCESSOR, ACCESSOR + READ_SCHEMA)),
     ],
     ("catalog_loading", "nested_resource_ids_cannot_shadow_a_dialect_that_the_engine_has_built_in"): [
-        (8, "no catalog schema takes a dialect address", CATALOG, swap(".chain(&dialects)", ".chain(&dialects[..39])")),
+        (8, "a problem in a named schema counts", RESOURCES, swap(
+            "self.walk(schema, Place { kept, ..inner })?;", "let _ = self.walk(schema, Place { kept, ..inner });")),
     ],
     ("catalog_loading", "an_unreadable_or_repeated_name_cannot_hide_a_shadowing_resource_id"): [
-        (8, f"no {problem} hides a shadowing address", CATALOG, swap(f"                | CompileError::{problem} {{ .. }}", ""))
-        for problem in ("DuplicateAnchor", "ParseIdError")
-    ] + [
-        (8, "no ParseAnchorError hides a shadowing address", CATALOG, swap("                | CompileError::ParseAnchorError { .. })", "            )")),
+        (8, "no other problem hides a shadowing address", RESOURCES, swap("Err((_, problem)) => problem,", "Err(_) => continue,")),
+    ],
+    ("catalog_loading", "a_catalog_schema_keeps_the_rules_of_a_contract_field"): [
+        (8, "a problem with an address is a refusal", CATALOG, swap(".map_err(|problem| invalid(&problem))?;", ".ok();")),
+        (8, "no catalog schema takes another spelling of a dialect address", RESOURCES, swap(
+            "taken.extend(dialect_addresses()", "taken.extend(dialect_addresses().take(0)")),
+        (8, "support schemas are checked", CATALOG, swap(".chain(support.map(", ".chain(support.take(0).map(")),
+        (8, "the refusal names the schema", RESOURCES, swap('"Catalog schema {address} has', '"A catalog schema has')),
+        (8, "a catalog schema has its own address", RESOURCES, swap("let repeats = ", "let repeats = false && ")),
+        (8, "the address of a catalog schema completes relative ones", RESOURCES, swap("Found::new(address, top, &self.taken", 'Found::new("", top, &self.taken')),
+    ],
+    ("catalog_loading", "a_draft_4_schema_gives_its_addresses_with_id"): [
+        (8, "Draft 4 calls it id", RESOURCES, swap('let id = if self.draft == "draft-04" {', "let id = if false {")),
+        (8, "a schema can name its draft through another", RESOURCES, swap("|address| self.top(address)?.dialect())", "|_| None)")),
+        (8, "a draft can be several schemas away", RESOURCES, swap(".take(self.schemas.len() + 1)", ".take(2)")),
+        (8, "a dialect is named without its fragment", RESOURCES, swap("Self::Text(uri) => Some(split_fragment(uri).0),", "Self::Text(uri) => Some(uri),")),
+        (8, "the fragment of a dialect does not count", RESOURCES, swap('*keyword != "$schema"\n                && ', "true && ")),
+        (8, "the newest draft counts where none is known", RESOURCES, swap(".unwrap_or(NEWEST_DRAFT)", '.unwrap_or("draft-04")')),
+        (8, "a dialect has one spelling", RESOURCES, swap("draft_of(address).is_none() && ", "false && ")),
+    ],
+    ("catalog_loading", "an_id_in_a_catalog_schema_stands_where_its_own_draft_reads_it"): [
+        (8, "no address is under a newer keyword", RESOURCES, swap("place.read && first_draft <= self.draft", "place.read")),
+        (8, "no address is below a newer keyword", RESOURCES, swap("place.read && first_draft <= self.draft", "first_draft <= self.draft")),
+        (8, "up to Draft 7 no address is beside a $ref", RESOURCES, swap(' || !members.contains_key("$ref")', " || true")),
+        (8, "later drafts read an address beside a $ref", RESOURCES, swap('self.draft > "draft-07" || ', "")),
+        (8, "contains came with Draft 6", RESOURCES, swap('"propertyNames" => (Holds::One, "draft-06")', '"propertyNames" => (Holds::One, "draft-04")')),
+        (8, "then came with Draft 7", RESOURCES, swap('"then" => (Holds::One, "draft-07")', '"then" => (Holds::One, "draft-06")')),
+        (8, "$defs came with Draft 2019-09", RESOURCES, swap('"dependentSchemas" => (Holds::Named, "draft/2019-09")', '"dependentSchemas" => (Holds::Named, "draft-07")')),
+        (8, "prefixItems came with Draft 2020-12", RESOURCES, swap('(Holds::Listed, "draft/2020-12")', '(Holds::Listed, "draft/2019-09")')),
+    ],
+    ("catalog_loading", "a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema"): [
+        (8, "a reference ends at a schema", RESOURCES, swap('&& place.starts_with(b"/")', "&& false")),
+        (8, "the place in a reference is decoded", RESOURCES, swap("percent_decode(split_fragment(reference).1)", "split_fragment(reference).1.as_bytes().to_vec()")),
     ],
     ("catalog_loading", "library_code_names_no_network_environment_process_or_file_api"): [
         (8, "loader opens no connection", LOADER, swap(
@@ -394,91 +426,98 @@ MUST_CATCH = {
         (10, "missing version is never guessed", STRUCTURAL, swap("= result.format_version.clone() else {", '= result.format_version.clone().or(Some("1.0.0".to_owned())) else {')),
     ],
     ("fragment_references", "a_reference_that_leads_nowhere_is_rejected_by_name"): [
-        (10, "$ref is read", REFERENCES, swap('"$ref" | "$dynamicRef"', '"$dynamicRef"')),
-        (10, "$dynamicRef is read", REFERENCES, swap(' | "$dynamicRef" | ', " | ")),
-        (10, "$recursiveRef is read", REFERENCES, swap('"$recursiveRef" | "$schema"', '"$schema"')),
-        (10, "$schema is read", REFERENCES, swap('"$recursiveRef" | "$schema"', '"$recursiveRef"')),
+        (10, "$ref is read", RESOURCES, swap('"$ref" | "$dynamicRef"', '"$dynamicRef"')),
+        (10, "$dynamicRef is read", RESOURCES, swap(' | "$dynamicRef" | ', " | ")),
+        (10, "$recursiveRef is read", RESOURCES, swap('"$recursiveRef" | "$schema"', '"$schema"')),
+        (10, "$schema is read", RESOURCES, swap('"$recursiveRef" | "$schema"', '"$recursiveRef"')),
         (10, "a field supplies no dialect", REFERENCES, swap('if keyword == "$schema" {', "if false {")),
-        (10, "the target in a field is a schema", REFERENCES, swap("schema.is_some_and(|schema| self.schemas.contains(&ptr::from_ref(schema)))", "schema.is_some()")),
-        (10, "the target in a dialect is a schema", REFERENCES, swap("            None => false,\n", "            None => true,\n")),
+        (10, "a field completes no dialect address", REFERENCES, swap(
+            '(elsewhere(address, fragment), "")', '(elsewhere(address, fragment) || !address.contains(\':\') && found.resolves(reference, resource, elsewhere), "")')),
+        (10, "the target in a field is a schema", RESOURCES, swap("schema.is_some_and(|schema| self.schemas.contains(&ptr::from_ref(schema)))", "schema.is_some()")),
+        (10, "the target in a dialect is a schema", RESOURCES, swap("            None => false,\n", "            None => true,\n")),
         (10, "a list in a dialect is no schema", REFERENCES, swap("        !place.starts_with('/') ||", "        true ||")),
-        (10, "a place in a dialect has a list index", REFERENCES, swap("steps.next().and_then(index).is_some(),", "steps.next().is_some(),")),
-        (10, "a catalog address has one spelling", REFERENCES, swap(
-            "self.catalog.get_key_value(address)", "self.catalog.iter().find(|(known, _)| identity(known) == identity(address))")),
-        (10, "a dialect address has one spelling", REFERENCES, swap("!is_dialect(address)", "external_address(address).is_some()")),
-        (10, "a dialect address names its version", CATALOG, swap('path != "schema" && ', "")),
-        (10, "an absolute reference stays as written", REFERENCES, swap(
-            "return Some(reference.to_owned());", 'return Some(format!("{scheme}{authority}{}{query}", remove_dot_segments(path)));')),
-        (10, "a reference is spelled like the address", REFERENCES, swap("self.resources[*target].0 == address && ", "")),
+        (10, "a place in a dialect has a list index", RESOURCES, swap("steps.next().and_then(index).is_some(),", "steps.next().is_some(),")),
+        (10, "a catalog address has one spelling", RESOURCES, swap(
+            "let (bytes, parsed) = self.schemas.get(address)?;",
+            "let (_, (bytes, parsed)) = self.schemas.iter().find(|(known, _)| identity(known) == identity(address))?;")),
+        (10, "a dialect address has one spelling", ADDRESSES, swap(
+            "fn is_dialect(address: &str) -> bool {\n", "fn is_dialect(address: &str) -> bool {\n    let address = &address.to_ascii_lowercase();\n")),
+        (10, "a dialect address names its version", ADDRESSES, swap('path != "schema" && ', "")),
+        (10, "an absolute reference stays as written", ADDRESSES, swap(
+            "return Some(reference.to_owned());", 'return Some(format!("{scheme}{authority}{}{query}", remove_dot_segments(path)?));')),
+        (10, "a reference is spelled like the address", RESOURCES, swap("self.resources[*target].0 == address && ", "")),
     ],
     ("fragment_references", "a_reference_is_found_wherever_json_schema_puts_a_schema"): [
-        (10, "named schemas are searched", REFERENCES, swap('"$defs" | "definitions"', '"definitions"')),
-        (10, "listed schemas are searched", REFERENCES, swap(' | "prefixItems"', "")),
-        (10, "a list of items is searched", REFERENCES, swap('"items" => Holds::OneOrListed', '"items" => Holds::One')),
-        (10, "a single schema is searched", REFERENCES, swap('        | "contentSchema"\n', "")),
+        (10, "named schemas are searched", RESOURCES, swap('"$defs" | "dependentSchemas"', '"dependentSchemas"')),
+        (10, "listed schemas are searched", RESOURCES, swap('        "prefixItems" => (Holds::Listed, "draft/2020-12"),\n', "")),
+        (10, "a list of items is searched", RESOURCES, swap('"items" => (Holds::OneOrListed,', '"items" => (Holds::One,')),
+        (10, "a single schema is searched", RESOURCES, swap('"contentSchema" | "unevaluatedItems"', '"unevaluatedItems"')),
     ],
     ("fragment_references", "a_reference_that_leads_to_a_known_schema_is_accepted"): [
-        (10, "catalog schemas are known", REFERENCES, swap("found.as_ref().is_some_and(|found| found.has(0, fragment))", "false")),
-        (10, "a catalog schema has its own address", REFERENCES, swap("let repeats = ", "let repeats = false && ")),
+        (10, "catalog schemas are known", REFERENCES, swap("return found.has(0, fragment);", "return false && found.has(0, fragment);")),
         (10, "dialects are known", REFERENCES, swap("&mut self.compiled).is_err() {", "&mut self.compiled).is_ok() {")),
         (10, "a place in a dialect is decoded", REFERENCES, swap("!is_marked(&place)", "!is_marked(fragment)")),
-        (10, "a place in a field is decoded", REFERENCES, swap(FOUND, "        let place = fragment.to_owned();\n" + FOUND)),
-        (10, "hexadecimal digits have two cases", CATALOG, swap(
+        (10, "a place in a field is decoded", RESOURCES, swap(FOUND, "        let place = fragment.to_owned();\n" + FOUND)),
+        (10, "hexadecimal digits have two cases", ADDRESSES, swap(
             ".and_then(|digit| char::from(*digit).to_digit(16))",
             ".filter(|digit| !digit.is_ascii_lowercase())\n                .and_then(|digit| char::from(*digit).to_digit(16))")),
-        (10, "an address counts from its base", REFERENCES, swap("None => bundled.has(&address, fragment),", "None => bundled.has(uri, fragment),")),
+        (10, "an address counts from its base", RESOURCES, swap("None => elsewhere(&address, fragment),", "None => elsewhere(uri, fragment),")),
     ],
     ("fragment_references", "a_field_cannot_take_an_address_that_every_schema_can_see"): [
-        (10, "no field takes a catalog address", REFERENCES, swap("taken.extend(snapshot.schemas()", "taken.extend(snapshot.schemas().take(0)")),
-        (10, "no field takes a dialect address", REFERENCES, swap("= dialect_addresses().map(", "= dialect_addresses().take(0).map(")),
-        (10, "nor another spelling of one", REFERENCES, swap("let identity = identity(&address);", "let identity = address.clone().into_bytes();")),
+        (10, "no field takes a catalog address", RESOURCES, swap("= schemas.keys().map(", "= schemas.keys().take(0).map(")),
+        (10, "no field takes a dialect address", RESOURCES, swap("taken.extend(dialect_addresses()", "taken.extend(dialect_addresses().take(0)")),
+        (10, "nor another spelling of one", RESOURCES, swap("let identity = identity(&address);", "let identity = address.clone().into_bytes();")),
     ],
     ("fragment_references", "two_schemas_of_a_field_share_no_name"): [
-        (10, "two schemas share no address", REFERENCES, swap("let owner = if self.addresses.contains_key(&identity) {", "let owner = if false {")),
-        (10, "the case of a letter makes no other address", CATALOG, swap("percent_decode(address).to_ascii_lowercase()", "percent_decode(address)")),
-        (10, "percent-encoding makes no other address", CATALOG, swap("percent_decode(address).to_ascii_lowercase()", "address.to_ascii_lowercase().into_bytes()")),
-        (10, "an empty query makes no other address", CATALOG, swap("while bytes.last() == Some(&b'?') {", "while false {")),
-        (10, "an empty $id repeats the address around it", REFERENCES, swap("(!uri.is_empty() || anchor.is_empty())", "!uri.is_empty()")),
-        (10, "two schemas share no anchor", REFERENCES, swap("if !ptr::eq(*other.get(), schema) =>", "if false && !ptr::eq(*other.get(), schema) =>")),
-        (10, "an anchor in an $id is decoded", REFERENCES, swap("anchor = decoded.unwrap_or_else(|_| after.to_owned());", "anchor = decoded.map_or(after, |_| after).to_owned();")),
+        (10, "two schemas share no address", RESOURCES, swap("let owner = if self.addresses.contains_key(&identity) {", "let owner = if false {")),
+        (10, "the case of a letter makes no other address", ADDRESSES, swap("percent_decode(address).to_ascii_lowercase()", "percent_decode(address)")),
+        (10, "percent-encoding makes no other address", ADDRESSES, swap("percent_decode(address).to_ascii_lowercase()", "address.to_ascii_lowercase().into_bytes()")),
+        (10, "an empty query makes no other address", ADDRESSES, swap("if matches!(bytes.as_slice(), [path @ .., b'?'] if !path.contains(&b'?')) {", "if false {")),
+        (10, "a question mark in a query makes another address", ADDRESSES, swap("[path @ .., b'?'] if !path.contains(&b'?')", "[.., b'?']")),
+        (10, "the case of a letter outside A to Z makes another address", ADDRESSES, swap(
+            "percent_decode(address).to_ascii_lowercase()", "String::from_utf8_lossy(&percent_decode(address)).to_lowercase().into_bytes()")),
+        (10, "an empty $id repeats the address around it", RESOURCES, swap("(!uri.is_empty() || anchor.is_empty())", "!uri.is_empty()")),
+        (10, "two schemas share no anchor", RESOURCES, swap("if !ptr::eq(*other.get(), schema) =>", "if false && !ptr::eq(*other.get(), schema) =>")),
+        (10, "an anchor in an $id is decoded", RESOURCES, swap("let decoded = is_id.then(", "let decoded = (is_id && false).then(")),
     ],
     ("fragment_references", "an_id_gives_an_absolute_address_in_normal_form"): [
-        (10, "no base is made up", REFERENCES, swap('Found::new("", field, bundled.taken)', 'Found::new("https://contract.invalid/", field, bundled.taken)')),
-        (10, "a base has a host", REFERENCES, swap('if matches!(base_authority, "" | "//") {', "if base_scheme.is_empty() {")),
-        (10, "an empty host is none", REFERENCES, swap('if matches!(base_authority, "" | "//") {', "if base_authority.is_empty() {")),
-        (10, "an embedded address has one spelling", REFERENCES, swap("Some(normal) if normal != address =>", "Some(normal) if false && normal != address =>")),
-        (10, "an address is never read", CATALOG, swap("compiler.use_loader(Box::new(LoadsNothing));", "let _ = LoadsNothing;")),
+        (10, "no base is made up", REFERENCES, swap('Found::new("", field,', 'Found::new("https://contract.invalid/", field,')),
+        (10, "a base has a scheme of the web", ADDRESSES, swap('if !matches!(base_scheme, "http:" | "https:") {', "if base_scheme.is_empty() {")),
+        (10, "a host alone makes no base", ADDRESSES, swap('if !matches!(base_scheme, "http:" | "https:") {', 'if matches!(base_authority, "" | "//") {')),
+        (10, "nothing takes back a drive", ADDRESSES, swap("!kept.pop().unwrap_or_default().bytes().all(is_plain)", "kept.pop().is_some_and(|_| false)")),
+        (10, "an embedded address has one spelling", RESOURCES, swap("filter(|normal| **normal != address)", "filter(|normal| false && **normal != address)")),
+        (10, "an address is never read", ADDRESSES, swap("compiler.use_loader(Box::new(LoadsNothing));", "let _ = LoadsNothing;")),
     ],
     ("fragment_references", "a_member_that_json_schema_does_not_read_as_a_reference_stays_opaque"): [
-        (10, "plain data is not searched", REFERENCES, swap('        | "contentSchema"\n', '        | "contentSchema"\n        | "default"\n')),
+        (10, "plain data is not searched", RESOURCES, swap('"additionalProperties" | "not"', '"additionalProperties" | "default" | "not"')),
     ],
     ("fragment_references", "repeated_members_cannot_hide_a_reference"): [
-        (10, "repeated member hides no reference", REFERENCES, swap("members.entry(name).or_default().push(value);", "members.insert(name, vec![value]);")),
-        (10, "every copy of a member is searched", REFERENCES, swap("            for value in values {\n", "            for value in values.last() {\n")),
-        (10, "a repeated anchor is ambiguous", REFERENCES, swap("Some([_, second, ..]) => {", 'Some([_, second, ..]) if keyword == "$id" => {')),
-        (10, "no target is below a repeated keyword", REFERENCES, swap("let kept = kept && values.len() == 1;", "let kept = kept || values.is_empty();")),
-        (10, "no target is below a repeated name", REFERENCES, swap("kept && schemas.len() == 1", "kept")),
+        (10, "repeated member hides no reference", RESOURCES, swap("members.entry(name).or_default().push(value);", "members.insert(name, vec![value]);")),
+        (10, "every copy of a member is searched", RESOURCES, swap("            for value in values {\n", "            for value in values.last() {\n")),
+        (10, "a repeated anchor is ambiguous", RESOURCES, swap("Some([_, second, ..]) => {", 'Some([_, second, ..]) if keyword == id => {')),
+        (10, "no target is below a repeated keyword", RESOURCES, swap("let kept = place.kept && values.len() == 1;", "let kept = place.kept || values.is_empty();")),
+        (10, "no target is below a repeated name", RESOURCES, swap("kept && schemas.len() == 1", "kept")),
     ],
     ("fragment_references", "nothing_else_is_validated_once_a_reference_fails"): [
         (10, "no partial validation after a bad reference", STRUCTURAL, swap("            if result.outcome == StructuralOutcome::Fail {\n                return result;\n            }\n", "")),
     ],
     ("fragment_references", "the_catalog_in_use_decides_what_a_contract_may_refer_to"): [
         (10, "references use the catalog in use", REFERENCES, swap(
-            "    let mut taken: BTreeSet<_> =",
-            '    let embedded = CatalogSnapshot::embedded().expect("it is sound");\n    let snapshot = &embedded;\n    let mut taken: BTreeSet<_> =')),
-        (10, "an index has one spelling", REFERENCES, swap("(index.to_string() == step).then_some(index)", "Some(index)")),
+            "    let mut bundled =", '    let embedded = CatalogSnapshot::embedded().expect("it is sound");\n    let snapshot = &embedded;\n    let mut bundled =')),
+        (10, "an index has one spelling", RESOURCES, swap("(index.to_string() == step).then_some(index)", "Some(index)")),
     ],
     ("fragment_references", "a_hostile_fragment_costs_neither_the_stack_nor_quadratic_memory"): [
-        (10, "embedded addresses stay short", REFERENCES, swap("if address.len() > LONGEST_ADDRESS {", "if address.len() > usize::MAX - 1 {")),
-        (10, "a long place cannot use up the stack", REFERENCES, swap("place.matches('/').count() <= DEEPEST_PLACE", "true")),
+        (10, "embedded addresses stay short", RESOURCES, swap("> LONGEST_ADDRESS {", "> usize::MAX - 1 {")),
+        (10, "normal forms stay short", RESOURCES, swap("address.len().max(normal.as_ref().map_or(0, String::len))", "address.len()")),
+        (10, "a long place cannot use up the stack", RESOURCES, swap("place.matches('/').count() <= DEEPEST_PLACE", "true")),
         (10, "a dialect is compiled once", REFERENCES, swap("compile(&reference, &mut self.compiled)", "compile(&reference, &mut Schemas::new())")),
         (10, "a catalog schema is walked once", REFERENCES, swap(
-            "            let found = self.found.entry(address)", "            self.found.clear();\n            let found = self.found.entry(address)")),
+            "        let found = self.found.entry(", "        self.found.clear();\n        let found = self.found.entry(")),
     ],
     ("reference_cases", "the_validator_agrees_with_two_other_implementations"): [
-        (10, "a wrong acceptance differs from them", REFERENCES, swap("schema.is_some_and(|schema| self.schemas.contains(&ptr::from_ref(schema)))", "schema.is_some()")),
-        (10, "a wrong rejection differs from them", REFERENCES, swap("if place.is_empty() || place.starts_with('/') {", "if place.starts_with('/') {")),
-        (10, "another spelling differs from them", REFERENCES, swap("let identity = identity(&address);", "let identity = address.clone().into_bytes();")),
+        (10, "a wrong acceptance differs from them", RESOURCES, swap("schema.is_some_and(|schema| self.schemas.contains(&ptr::from_ref(schema)))", "schema.is_some()")),
+        (10, "a wrong rejection differs from them", RESOURCES, swap("if place.is_empty() || place.starts_with('/') {", "if place.starts_with('/') {")),
+        (10, "another spelling differs from them", RESOURCES, swap("let identity = identity(&address);", "let identity = address.clone().into_bytes();")),
     ],
     ("conformance", "integration/offline-resolution/unresolvable-ref-in-inputs"): [
         (10, "the fixture needs the reference check", STRUCTURAL, swap("if kind == DocumentKind::BehavioralContract {\n            for", "if false {\n            for")),

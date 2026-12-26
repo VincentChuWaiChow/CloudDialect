@@ -77,12 +77,9 @@ impl CatalogSnapshot {
 
     /// The URI and the bytes of every indexed application and support schema.
     pub(crate) fn schemas(&self) -> impl Iterator<Item = (&str, &[u8])> {
-        let application = self.index.schemas.iter();
-        let support = self.index.resolver_resources.iter();
-        application
-            .map(|entry| (&entry.schema_id, &entry.catalog_path))
-            .chain(support.map(|entry| (&entry.schema_id, &entry.catalog_path)))
-            .map(|(uri, path)| (uri.as_str(), self.material[path].as_slice()))
+        self.index
+            .indexed()
+            .map(|(uri, path)| (uri, self.material[path].as_slice()))
     }
 
     /// Return immutable bytes only for an exact indexed application/support URI.

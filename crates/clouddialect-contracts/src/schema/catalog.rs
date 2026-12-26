@@ -4,13 +4,16 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error,
     io,
-    rc::Rc,
 };
 
-use boon::{CompileError, Compiler, Schemas, UrlLoader};
+use boon::{Compiler, Schemas, UrlLoader};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::{
+    addresses::{dialect_addresses, external_address, identity},
+    resources::CatalogSchemas,
+};
 use crate::{
     DocumentKind, ErrorCategory, RawObject, ValidatorError,
     documents::raw_objects::{RawFields, raw_object_model},
@@ -85,7 +88,7 @@ impl UrlLoader for IndexSchemaLoader {
 impl CatalogIndex {
     /// Checks index shape and exact URI/path/material inventory from caller-owned bytes.
     /// Does not acquire files, authenticate material or freeze/digest it. The
-    /// pinned engine probes resource identities, not schema validity.
+    /// identities of nested resources are checked, but not schema validity.
     pub fn from_parts(
         index: &[u8],
         material: &BTreeMap<String, Vec<u8>>,
@@ -172,182 +175,24 @@ impl CatalogIndex {
                 false,
             )?;
         }
-        check_resource_identities(&parsed, material)?;
+        CatalogSchemas::new(
+            parsed
+                .indexed()
+                .map(|(uri, path)| (uri, material[path].as_slice())),
+        )
+        .check()
+        .map_err(|problem| invalid(&problem))?;
         Ok(parsed)
     }
-}
 
-/// The JSON Schema dialects that the pinned engine has built in, with the documents they consist
-/// of. It knows each one under both prefixes, and no catalog can replace one.
-const DIALECT_PREFIXES: [&str; 2] = ["http://json-schema.org/", "https://json-schema.org/"];
-const DIALECTS: [&str; 20] = [
-    "schema",
-    "draft-04/schema",
-    "draft-06/schema",
-    "draft-07/schema",
-    "draft/2019-09/schema",
-    "draft/2019-09/meta/applicator",
-    "draft/2019-09/meta/content",
-    "draft/2019-09/meta/core",
-    "draft/2019-09/meta/format",
-    "draft/2019-09/meta/meta-data",
-    "draft/2019-09/meta/validation",
-    "draft/2020-12/schema",
-    "draft/2020-12/meta/applicator",
-    "draft/2020-12/meta/content",
-    "draft/2020-12/meta/core",
-    "draft/2020-12/meta/format-annotation",
-    "draft/2020-12/meta/format-assertion",
-    "draft/2020-12/meta/meta-data",
-    "draft/2020-12/meta/unevaluated",
-    "draft/2020-12/meta/validation",
-];
-
-pub(crate) fn dialect_addresses() -> impl Iterator<Item = String> {
-    DIALECT_PREFIXES
-        .iter()
-        .flat_map(|prefix| DIALECTS.map(|path| format!("{prefix}{path}")))
-}
-
-/// Whether this is the address of such a document, and always of the same one: the address with
-/// no version means the newest dialect.
-pub(crate) fn is_dialect(address: &str) -> bool {
-    let mut paths = DIALECT_PREFIXES
-        .iter()
-        .filter_map(|prefix| address.strip_prefix(prefix));
-    paths.any(|path| path != "schema" && DIALECTS.contains(&path))
-}
-
-/// What all spellings of an address have in common. Implementations disagree on whether the case
-/// of a letter, percent-encoding and an empty query make another address.
-pub(crate) fn identity(address: &str) -> Vec<u8> {
-    let mut bytes = percent_decode(address).to_ascii_lowercase();
-    while bytes.last() == Some(&b'?') {
-        bytes.pop();
-    }
-    bytes
-}
-
-/// Decodes `%XX`. A stray `%` stays as it is, as in the engine.
-pub(crate) fn percent_decode(text: &str) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(text.len());
-    let mut rest = text.as_bytes();
-    while let [byte, tail @ ..] = rest {
-        let digit = |index: usize| {
-            tail.get(index)
-                .and_then(|digit| char::from(*digit).to_digit(16))
-        };
-        if let (b'%', Some(high), Some(low)) = (byte, digit(0), digit(1)) {
-            bytes.push(u8::try_from(high * 16 + low).expect("two hex digits"));
-            rest = &tail[2..];
-        } else {
-            bytes.push(*byte);
-            rest = tail;
-        }
-    }
-    bytes
-}
-
-struct IdentityProbeLoader(Rc<BTreeMap<String, Value>>);
-
-impl UrlLoader for IdentityProbeLoader {
-    fn load(&self, url: &str) -> Result<Value, Box<dyn Error>> {
-        self.0.get(url).cloned().ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "Unlisted identity probe resource").into()
-        })
-    }
-}
-
-fn check_resource_identities(
-    index: &CatalogIndex,
-    material: &BTreeMap<String, Vec<u8>>,
-) -> Result<(), ValidatorError> {
-    let resources = Rc::new(
-        index
-            .schemas
-            .iter()
+    /// The URI and the material path of every indexed application and support schema.
+    pub(super) fn indexed(&self) -> impl Iterator<Item = (&str, &str)> {
+        let application = self.schemas.iter();
+        let support = self.resolver_resources.iter();
+        application
             .map(|entry| (&entry.schema_id, &entry.catalog_path))
-            .chain(
-                index
-                    .resolver_resources
-                    .iter()
-                    .map(|entry| (&entry.schema_id, &entry.catalog_path)),
-            )
-            .map(|(uri, path)| Ok((uri.clone(), parse_json(&material[path])?)))
-            .collect::<Result<BTreeMap<_, _>, ValidatorError>>()?,
-    );
-    let dialects: Vec<_> = dialect_addresses().collect();
-    for (uri, original) in resources.iter() {
-        let mut probe = original.clone();
-        let Some(object) = probe.as_object_mut() else {
-            continue;
-        };
-        // Temporary siblings make the pinned engine detect indexed/nested ID
-        // collisions using its own draft traversal and normalized URL joining.
-        // `definitions` is a schema container in every draft Boon supports;
-        // IDs in instance data (e.g. const/examples) are not recursively scanned.
-        let definitions = object
-            .entry("definitions")
-            .or_insert_with(|| Value::Object(Default::default()));
-        if !definitions.is_object() {
-            // The engine finds no resources in a non-object container. Changing
-            // only the probe lets it inspect IDs elsewhere even in invalid schemas.
-            *definitions = Value::Object(Default::default());
-        }
-        let definitions = definitions.as_object_mut().unwrap();
-        let others = resources.keys().filter(|id| *id != uri).chain(&dialects);
-        for (position, other_uri) in others.enumerate() {
-            let mut key = format!("__clouddialect_identity_probe_{position}");
-            while definitions.contains_key(&key) {
-                key.push('_');
-            }
-            definitions.insert(key, serde_json::json!({"$id": other_uri, "id": other_uri}));
-        }
-        let mut compiler = Compiler::new();
-        compiler.use_loader(Box::new(IdentityProbeLoader(Rc::clone(&resources))));
-        compiler
-            .add_resource(uri, probe)
-            .map_err(|_| invalid("Catalog resource identity could not be probed"))?;
-        // The engine reads members in random order and stops at the first problem, so any problem
-        // with a name can hide a collision, and such a resource never compiles anyway. Other
-        // compilation errors retain the existing lazy schema-validity boundary. Probe
-        // copies/compiled output never become snapshot material.
-        if matches!(
-            compiler.compile(uri, &mut Schemas::new()),
-            Err(CompileError::DuplicateId { .. }
-                | CompileError::DuplicateAnchor { .. }
-                | CompileError::ParseIdError { .. }
-                | CompileError::ParseAnchorError { .. })
-        ) {
-            return Err(invalid(
-                "Catalog contains a conflicting schema resource identity",
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// The pinned engine with nothing but its built-in dialects. Left alone, it would read files.
-pub(crate) fn engine_without_catalog() -> Compiler {
-    struct LoadsNothing;
-    impl UrlLoader for LoadsNothing {
-        fn load(&self, _: &str) -> Result<Value, Box<dyn Error>> {
-            Err(io::Error::new(io::ErrorKind::NotFound, "Not a built-in dialect").into())
-        }
-    }
-    let mut compiler = Compiler::new();
-    compiler.use_loader(Box::new(LoadsNothing));
-    compiler
-}
-
-/// The address that the pinned engine would have to load, in its normal form. `None` if it loads
-/// nothing: it has that dialect built in, or it cannot read the address.
-///
-/// A schema needs an address that comes back unchanged; the engine would replace any other.
-pub(crate) fn external_address(uri: &str) -> Option<String> {
-    match engine_without_catalog().compile(uri, &mut Schemas::new()) {
-        Err(CompileError::LoadUrlError { url, .. }) => Some(url),
-        _ => None,
+            .chain(support.map(|entry| (&entry.schema_id, &entry.catalog_path)))
+            .map(|(uri, path)| (uri.as_str(), path.as_str()))
     }
 }
 

@@ -40,16 +40,6 @@ impl CatalogSnapshot {
 /// Paths, URI prefixes and ambient overrides are never alternative selectors.
 pub fn get_embedded_schema(uri: &str) -> Option<&'static [u8]> {
     let index = CatalogIndex::from_parts(INDEX, &material()).ok()?;
-    let path = index
-        .schemas
-        .iter()
-        .map(|entry| (&entry.schema_id, &entry.catalog_path))
-        .chain(
-            index
-                .resolver_resources
-                .iter()
-                .map(|entry| (&entry.schema_id, &entry.catalog_path)),
-        )
-        .find_map(|(id, path)| (id == uri).then_some(path))?;
+    let (_, path) = index.indexed().find(|(id, _)| *id == uri)?;
     CATALOG.get_file(path).map(|file| file.contents())
 }

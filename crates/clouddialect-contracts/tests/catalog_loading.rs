@@ -13,6 +13,7 @@ const CONTRACT: &str = "https://schemas.clouddialect.io/behavioral-contract/1.0.
 const SUPPORT: &str = "urn:clouddialect:test:support";
 const META: &str = "https://json-schema.org/draft/2020-12/schema";
 const DRAFT_7: &str = "http://json-schema.org/draft-07/schema";
+const HOME: &str = "https://schemas.example.com/support.json";
 const INDEX: &[u8] = include_bytes!("../../../catalog/index.json");
 // Exact pinned Boon 0.6.1 STD_METAFILES plus its latest-draft alias.
 const BUILTIN_PATHS: [&str; 20] = [
@@ -331,12 +332,24 @@ fn library_code_names_no_network_environment_process_or_file_api() {
     }
 }
 
-fn false_support(uri: &str) -> Result<CatalogSnapshot, clouddialect_contracts::ValidatorError> {
+/// The bundled catalog with more schemas, each given as its address and its text.
+fn with_support(
+    schemas: &[(&str, &str)],
+) -> Result<CatalogSnapshot, clouddialect_contracts::ValidatorError> {
     let (index, mut material) = parts();
     let mut index: Value = serde_json::from_slice(&index).unwrap();
-    index["resolver_resources"] = json!([{"schema_id":uri,"catalog_path":"support/false.json"}]);
-    material.insert("support/false.json".to_owned(), b"false".to_vec());
+    let mut resources = Vec::new();
+    for (number, (uri, text)) in schemas.iter().enumerate() {
+        let path = format!("support/{number}.json");
+        resources.push(json!({"schema_id": uri, "catalog_path": path}));
+        material.insert(path, text.as_bytes().to_vec());
+    }
+    index["resolver_resources"] = json!(resources);
     CatalogSnapshot::from_parts(serde_json::to_vec(&index).unwrap(), material)
+}
+
+fn false_support(uri: &str) -> Result<CatalogSnapshot, clouddialect_contracts::ValidatorError> {
+    with_support(&[(uri, "false")])
 }
 
 #[test]
@@ -459,38 +472,245 @@ fn nested_resource_ids_cannot_shadow_a_dialect_that_the_engine_has_built_in() {
     }
 }
 
-/// The pinned engine reads the members of a schema in random order and stops at the first problem.
+/// The pinned engine stops at the first problem, and it reads the members of a schema in random
+/// order.
 #[test]
 fn an_unreadable_or_repeated_name_cannot_hide_a_shadowing_resource_id() {
-    let admitted = |dialect: &str, schemas: &Value| {
-        let (index, mut material) = parts();
-        let schema = json!({"$id": EVIDENCE, "$schema": dialect, "definitions": schemas});
-        let path = "schemas/evidence-record/1.0/schema.json".to_owned();
-        material.insert(path, serde_json::to_vec(&schema).unwrap());
-        CatalogSnapshot::from_parts(index, material)
-            .map(|_| ())
-            .map_err(|error| error.description)
-    };
     for (dialect, broken) in [
         (META, json!({"x": {"$anchor": "a"}, "y": {"$anchor": "a"}})),
         (META, json!({"x": {"$id": "x"}, "y": {"$id": "x"}})),
         (META, json!({"x": {"$id": "http://["}})),
         (DRAFT_7, json!({"x": {"$id": "#%FF"}})),
     ] {
-        for claim in [None, Some(CONTRACT), Some(META)] {
+        for claim in [CONTRACT, META] {
             let mut schemas = broken.clone();
-            if let Some(address) = claim {
-                schemas["claim"] = json!({"$id": address});
-            }
-            for _ in 0..10 {
-                let error = admitted(dialect, &schemas).expect_err("the order must not matter");
-                assert!(error.contains("resource identity"), "{schemas}: {error}");
-            }
+            schemas["claim"] = json!({"$id": claim});
+            let schema = json!({"$schema": dialect, "definitions": schemas}).to_string();
+            let error = with_support(&[(HOME, &schema)])
+                .map(|_| ())
+                .expect_err(claim);
+            assert!(
+                error.description.contains("resource identity"),
+                "{schema}: {error:?}"
+            );
         }
     }
-    // The engine can use no schema whose dialect it does not know, so a claim there has no effect.
-    let claim = json!({"claim": {"$id": CONTRACT}});
-    assert!(admitted("urn:unlisted", &claim).is_ok());
+}
+
+/// docs/compatibility-policy.md gives one set of rules for every schema that a validator can see.
+#[test]
+fn a_catalog_schema_keeps_the_rules_of_a_contract_field() {
+    let refused = |uri: &str, schema: &str, reason: &str| {
+        let error = with_support(&[(uri, schema)])
+            .map(|_| ())
+            .expect_err(schema);
+        assert!(error.description.contains("resource identity"), "{error:?}");
+        assert!(error.description.contains(uri), "{error:?}");
+        assert!(error.description.contains(reason), "{schema}: {error:?}");
+    };
+    let claim = |id: &str| json!({"$id": HOME, "$defs": {"a": {"$id": id}}}).to_string();
+    for (id, reason) in [
+        (EVIDENCE.replace("schema.json", "Schema.json"), "belongs to"),
+        (META.replace("2020-12", "2020%2D12"), "belongs to"),
+        (HOME.to_owned(), "belongs to"),
+        (HOME.replace("support", "SUPPORT"), "belongs to"),
+        ("%73upport.json".to_owned(), "belongs to"),
+        ("https://example.com/b/../a".to_owned(), "must be written"),
+        ("https://example.com:99999/".to_owned(), "is not an address"),
+        (format!("https://example.com/{}", "a".repeat(500)), "512"),
+    ] {
+        refused(HOME, &claim(&id), reason);
+    }
+    let twice = |one: &str, other: &str| format!(r#"{{"$defs":{{"a":{one},"b":{other}}}}}"#);
+    for (schema, reason) in [
+        (twice(r#"{"$id":"b"}"#, r#"{"$id":"%62"}"#), "belongs to"),
+        (
+            twice(r#"{"$anchor":"n"}"#, r#"{"$dynamicAnchor":"n"}"#),
+            "already names",
+        ),
+        (twice(r#"{"$id":"b","$id":"c"}"#, "{}"), "more than one $id"),
+        // A repeated member does not hide what stands in its first copy.
+        (
+            format!(r#"{{"not":{{"$id":"{EVIDENCE}"}},"not":{{}}}}"#),
+            "belongs to",
+        ),
+    ] {
+        refused(HOME, &schema, reason);
+    }
+    // Nothing completes a relative address inside one that is not on the web.
+    let relative = json!({"$defs": {"a": {"$id": "b"}}}).to_string();
+    refused(SUPPORT, &relative, "relative address");
+    with_support(&[(HOME, &relative)]).unwrap();
+}
+
+/// Draft 4 calls the keyword `id`. A schema can name that draft through other schemas.
+#[test]
+fn a_draft_4_schema_gives_its_addresses_with_id() {
+    let draft_4 = "http://json-schema.org/draft-04/schema";
+    let [custom, further] = ["https://example.com/custom", "https://example.com/further"];
+    let extends = |uri: &str| json!({"$schema": uri}).to_string();
+    let admits = |dialect: &str, keyword: &str| {
+        let schema = json!({"$schema": dialect, "definitions": {"a": {keyword: EVIDENCE}}});
+        with_support(&[
+            (HOME, &schema.to_string()),
+            (custom, &extends(&format!("{draft_4}#"))),
+            (further, &extends(custom)),
+        ])
+        .is_ok()
+    };
+    for dialect in [
+        draft_4,
+        "https://json-schema.org/draft-04/schema#",
+        "http://json-schema.org/draft-04/schema#/",
+        custom,
+        further,
+    ] {
+        assert!(!admits(dialect, "id"), "{dialect}");
+        assert!(admits(dialect, "$id"), "{dialect}");
+    }
+    // The newest draft counts where none is known. The engine cannot use such a schema.
+    for dialect in [DRAFT_7, META, HOME, "urn:unlisted"] {
+        assert!(admits(dialect, "id"), "{dialect}");
+        assert!(!admits(dialect, "$id"), "{dialect}");
+    }
+    // The engine would find this Draft 4 schema, where only `id` counts.
+    for respelled in [
+        "HTTPS://example.com/custom",
+        "https://JSON-schema.org/draft-04/schema",
+    ] {
+        assert!(!admits(respelled, "title"), "{respelled}");
+    }
+}
+
+/// The engine reads an address under an unknown keyword only after a reference has led there, and
+/// up to Draft 7 it reads none beside a `$ref`. Other readers may see it or count from it.
+#[test]
+fn an_id_in_a_catalog_schema_stands_where_its_own_draft_reads_it() {
+    let keywords: [&[&str]; 5] = [
+        &[
+            "definitions",
+            "patternProperties",
+            "not",
+            "allOf",
+            "additionalItems",
+        ],
+        &["contains", "propertyNames"],
+        &["if", "then", "else"],
+        &[
+            "$defs",
+            "dependentSchemas",
+            "contentSchema",
+            "unevaluatedItems",
+            "unevaluatedProperties",
+        ],
+        &["prefixItems"],
+    ];
+    let place = |schema: &mut Value, keyword: &str, inner: Value| {
+        schema[keyword] = match keyword {
+            "definitions" | "patternProperties" | "$defs" | "dependentSchemas" => {
+                json!({"a": inner})
+            }
+            "allOf" | "prefixItems" => json!([inner]),
+            _ => inner,
+        };
+    };
+    for (age, draft) in [
+        "draft-04",
+        "draft-06",
+        "draft-07",
+        "draft/2019-09",
+        "draft/2020-12",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let empty = json!({"$schema": format!("http://json-schema.org/{draft}/schema#")});
+        let id = if age == 0 { "id" } else { "$id" };
+        let mut all = empty.clone();
+        for keyword in keywords[..=age].concat() {
+            place(&mut all, keyword, json!({id: keyword, "$anchor": keyword}));
+        }
+        with_support(&[(HOME, &all.to_string())]).unwrap();
+        for keyword in keywords[age + 1..].concat() {
+            // Without an address or an anchor there, the keyword means nothing and does no harm.
+            place(&mut all, keyword, json!({"$ref": "#/not"}));
+            for (name, value) in [(id, "a"), (id, "#a"), ("$anchor", "a")] {
+                let mut schema = empty.clone();
+                place(&mut schema, keyword, json!({"not": {name: value}}));
+                let error = with_support(&[(HOME, &schema.to_string())]).map(|_| ());
+                let error = error.expect_err(&format!("{draft} {schema}")).description;
+                let reason = format!("{draft}, which counts here, does not read this {name}");
+                assert!(error.contains(&reason), "{schema}: {error}");
+            }
+        }
+        // The address of the whole schema is known without its `$id`.
+        all[id] = json!(HOME);
+        all["$ref"] = json!("#/definitions/a");
+        with_support(&[(HOME, &all.to_string())]).unwrap();
+        all["not"]["$ref"] = json!("#");
+        let beside = with_support(&[(HOME, &all.to_string())]);
+        assert_eq!(beside.is_ok(), age > 2, "{draft}");
+    }
+}
+
+/// The engine takes any place for a schema once a reference leads there. Its addresses then depend
+/// on the order in which the engine meets the references, and that order is random.
+#[test]
+fn a_reference_in_a_catalog_schema_ends_where_a_keyword_puts_a_schema() {
+    let refers = |keyword: &str, reference: &str| {
+        let schema = json!({
+            "$id": HOME,
+            "not": {keyword: reference},
+            "$defs": {"a": {"default": {}}},
+            "components": {"a": {}},
+        });
+        with_support(&[(HOME, &schema.to_string())]).map_err(|error| error.description)
+    };
+    let evidence = format!("{EVIDENCE}#/patternProperties");
+    let too_deep = format!("#{}", "/not".repeat(200_000));
+    for reference in [
+        "#/components/a",
+        "#/%63omponents/a",
+        "#%2Fcomponents/a",
+        "#/components/missing",
+        "support.json#/components/a",
+        "#/$defs/a/default",
+        "#/$defs",
+        &evidence,
+        &too_deep,
+    ] {
+        for keyword in ["$ref", "$dynamicRef", "$recursiveRef"] {
+            let error = refers(keyword, reference).map(|_| ()).unwrap_err();
+            assert!(error.contains(&format!("{reference:?}")), "{error}");
+            assert!(error.contains(HOME), "{error}");
+        }
+    }
+    // Whether it leads anywhere only shows when the engine uses the schema.
+    for reference in [
+        "#/$defs/a",
+        "#/%24defs/a",
+        "#/$defs/missing",
+        "#missing",
+        "https://unlisted.invalid/schema.json#/$defs/a",
+    ] {
+        refers("$ref", reference).unwrap();
+    }
+    // Here an anchor, an address and a reference that leads nowhere compete for the first error.
+    for hidden in [json!({"$id": EVIDENCE}), json!({"$dynamicAnchor": "x"})] {
+        let schema = json!({
+            "$id": HOME,
+            "$defs": {
+                "x": {"$dynamicAnchor": "x", "$ref": "#/components/a"},
+                "y": {"$dynamicAnchor": "y", "$ref": "#/$defs/z"},
+                "z": {"$ref": "#missing"},
+            },
+            "components": {"a": hidden},
+        })
+        .to_string();
+        for _ in 0..20 {
+            assert!(with_support(&[(HOME, &schema)]).is_err(), "{schema}");
+        }
+    }
 }
 
 #[test]

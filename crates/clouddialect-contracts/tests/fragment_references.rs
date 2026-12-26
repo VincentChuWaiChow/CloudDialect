@@ -338,7 +338,7 @@ fn a_reference_that_leads_nowhere_is_rejected_by_name() {
         ),
         // JSON Schema wants an absolute address here, so nothing completes a relative one.
         (
-            json!({"$id": DIALECT.replace("schema", "own"), "$schema": "schema"}),
+            json!({"$id": DIALECT.replace("/schema", "/own"), "$schema": "schema"}),
             ".$schema",
             "\"schema\"",
         ),
@@ -613,6 +613,7 @@ fn two_schemas_of_a_field_share_no_name() {
         ("https://example.com/%ff", "https://example.com/%FF"),
         ("a://example.com/a", "a://EXAMPLE.com/a"),
         ("urn:example:a", "urn:EXAMPLE:a"),
+        ("urn:example:a", "urn:example:a?"),
     ] {
         for (first, second) in [(one, other), (other, one)] {
             let fragment = json!({"$defs": {"a": {"$id": first}, "b": {"$id": second}}});
@@ -632,6 +633,20 @@ fn two_schemas_of_a_field_share_no_name() {
                 ".$ref",
                 &format!("{second:?}"),
             );
+        }
+    }
+    // These are two addresses: only an empty query makes no difference, and letters other than
+    // A to Z keep their case.
+    for (one, other) in [
+        ("https://example.com/a?q", "https://example.com/a?q?"),
+        ("https://example.com/a?q", "https://example.com/a"),
+        ("https://example.com/a", "https://example.com/a??"),
+        ("https://example.com/%C3%A9", "https://example.com/%C3%89"),
+    ] {
+        for (first, second) in [(one, other), (other, one)] {
+            let fragment =
+                json!({"$ref": second, "$defs": {"a": {"$id": first}, "b": {"$id": second}}});
+            assert_accepted(&validator, &fragment.to_string());
         }
     }
     // Repeated members are two schemas as well.
@@ -679,12 +694,48 @@ fn an_id_gives_an_absolute_address_in_normal_form() {
         let fragment = json!({"$ref": reference, "$defs": {"a": {"$id": id}}}).to_string();
         assert_rejected(&validator, &fragment, ".$defs.a.$id", id);
     }
-    // Implementations disagree on a relative address inside one without a host.
-    for base in ["urn:example:a", "urn:example/a", "x:/a", "file:///a/b"] {
-        let fragment = json!({"$id": base, "$defs": {"a": {"$id": "b"}}}).to_string();
-        assert_rejected(&validator, &fragment, ".$defs.a.$id", "\"b\"");
+    // Implementations disagree on a relative address inside one that is not on the web.
+    for base in [
+        "urn:example:a",
+        "urn:example/a",
+        "x:/a",
+        "x://host/a",
+        "file:///a/b",
+        "file://host/a",
+    ] {
+        let id = json!({"$id": base, "$defs": {"a": {"$id": "b"}}});
+        assert_rejected(&validator, &id.to_string(), ".$defs.a.$id", "\"b\"");
+        // Only the nearest address counts.
+        let inside = json!({"$id": "https://example.com/a", "$defs": {"a": id}});
+        assert_rejected(
+            &validator,
+            &inside.to_string(),
+            ".$defs.a.$defs.a.$id",
+            "\"b\"",
+        );
         let fragment = json!({"$id": base, "$ref": "b"}).to_string();
         assert_rejected(&validator, &fragment, ".$ref", "\"b\"");
+    }
+    // They also disagree on what `..` takes back here. The engine never takes back a drive.
+    for (base, relative) in [
+        ("https://example.com/", "./C:/../b"),
+        ("https://example.com/C:/a", "../b"),
+        ("https://example.com/", "a/%2E/../b"),
+        ("https://example.com/", "a\\c/../b"),
+        ("https://example.com/", "a/\t./../b"),
+    ] {
+        for target in ["https://example.com/b", "https://example.com/a/b"] {
+            let fragment = json!({"$id": base, "$defs": {"a": {"$id": relative}}}).to_string();
+            assert_rejected(
+                &validator,
+                &fragment,
+                ".$defs.a.$id",
+                &format!("{relative:?}"),
+            );
+            let fragment = json!({"$id": base, "$ref": relative, "$defs": {"a": {"$id": target}}});
+            let named = format!("{relative:?}");
+            assert_rejected(&validator, &fragment.to_string(), ".$ref", &named);
+        }
     }
     // Two spellings of one address would hide that two schemas share it.
     for (id, normal) in [
@@ -988,6 +1039,9 @@ fn a_hostile_fragment_costs_neither_the_stack_nor_quadratic_memory() {
     let longest = json!({"$id": address(512), "$ref": address(512)});
     assert_accepted(&validator, &longest.to_string());
     let longer = json!({"$id": address(513)}).to_string();
+    assert_rejected(&validator, &longer, ".$id", "512");
+    // The normal form of this one is longer.
+    let longer = json!({"$id": address(510) + "é"}).to_string();
     assert_rejected(&validator, &longer, ".$id", "512");
 
     // A schema elsewhere is read once, however many references lead to it. Three attempts, because
