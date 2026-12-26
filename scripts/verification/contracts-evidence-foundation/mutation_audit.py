@@ -529,7 +529,7 @@ MUST_CATCH = {
         (10, "a host alone makes no base", ADDRESSES, swap('if !matches!(base_scheme, "http:" | "https:") {', 'if matches!(base_authority, "" | "//") {')),
         (10, "nothing takes back a drive", ADDRESSES, swap("!kept.pop().unwrap_or_default().bytes().all(is_plain)", "kept.pop().is_some_and(|_| false)")),
         (10, "an embedded address has one spelling", RESOURCES, swap("filter(|normal| **normal != address)", "filter(|normal| false && **normal != address)")),
-        (10, "an address is never read", ADDRESSES, swap("compiler.use_loader(Box::new(LoadsNothing));", "let _ = LoadsNothing;")),
+        (10, "an address is never read", ADDRESSES, swap("compiler.use_loader(Box::new(SchemeUrlLoader::new()));", "let _ = SchemeUrlLoader::new();")),
     ],
     ("fragment_references", "a_member_that_json_schema_does_not_read_as_a_reference_stays_opaque"): [
         (10, "plain data is not searched", RESOURCES, swap('"additionalProperties" | "not"', '"additionalProperties" | "default" | "not"')),

@@ -1,10 +1,7 @@
 //! Addresses of JSON Schemas: when two count as one, how a relative one is completed, and which ones
 //! the pinned engine has built in.
 
-use std::{error::Error, io};
-
-use boon::{CompileError, Compiler, Schemas, UrlLoader};
-use serde_json::Value;
+use boon::{CompileError, Compiler, Schemas, SchemeUrlLoader};
 
 /// The JSON Schema dialects that the pinned engine has built in, with the documents they consist
 /// of. It knows each one under both prefixes, and no catalog can replace one.
@@ -91,14 +88,9 @@ pub(crate) fn percent_decode(text: &str) -> Vec<u8> {
 
 /// The pinned engine with nothing but its built-in dialects. Left alone, it would read files.
 pub(crate) fn engine_without_catalog() -> Compiler {
-    struct LoadsNothing;
-    impl UrlLoader for LoadsNothing {
-        fn load(&self, _: &str) -> Result<Value, Box<dyn Error>> {
-            Err(io::Error::new(io::ErrorKind::NotFound, "Not a built-in dialect").into())
-        }
-    }
     let mut compiler = Compiler::new();
-    compiler.use_loader(Box::new(LoadsNothing));
+    // Without a loader for any scheme, it loads nothing.
+    compiler.use_loader(Box::new(SchemeUrlLoader::new()));
     compiler
 }
 

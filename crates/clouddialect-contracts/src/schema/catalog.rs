@@ -1,17 +1,13 @@
 //! Catalog inventory/identity checks. This is neither provenance nor a schema resolver.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    error::Error,
-    io,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
-use boon::{Compiler, Schemas, UrlLoader};
+use boon::Schemas;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
-    addresses::{dialect_addresses, external_address, identity},
+    addresses::{dialect_addresses, engine_without_catalog, external_address, identity},
     resources::CatalogSchemas,
 };
 use crate::{
@@ -71,20 +67,6 @@ pub struct ResolverResource {
     pub catalog_path: String,
 }
 
-// Bootstrap trusts the compiled-in index schema, never a selector in input bytes.
-struct IndexSchemaLoader;
-
-impl UrlLoader for IndexSchemaLoader {
-    fn load(&self, url: &str) -> Result<Value, Box<dyn Error>> {
-        if url != INDEX_URI {
-            return Err(
-                io::Error::new(io::ErrorKind::NotFound, "unlisted bootstrap schema").into(),
-            );
-        }
-        Ok(serde_json::from_slice(INDEX_SCHEMA)?)
-    }
-}
-
 impl CatalogIndex {
     /// Checks index shape and exact URI/path/material inventory from caller-owned bytes.
     /// Does not acquire files, authenticate material or freeze/digest it. The
@@ -94,8 +76,11 @@ impl CatalogIndex {
         material: &BTreeMap<String, Vec<u8>>,
     ) -> Result<Self, ValidatorError> {
         let value = parse_json(index)?;
-        let mut compiler = Compiler::new();
-        compiler.use_loader(Box::new(IndexSchemaLoader));
+        // Bootstrap trusts the compiled-in index schema, never a selector in input bytes.
+        let mut compiler = engine_without_catalog();
+        compiler
+            .add_resource(INDEX_URI, parse_json(INDEX_SCHEMA)?)
+            .expect("the address of the index schema is absolute");
         compiler.enable_format_assertions();
         let mut schemas = Schemas::new();
         let root = compiler
