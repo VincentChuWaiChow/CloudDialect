@@ -70,7 +70,8 @@ def _date_time(value):
     if not parts:
         return False
     day, hour, minute, second, sign, *offset = parts.groups()
-    date.fromisoformat(day)  # raises ValueError if there is no such day
+    # Raises ValueError if there is no such day. Python has no year 0, which is a leap year like 2000.
+    date.fromisoformat(re.sub("^0000", "2000", day))
     if second != "60":
         return True
     # A leap second ends a day in UTC. Whether that day had one is not checked.

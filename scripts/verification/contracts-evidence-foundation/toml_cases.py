@@ -101,6 +101,14 @@ def cases(count, seed):
             yield json.dumps({"text": text, "toml_1_0": wanted}, ensure_ascii=False)
 
 
+def ends_in_a_value(text):
+    try:
+        tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        return "at end of document" in str(error)
+    return False
+
+
 def documents(directory):
     """The files of a directory, with their tables moved below the one that a manifest has for them."""
     for path in sorted(directory.rglob("*.toml")):
@@ -108,7 +116,9 @@ def documents(directory):
             text = path.read_bytes().decode()
         except UnicodeDecodeError:  # no TOML, and JSON cannot hold it
             continue
-        text = re.sub(r"(?m)^([ \t]*\[\[?)", r"\1x.probe.", text)
+        # A row of an array can look like a table, and so can a line of a string.
+        header = lambda match: match[0] if ends_in_a_value(match.string[:match.start()]) else match[0] + "x.probe."
+        text = re.sub(r"(?m)^[ \t]*\[\[?", header, text)
         verdict = is_toml_1_0(f"[x.probe]\n{text}\n")
         yield json.dumps({"text": text, "toml_1_0": verdict}, ensure_ascii=False)
 

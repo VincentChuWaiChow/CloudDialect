@@ -9,6 +9,7 @@ reason, then the totals. Nothing is fetched. https://www.schemastore.org/api/jso
 lists many public schemas.
 """
 
+from codecs import BOM_UTF8
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -34,12 +35,12 @@ def build():
 
 
 def problem(runner, schema):
-    """The validator's error for a contract with this schema, which is JSON text, or None."""
+    """The validator's error for a contract with these bytes as the schema, or None."""
     contract = json.loads(CONTRACT.read_bytes())
     del contract["inputs"]
-    text = f'{{"inputs": {schema}, {json.dumps(contract)[1:]}'
+    document = b'{"inputs": ' + schema.removeprefix(BOM_UTF8) + b", " + json.dumps(contract)[1:].encode()
     with tempfile.TemporaryDirectory() as fixture:
-        Path(fixture, "input.json").write_text(text, encoding="utf-8")
+        Path(fixture, "input.json").write_bytes(document)
         Path(fixture, "expected.json").write_text(json.dumps(ACCEPTED), encoding="utf-8")
         done = subprocess.run([runner, "--fixture", fixture], text=True, capture_output=True)
     if done.returncode == 0:
@@ -65,7 +66,7 @@ def kind(error):
 def main():
     directory = Path(sys.argv[1])
     files, runner = sorted(directory.rglob("*.json")), build()
-    judge = lambda file: problem(runner, file.read_text(encoding="utf-8-sig"))
+    judge = lambda file: problem(runner, file.read_bytes())
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         errors = {file: error for file, error in zip(files, pool.map(judge, files)) if error}
     for file, error in errors.items():

@@ -84,7 +84,10 @@ class CrossValidationTests(unittest.TestCase):
                              ("0001-01-01T00:00:60+00:01", True), ("9999-12-31T23:58:60-00:01", True),
                              ("2016-12-31T23:59:61Z", False), ("2016-12-31T23:58:60Z", False),
                              ("2016-12-31T22:59:60Z", False), ("2016-12-31T23:59:60+01:00", False),
-                             ("2016-02-30T23:59:60Z", False)):
+                             ("2016-02-30T23:59:60Z", False),
+                             # RFC 3339 has a year 0, and it is a leap year. Python has none.
+                             ("0000-01-01T00:00:00Z", True), ("0000-02-29T00:00:00Z", True),
+                             ("0000-02-30T00:00:00Z", False), ("0000-13-01T00:00:00Z", False)):
             with self.subTest(value=value):
                 self.assertEqual(self.tool.FORMATS.conforms(value, "date-time"), holds)
 

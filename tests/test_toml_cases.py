@@ -30,6 +30,8 @@ class TomlCasesTests(unittest.TestCase):
             "b/new.toml": b"a = {b = 1,}\n",
             "a.toml": b"a = '\xc3\xa9'\r\n[b]\r\n [[ c ]]\r\n[b.d] # [\r\n",
             "bytes.toml": b"a = '\xff'\n",
+            # Only the last line is a table.
+            "rows.toml": b"a = [\n[1, 2],\n  [3]\n]\nb = '\'\'\n[c]\n'\'\'\n[d]\n",
             "a.json": b"{}",
         }
         with tempfile.TemporaryDirectory() as folder:
@@ -42,6 +44,7 @@ class TomlCasesTests(unittest.TestCase):
         self.assertEqual(written, [
             {"text": moved, "toml_1_0": True},
             {"text": "a = {b = 1,}\n", "toml_1_0": False},
+            {"text": "a = [\n[1, 2],\n  [3]\n]\nb = '\'\'\n[c]\n'\'\'\n[x.probe.d]\n", "toml_1_0": True},
         ])
 
 
