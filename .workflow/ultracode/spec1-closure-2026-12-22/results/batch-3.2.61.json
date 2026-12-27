@@ -1,0 +1,86 @@
+{
+  "batch": "3.2.61",
+  "status": "pass",
+  "case_paths": [
+    "integration/offline-resolution/unresolvable-ref-in-inputs"
+  ],
+  "exact_files": [
+    {
+      "path": "crates/clouddialect-contracts/fixtures/integration/offline-resolution/unresolvable-ref-in-inputs/input.json",
+      "sha256": "188753b8d20e81355d3f11efb6061abe28722daf475e702fc4245d2bc968c4a4"
+    },
+    {
+      "path": "crates/clouddialect-contracts/fixtures/integration/offline-resolution/unresolvable-ref-in-inputs/expected.json",
+      "sha256": "49d6d7e3531ad450bb68650c5647423226489b92a5bdda0fd2be21df70004f1d"
+    }
+  ],
+  "approval": {
+    "asked": "I recommend the minimal contract with `\"inputs\": {\"$ref\": \"https://example.com/unknown-schema\"}`, expected to fail with `unresolvable-reference` at `inputs.$ref`. Want me to add that fixture to the conformance corpus and push it to the session branch?",
+    "owner": "Go ahead and verify",
+    "at": "2026-12-25T00:14:24Z",
+    "note": "The owner approved the pair as described, not its bytes, which were written afterwards. The expected URI in the message comes from decision 7 of the run report at 736fb1e."
+  },
+  "before_the_reference_check": {
+    "commit": "4138e55",
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--offline",
+      "--test",
+      "conformance",
+      "--",
+      "integration/offline-resolution"
+    ],
+    "exit": 1,
+    "message": "outcome: expected \"fail\", actual \"pass\""
+  },
+  "tested_commit": "98940151f8111bc5d2965ec54772545bf910f2e5",
+  "full_test_command": [
+    "cargo",
+    "test",
+    "--locked",
+    "--offline"
+  ],
+  "exit": 0,
+  "rust_tests_including_doctests": 315,
+  "fixtures_executed": 103,
+  "canonical_fixture_count": 102,
+  "exact_prefix_checks": [
+    {
+      "path": "integration/offline-resolution/unresolvable-ref-in-inputs",
+      "exit": 0,
+      "count": 1
+    }
+  ],
+  "wrong_expectations": {
+    "tried": [
+      "outcome",
+      "category",
+      "field path",
+      "parent field path",
+      "URI",
+      "no error",
+      "two errors",
+      "one warning"
+    ],
+    "result": "The fixture fails with each."
+  },
+  "defects_planted_in_the_validator": {
+    "noticed_by_the_fixture": [
+      "no reference check",
+      "`$ref` not read",
+      "`inputs` not read",
+      "path without the member",
+      "another category",
+      "message without the URI"
+    ],
+    "not_noticed_by_the_fixture": [
+      "validation goes on after the bad reference"
+    ],
+    "note": "The rest of this contract is valid, so going on finds nothing more. The Rust test nothing_else_is_validated_once_a_reference_fails notices it. The fixture for `$schema` has the same limit, and no test covered it there; nothing_else_is_validated_once_the_instance_schema_is_unresolvable was added for it."
+  },
+  "second_validator": "Python jsonschema accepts the contract, because the schema allows any object as `inputs`. cross_validate.py lists the difference.",
+  "scope": "Structural validation of one contract. No network, native or backend claim.",
+  "completed_at": "2026-12-25T00:22:46Z"
+}

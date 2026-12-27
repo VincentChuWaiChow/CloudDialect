@@ -1,20 +1,25 @@
+//! The runner of the conformance corpus:
+//! `cargo test --test conformance -- [DIRECTORY PREFIX] [--fixture-root DIRECTORY]`.
+
 #[path = "support/fixtures.rs"]
-mod fixtures;
+pub mod fixtures;
 
 use std::{
-    path::PathBuf,
+    path::Path,
     process::{Command, ExitCode},
 };
 
-fn run() -> Result<(), String> {
-    let arguments: Vec<_> = std::env::args().skip(1).collect();
-    if arguments.first().is_some_and(|arg| arg == "--fixture") {
-        if arguments.len() != 2 {
+/// `child` starts this program again to do one job on a path.
+pub fn run(arguments: &[String], child: impl Fn(&str, &Path) -> Command) -> Result<(), String> {
+    match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["--fixture", directory] => return fixtures::check_fixture(Path::new(directory)),
+        ["--decoy", root] => return fixtures::write_decoy_catalog(Path::new(root)),
+        ["--fixture" | "--decoy", ..] => {
             return Err("invalid internal fixture arguments".to_owned());
         }
-        return fixtures::check_fixture(&PathBuf::from(&arguments[1]));
+        _ => {}
     }
-    let mut root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let mut root = fixtures::crate_root().join("fixtures");
     let mut prefix = None;
     let mut arguments = arguments.iter();
     while let Some(argument) = arguments.next() {
@@ -30,20 +35,24 @@ fn run() -> Result<(), String> {
         }
     }
     let selected = fixtures::discover(&root, prefix)?;
-    let executable = std::env::current_exe().map_err(|e| e.to_string())?;
     for directory in &selected {
-        let mut command = Command::new(&executable);
-        command.arg("--fixture").arg(directory);
-        fixtures::run_bounded(command, fixtures::FIXTURE_TIMEOUT)
+        fixtures::run_fixture(directory, fixtures::FIXTURE_TIMEOUT, &child)
             .map_err(|e| format!("{}: {e}", directory.display()))?;
-        println!("PASS {}", directory.strip_prefix(&root).unwrap().display());
+        println!("PASS {}", fixtures::portable_name(&root, directory)?);
     }
     println!("{} conformance fixtures passed", selected.len());
     Ok(())
 }
 
 fn main() -> ExitCode {
-    match run() {
+    let arguments: Vec<_> = std::env::args().skip(1).collect();
+    let executable = std::env::current_exe().expect("the path of this program");
+    let child = |job: &str, path: &Path| {
+        let mut command = Command::new(&executable);
+        command.arg(format!("--{job}")).arg(path);
+        command
+    };
+    match run(&arguments, child) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{}", error.chars().take(2048).collect::<String>());

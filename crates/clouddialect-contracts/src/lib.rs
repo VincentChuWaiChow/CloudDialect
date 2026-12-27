@@ -3,6 +3,9 @@
 //! Catalog inventory checks and phase/document declarations are available.
 //! Structural validation is available; later phases remain incomplete.
 //! No result authorizes acceptance.
+//!
+//! Input that you do not trust can crash the validator or keep it busy, so isolate it and limit
+//! its memory and time. See "Documents from outside" in `docs/compatibility-policy.md`.
 
 mod documents;
 
@@ -11,6 +14,7 @@ pub mod manifest;
 pub mod schema;
 pub mod validator;
 
+pub use documents::new_document_id;
 pub use schema::{CatalogSnapshot, CatalogUrlLoader};
 pub use validator::{
     Validate, Validator, check_evidence_completeness, check_fidelity_mapping, verify_artifact_hash,

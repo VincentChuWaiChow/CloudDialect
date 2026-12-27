@@ -238,6 +238,11 @@ fn every_resource_dimension_must_be_covered_on_that_dependency() {
         incomplete["unresolved_assumptions"][0]["behavior"] = json!(dimension);
         v["resource_dependencies"] = json!([incomplete]);
         assert!(valid(&h, &v), "matching assumption covers {dimension}");
+        let mut assumed = resource(0);
+        let assumptions = assumed["unresolved_assumptions"].as_array_mut().unwrap();
+        assumptions.remove(i);
+        v["resource_dependencies"] = json!([assumed]);
+        assert!(!valid(&h, &v), "three assumptions cannot cover {dimension}");
     }
 }
 
@@ -267,7 +272,9 @@ fn resource_assumptions_are_populated_even_when_known_values_already_cover_every
     let h = harness();
     for key in ["behavior", "assumption_id", "description", "reason"] {
         let mut v = contract();
-        v["resource_dependencies"] = json!([resource(0)]);
+        v["resource_dependencies"] = json!([resource(15)]);
+        v["resource_dependencies"][0]["unresolved_assumptions"] =
+            resource(0)["unresolved_assumptions"].clone();
         v["resource_dependencies"][0]["unresolved_assumptions"][0]
             .as_object_mut()
             .unwrap()

@@ -3,6 +3,8 @@ use clouddialect_contracts::{
 };
 use serde_json::{Value, json};
 
+#[path = "support/complete_documents.rs"]
+mod complete;
 #[path = "support/documents.rs"]
 mod documents;
 
@@ -125,4 +127,38 @@ fn opaque_extension_values_and_schema_fragments_are_not_reinterpreted() {
         validate(DocumentKind::EvidenceRecord, evidence.as_bytes()).outcome,
         StructuralOutcome::Warn
     );
+}
+
+/// Repeat the first member of the object at `path`. Return the text and the index of the closing
+/// quote of the repeated name.
+fn repeated(document: &Value, path: &str) -> Option<(String, usize)> {
+    let object = document.pointer(path)?.as_object()?;
+    let (name, value) = object.iter().next()?;
+    let mut hole = document.clone();
+    *hole.pointer_mut(path)? = json!("HOLE");
+    let text = format!("\n  {}", serde_json::to_string_pretty(&hole).unwrap());
+    let (before, after) = text.split_once("\"HOLE\"")?;
+    let members = serde_json::to_string_pretty(object).unwrap();
+    let start = format!("{before}{},{}", members.strip_suffix("\n}")?, json!(name));
+    Some((format!("{start}:{value}}}{after}"), start.len() - 1))
+}
+
+#[test]
+fn a_repeated_member_is_reported_where_it_stands_in_the_whole_document() {
+    for (kind, document, _) in complete::complete_documents() {
+        let kind: DocumentKind = serde_json::from_value(json!(kind)).unwrap();
+        for path in complete::pointers(&document, "") {
+            let Some((text, position)) = repeated(&document, &path) else {
+                continue;
+            };
+            let result = validate(kind, text.as_bytes());
+            assert_eq!(result.outcome, StructuralOutcome::Fail, "{kind:?} {path}");
+            assert_eq!(result.errors[0].category, ErrorCategory::Unparseable);
+            let offset = result.errors[0].byte_offset.unwrap();
+            assert!(
+                offset.abs_diff(position) <= 1,
+                "{kind:?} {path}: offset {offset}, repeated name at {position}"
+            );
+        }
+    }
 }

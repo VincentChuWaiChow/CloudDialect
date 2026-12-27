@@ -182,12 +182,18 @@ fn fidelity_is_closed_and_lowercase() {
         ("unsupported", ManifestFidelity::Unsupported),
     ] {
         assert_eq!(
-            serde_json::from_value::<ManifestFidelity>(json!(text)).unwrap(),
+            toml::Value::from(text)
+                .try_into::<ManifestFidelity>()
+                .unwrap(),
             expected
         );
     }
     for text in ["FULL", "equivalent-within-contract", "unknown", "accepted"] {
-        assert!(serde_json::from_value::<ManifestFidelity>(json!(text)).is_err());
+        assert!(
+            toml::Value::from(text)
+                .try_into::<ManifestFidelity>()
+                .is_err()
+        );
     }
 }
 

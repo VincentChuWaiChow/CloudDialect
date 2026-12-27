@@ -1,0 +1,109 @@
+What can end the process or keep it busy
+Measured on 2026-12-26 with rustc 1.97.0: structural validation of one document per process.
+The parts on repeated validation, which is about manifests, on long addresses and on the memory
+that a manifest takes were added on 2026-12-27, the last one with rustc 1.101.0.
+An agent found most of this, and the numbers below come from a second run. `master` has the same
+engine, catalog and error lists, so it has all of these problems. The programs were not kept, but
+each document can be rebuilt from its description.
+
+1. With the bundled catalog
+
+   Memory. Every error holds a copy of the document's `id` and `format_version`, however long they
+   are, and nothing limits the number of errors. If one of the two is long, memory grows with the
+   square of the size. This run knew this since 2026-12-24 (open-points-2026-12-24.txt), but not
+   how far it goes. Release build:
+
+   document                                                    size       errors      memory
+   evidence record, one half is its `id`, the other half       0.1 MB      25,003     1.2 GB
+   is a list of numbers as `required_extensions`               0.2 MB      50,003     4.8 GB
+   the same with a long version, `1.0.0+aaa...`, and an        0.1 MB      25,001     1.2 GB
+   ordinary `id`
+   the same with neither of them long                          0.2 MB     100,001     0.06 GB
+   contract with empty objects as `obligations`                0.6 MB     800,000     0.6 GB
+                                                               4.0 MB   5,333,332     4.0 GB
+
+   If there is not enough memory, the process ends ("memory allocation failed"). On `master` this
+   was tried with a document of 1 MB and a limit of 2.5 GB.
+
+   A manifest has the same problem, because each of its errors holds a copy of `pack.id`. Here
+   `pack.id` is half of the manifest, and the rest are `toolchain` entries with a wrong
+   `version_range`. The code for this is the same on `master`:
+
+   0.2 MB       2,478 errors     0.26 GB
+   0.4 MB       4,978 errors     1.0 GB
+   1.0 MB                        more than 6 GB, the limit that was set; the process ended
+
+   Depth. No document can make the engine call itself without end. The five schemas hold 18 $ref,
+   all of them local, and no circle. In a debug build with a stack of 2 MB, 54 documents with 127
+   levels, the most that the parser takes, gave a result. They cover the five kinds of documents
+   and 18 places for free values, such as `inputs`, `configuration` and extension fields.
+
+   Time. Of 51 documents of about 4 MB with long lists, objects and strings, the valid ones took
+   0.8 s at most, in a release build. The slowest was a verification result with 1.3 million empty
+   tests: 6 s and 5.3 million errors.
+   That was before 557f8e9, which reads every document twice. With 50 other valid documents of 2 to
+   5 MB this added 0.2 s at most, and none took longer than 0.7 s. With six more, of 4 to 7 MB, the
+   memory was measured too. It grew by 50 MB at most, and the largest amount was 0.86 GB.
+
+   Repeated validation. Semantic validation validates a document again for every reference to it,
+   and compiles its schema again each time. Here every entry of a manifest names the same
+   contract, and all `evidence_refs` of the contract name the same record. Everything is valid.
+   Release build, one run each, so the times are rough:
+
+   manifest               contract                  now         `master`
+   1 entry,     1.0 KB    100 references,  4 KB     0.1 s       0.1 s
+   20 entries,  2.6 KB    200 references,  8 KB     2.5 s       3.6 s
+   40 entries,  4.3 KB    400 references, 16 KB     9.0 s       11 s
+   100 entries, 9.4 KB    500 references, 20 KB     32 s        not run
+
+   For every entry, the contract is validated twice and each of its references looked up once.
+   That makes 16,000 validations of the same small record in the third case.
+
+   The errors are collected again too, as the security review found. Here the record is invalid,
+   with 500 numbers as `required_extensions`, and has 1.3 KB. The memory is the same on `master`:
+
+   manifest               contract                  errors       memory
+   1 entry,     1.0 KB    500 references, 20 KB       250,500    0.11 GB
+   20 entries,  2.6 KB    500 references, 20 KB     5,010,000    1.9 GB
+
+   Long addresses. A contract with one long `$id` and many short addresses below it takes longer
+   than on `master`, which did not work out what an address means. The security review found
+   this. "Before" is 557f8e9, "now" a change of one line. Release build, best of eight runs in
+   turn, `master` best of three:
+
+   contract                                              size       before    now       `master`
+   `$id` that ends in 480 slashes, 60,000 `$id`          0.90 MB    1.52 s    0.83 s    0.06 s
+   the same with 60,000 `$ref`                           0.96 MB    1.15 s    0.38 s    0.06 s
+   `$id` with 240 short segments, 50,000 `$id`           0.75 MB    1.04 s    0.65 s    0.05 s
+   `$id` with one long segment, 60,000 `$id`             0.90 MB    0.44 s    0.40 s    0.07 s
+   short `$id`, 60,000 `$id`                             0.90 MB    0.20 s    0.20 s    0.07 s
+
+   An address may have at most 512 bytes, so the time per MB is limited.
+
+2. With a catalog of the caller
+
+   The engine calls itself for every reference that it follows, every keyword that holds a schema
+   and every level of the document. This is the largest input that worked and the smallest that
+   overflowed the stack, among the sizes tried:
+
+                                                         build     stack    worked     overflowed
+   Schema {"properties": {"a": {"$ref": "#"}}} and       debug     2 MB     60         90 levels
+   a document {"a": {"a": ...}}
+   The same with 125 levels and the reference inside     release   2 MB     4          6 allOf
+   nested allOf                                          release   8 MB     16         30 allOf
+   A schema that is a chain of $ref                      debug     2 MB     200        300 $ref
+                                                         debug     8 MB     800        1,200 $ref
+                                                         release   2 MB     1,000      1,500 $ref
+                                                         release   8 MB     4,000      6,000 $ref
+
+   If a schema refers to itself twice at one place, as in {"a": {"allOf": [{"$ref": "#"}, {"$ref":
+   "#"}]}}, the time doubles with every level: 0.3 s for 20 levels and 1.2 s for 22, release build.
+
+   A `pattern` that repeats \d is read in quadratic time: 0.5 s for 1,000 of them, 2.0 s for 2,000,
+   8 s for 4,000, release build.
+
+   In a debug build the engine panics at some patterns: \p{Foo}, a{1000}{1000} and a \d inside 250
+   groups. A release build reports an error for the first two and accepts the third.
+
+3. Not looked at: other platforms, `check_evidence_completeness`, which also validates a record
+   again for every reference to it, and whether other shapes of a document are worse than these.

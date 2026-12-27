@@ -1,0 +1,78 @@
+{
+  "title": "Spec 1 closure",
+  "slug": "spec1-closure-2026-12-22",
+  "created_at": "2026-12-22",
+  "updated_at": "2026-12-27",
+  "status": "partial",
+  "mode": "delegated",
+  "baseline_ref": "6a70dd52749d4b4640a0548e76c99b4a800c8310",
+  "risk_level": "medium",
+  "eval_contract": {
+    "level": "inline",
+    "path": "plan.md",
+    "status": "met",
+    "unmet": []
+  },
+  "dispatches": 24,
+  "dispatch_limit": 1,
+  "repairs_used": 15,
+  "repair_limit": 1,
+  "integration_owner": "parent",
+  "numbered_tasks_closed": 12,
+  "numbered_tasks_open": {
+    "contracts-evidence-foundation": [
+      16,
+      21,
+      22,
+      26
+    ],
+    "execution-isolation": 21,
+    "python-oss-to-s3-pack": 17
+  },
+  "conformance": {
+    "fixtures_executed": 103,
+    "fixtures_admitted": 103,
+    "unadmitted_candidates": []
+  },
+  "native_probes_run": false,
+  "release_authorized": false,
+  "awaiting_owner": [
+    "fixtures for competing addresses and TOML 1.1",
+    "exact versions in Cargo.toml",
+    "limits on the memory and time that a document from outside can cost",
+    "simpler rules for the schemas of a catalog"
+  ],
+  "dispatch_note": "Both limits are those of the plan. What went beyond them followed requests. On 2026-12-24 the owner asked for a review by other agents (three agents). The review that the owner passed on on 2026-12-25 asked to review its repairs again (two agents, then one for the repairs of those, then one for the next repair, which was sent out a second time for the follow-up). On 2026-12-26 the owner asked for several agents (six, the last of them on 2026-12-27). Three of them got a second task: one examined the repair of its own finding, one the records changed after its first check, one the repairs of its three points. On 2026-12-27 the owner asked for several parallel agents for the update of the dependencies (four; one of them got two more tasks). A second task for the same agent counts as a dispatch. Repairs count one pass after each review, follow-up, re-check or check of the records that led to changes.",
+  "repairs_reviewed_independently": false,
+  "repairs_review_note": "All but the last one were. It corrects nine passages, a comment and two small flaws of the audit script, and has tests for the script. The last change of the rules, aabc813, was examined by one of the two agents that had found its cause, and 557f8e9 by the one that had found its cause. 5bdfebe changed one more line of the library to save time, and the agent of the security review compared both forms for 1,111,111 inputs.",
+  "implementation_plan_units_closed": [
+    "2.6"
+  ],
+  "planted_defects": {
+    "planted": 262,
+    "caught": 262,
+    "schema_edits": 1042,
+    "schema_edits_with_a_gap": 0
+  },
+  "line_coverage_percent": 96.0,
+  "hosted_metadata_preflight_runs": 2,
+  "numbered_tasks_reopened": [
+    16
+  ],
+  "rulings_of_2026_12_25": {
+    "D1": "done",
+    "D2": "done without the pins",
+    "D3": "done",
+    "D4": "done",
+    "D5": "done",
+    "D6": "done"
+  },
+  "answers_of_2026_12_27": {
+    "decision_1": "approved (G-DEPS): serde 1.0.230, toml_parser 1.1.7 and Rust 1.101. Done.",
+    "decision_2": "1.0.0 is not published yet, so the stricter checks fit into it",
+    "merge": "asked for"
+  },
+  "implementation_plan_units_reopened": [
+    "2.7"
+  ]
+}

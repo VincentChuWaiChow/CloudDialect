@@ -2,6 +2,11 @@
 
 use clouddialect_contracts as api;
 
+/// The interface on which Spec 2 builds. To compile this file is the whole check.
+#[allow(dead_code, clippy::type_complexity)]
+#[path = "../../../scripts/verification/execution-isolation/upstream_signatures.rs"]
+mod upstream_signatures;
+
 fn same_type<T>(_: Option<T>) {}
 
 macro_rules! aliases {

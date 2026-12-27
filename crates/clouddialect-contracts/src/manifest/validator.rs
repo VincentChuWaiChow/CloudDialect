@@ -4,6 +4,7 @@ use std::{collections::BTreeSet, sync::OnceLock};
 
 use regex::Regex;
 use semver::{Version, VersionReq};
+use toml::de::{DeTable, DeValue};
 
 use super::{ManifestFidelity, ManifestOutcome, ManifestValidationResult, PackManifest};
 use crate::{
@@ -113,14 +114,31 @@ impl ManifestValidator {
 
     /// Validates local rules without granting capabilities or checking fidelity.
     pub fn validate_manifest(&self, toml_bytes: &[u8]) -> ManifestValidationResult {
+        // The parser's Display/message may contain attacker-controlled data.
+        const UNDECODABLE: &str = "Manifest could not decode as the required TOML structure";
         let text = match std::str::from_utf8(toml_bytes) {
             Ok(text) => text,
-            Err(error) => return unparseable(Some(error.valid_up_to())),
+            Err(error) => return unparseable(Some(error.valid_up_to()), UNDECODABLE),
         };
+        let undecodable =
+            |error: toml::de::Error| unparseable(error.span().map(|span| span.start), UNDECODABLE);
+        match DeTable::parse(text).map(|document| too_deep(document.into_inner())) {
+            Ok(None) => {}
+            Ok(offset) => {
+                return unparseable(offset, "Manifest nests a value more than 128 levels deep");
+            }
+            Err(error) => return undecodable(error),
+        }
         let manifest: PackManifest = match toml::from_str(text) {
             Ok(manifest) => manifest,
-            Err(error) => return unparseable(error.span().map(|span| span.start)),
+            Err(error) => return undecodable(error),
         };
+        if let Some(offset) = toml_1_1_syntax(text) {
+            return unparseable(
+                Some(offset),
+                "Manifest uses syntax that TOML 1.0 does not have",
+            );
+        }
         let mut errors = Vec::new();
         let mut report = |path: &str, category, description: &str| {
             errors.push(ValidatorError {
@@ -317,7 +335,7 @@ impl ManifestValidator {
     }
 }
 
-fn unparseable(byte_offset: Option<usize>) -> ManifestValidationResult {
+fn unparseable(byte_offset: Option<usize>, description: &str) -> ManifestValidationResult {
     ManifestValidationResult {
         outcome: ManifestOutcome::Fail,
         structural_errors: vec![ValidatorError {
@@ -325,13 +343,78 @@ fn unparseable(byte_offset: Option<usize>) -> ManifestValidationResult {
             format_version: None,
             category: ErrorCategory::Unparseable,
             field_path: None,
-            // The parser's Display/message may contain attacker-controlled data.
-            description: "Manifest could not decode as the required TOML structure".into(),
+            description: description.into(),
             byte_offset,
         }],
         semantic_errors: Vec::new(),
         warnings: Vec::new(),
     }
+}
+
+/// Byte offset of the first value on level 129, if the document is that deep.
+///
+/// The parser allows 80 nested brackets and 80 parts in each key, so together about 6,500
+/// levels. Converting or dropping such a value calls itself for every level, which can overflow
+/// the stack. So this takes the document apart level by level.
+fn too_deep(document: DeTable) -> Option<usize> {
+    let mut level: Vec<_> = document.into_iter().map(|(_, value)| value).collect();
+    let mut offset = None;
+    let mut depth = 1;
+    while !level.is_empty() {
+        if depth == 129 {
+            offset = level.iter().map(|value| value.span().start).min();
+        }
+        level = level
+            .into_iter()
+            .flat_map(|value| match value.into_inner() {
+                DeValue::Table(table) => table.into_iter().map(|(_, value)| value).collect(),
+                DeValue::Array(array) => array.into_iter().collect(),
+                _ => Vec::new(),
+            })
+            .collect();
+        depth += 1;
+    }
+    offset
+}
+
+/// Byte offset of the first syntax that TOML 1.1 added to TOML 1.0 (NFR-1.2).
+///
+/// The `toml` crate may read both, depending on the versions that are locked. `text` must be a
+/// document that it has read: only there is every string and bracket known to be closed.
+fn toml_1_1_syntax(text: &str) -> Option<usize> {
+    static TOKEN: OnceLock<Regex> = OnceLock::new();
+    static ESCAPE: OnceLock<Regex> = OnceLock::new();
+    let tokens = TOKEN.get_or_init(|| {
+        // Strings, comments, line ends, brackets and times. A sign marks the offset of a time.
+        Regex::new(
+            r##"(?s)"""(?:\\.|[^\\])*?"""+|"(?:\\.|[^"\\])*"|'''.*?'''+|'[^']*'|#[^\n]*|\r?\n|[\[\]{}]|[+-]?[0-9]{2}:[0-9]{2}(?::[0-9]{2})?"##,
+        )
+        .expect("fixed TOML token grammar")
+    });
+    let escapes = ESCAPE.get_or_init(|| Regex::new(r"(?s)\\.").expect("fixed escape grammar"));
+    let mut open = Vec::new();
+    tokens.find_iter(text).find_map(|token| {
+        let (start, token) = (token.start(), token.as_str());
+        match token.as_bytes()[0] {
+            b'"' => escapes
+                .find_iter(token)
+                .find(|escape| [r"\e", r"\x"].contains(&escape.as_str()))
+                .map(|escape| start + escape.start()),
+            bracket @ (b'[' | b'{') => {
+                open.push(bracket);
+                None
+            }
+            b']' | b'}' => {
+                // An array may end in a comma in TOML 1.0 too.
+                let table = open.pop() == Some(b'{');
+                (table && text[..start].trim_end().ends_with(',')).then_some(start)
+            }
+            b'#' | b'\r' | b'\n' => (open.last() == Some(&b'{')).then_some(start),
+            // A time without seconds.
+            b'0'..=b'9' => (token.len() == 5).then_some(start),
+            _ => None,
+        }
+    })
 }
 
 fn parse_version(text: &str) -> Result<Version, ErrorCategory> {

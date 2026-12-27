@@ -13,7 +13,7 @@ This spec does not define Rust CLI behavior, worker isolation, transformation lo
 
 **Current continuation status (2026-10-22):** user approved P0-A–F for implementation planning, then separately authorized the remaining Spec 1 prerequisite units in [implementation-plan.md](implementation-plan.md), TDD and no commits/probes/pushes/releases. User attests this is a new project and approves document/catalog **1.0.0** and crate API **0.1.0** as the initial MVP versions. This is not an independent external-publication audit or security-gate approval. Exact encoded extension JSON value bytes are required; raw_value on the existing pinned serde_json is separately approved.
 
-**Delivery is partial.** DTOs, schemas, catalog inventory, frozen snapshot/loading, structural JSON validation, local TOML rules and candidate hash equality have bounded verification. JSON/TOML semantic validation, verification-link rules and all-five-kind mandatory blockers now have integrated tests and bounded independent review; TOML/fidelity also traverses referenced contract evidence. Compatibility and extension convention documents have source-tested MVP profiles (extension document parent-audited only). Evidence completeness has 10 focused tests after the approved direct-assumption repair; the bounded runner has 11 controls and 101 admitted canonical fixtures. Current execution has parent Rust checks and independent bounded fixture-content review, not native or acceptance qualification; exhaustive conformance and delivered downstream compatibility remain unfinished. See the [current run report](../../../.workflow/ultracode/execution-isolation-implementation/final-report.md) for actual evidence and outstanding work. Canonical task checkmarks are scoped; BG-01 and Spec 2 UD-1–UD-5 remain OPEN.
+**Delivery is partial.** DTOs, schemas, catalog inventory, frozen snapshot/loading, structural JSON validation, local TOML rules and candidate hash equality have bounded verification. JSON/TOML semantic validation, verification-link rules and all-five-kind mandatory blockers now have integrated tests and bounded independent review; TOML/fidelity also traverses referenced contract evidence. Compatibility and extension convention documents have source-tested MVP profiles (extension document parent-audited only). Evidence completeness has 10 focused tests after the approved direct-assumption repair; the bounded runner has 17 controls (its child-process helper not counted) and 103 admitted canonical fixtures. Current execution has parent Rust checks and independent bounded fixture-content review, not native or acceptance qualification; exhaustive conformance and delivered downstream compatibility remain unfinished. See the [current run report](../../../.workflow/ultracode/execution-isolation-implementation/final-report.md) for actual evidence and outstanding work. Canonical task checkmarks are scoped; BG-01 and Spec 2 UD-1–UD-5 remain OPEN.
 
 **Evidence status convention used in this document:**
 Every requirement carries one of four evidence status labels reflecting where each requirement stands in the development lifecycle:
@@ -366,8 +366,8 @@ The labels below retain the original full-conformance baseline, not a claim that
    - Verification method: Review of schema documentation for each document type confirming the statement is present.
    - Evidence status: `MISSING`
 
-6. THE Framework_Core SHALL keep BehavioralOutcome::Deferred, BehavioralOutcome::EvidenceComplete and BehavioralOutcome::Blocked non-accepting, with the P0-A result/reference/test projection contract and no accepting conversion from structural, semantic or evidence-completeness results.
-   - Verification method: API/fixture checks for all three outcomes, empty completeness projection, mismatched/stale verification projection and unknown/failed/skipped mandatory evidence; Spec 2 owns authenticated behavioral execution and final acceptance.
+6. THE Framework_Core SHALL keep BehavioralOutcome::Deferred, BehavioralOutcome::EvidenceComplete and BehavioralOutcome::Blocked non-accepting, with the P0-A result/reference/test projection contract and no accepting conversion from structural, semantic or evidence-completeness results. Nothing in this spec fills the projection; whoever fills it must compare it with the verification result that it refers to, which is Spec 2 TASK-015.
+   - Verification method: API/fixture checks for all three outcomes, empty completeness projection and unknown/failed/skipped mandatory evidence; Spec 2 owns authenticated behavioral execution, rejection of a mismatched/stale projection and final acceptance ([moved there on 2026-12-25](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)).
    - Evidence status: `MISSING`
 
 7. THE Validator SHALL expose separate JSON and TOML semantic entrypoints receiving the P0-E DocumentStore, with trusted explicit DocumentKind for JSON, failing on missing, ambiguous, corrupt, wrong-type or unavailable referenced records rather than consulting ambient paths or another project.
@@ -517,13 +517,13 @@ The labels below retain the original full-conformance baseline, not a claim that
 
 2. THE Pack_Manifest_Schema SHALL be expressed in TOML 1.0 compatible syntax such that any conforming TOML 1.0 parser can read a valid manifest.
    - Verification method: Conformance fixture parsed by at least two independent TOML 1.0 parsers.
-   - Evidence status: `MISSING`
+   - Evidence status: `VERIFIED WITHIN A DECLARED SCOPE` — Python's `tomllib` reads every manifest fixture (`cross_validate.py`), and `toml` 0.8.23 did so in one run that this repository cannot repeat. A manifest with syntax that only TOML 1.1 has is `unparseable` ([evidence](../../../.workflow/ultracode/spec1-closure-2026-12-22/results/toml-1.0-enforcement.txt)).
 
 ### NFR-2: Traceability
 
 1. THE Framework_Core SHALL maintain a traceability table mapping each published schema field to the requirement in this document that introduced it.
    - Verification method: Review of traceability table for completeness at each schema release.
-   - Evidence status: `VERIFIED WITHIN A DECLARED SCOPE` — currentlocal148JSON/40TOMLdeclaredfieldsand30P0API/fieldmappings;source-derivedregressiontestsandparent-verifiedreview47repairpass. Future release-review, realconsumer/owneracceptance andBG-01remainopen.
+   - Evidence status: `VERIFIED WITHIN A DECLARED SCOPE` — currentlocal148JSON/40TOMLdeclaredfieldsand31P0API/fieldmappings;source-derivedregressiontestsandparent-verifiedreview47repairpass. Future release-review, realconsumer/owneracceptance andBG-01remainopen.
 
 2. THE Framework_Core SHALL maintain a requirements traceability matrix linking each acceptance gate (AC-01, AC-02, AC-07, AC-09) to the requirements and schema fields that satisfy it.
    - Verification method: Review of traceability matrix for completeness.

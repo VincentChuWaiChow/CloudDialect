@@ -339,7 +339,13 @@ fn unknown_evidence_and_explicit_assumptions_are_semantic_data_not_completeness_
 #[test]
 fn unknown_mandatory_extensions_block_all_five_kinds_with_or_without_payloads() {
     let v = validator();
-    for (kind, mut value) in documents::minimal_documents() {
+    let versions = ["1.0.0", "1.1.0"].map(|version| {
+        documents::minimal_documents().map(|(kind, mut value)| {
+            value["format_version"] = json!(version);
+            (kind, value)
+        })
+    });
+    for (kind, mut value) in versions.into_iter().flatten() {
         value["required_extensions"] = json!(["acme"]);
         if kind == DocumentKind::BehavioralContract {
             // The schema permits an empty obligation scope. The semantic

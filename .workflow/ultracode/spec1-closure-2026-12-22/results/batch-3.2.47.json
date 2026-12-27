@@ -1,0 +1,71 @@
+{
+  "batch": "3.2.47",
+  "status": "pass",
+  "case_paths": [
+    "integration/catalog/snapshot-environment-immunity"
+  ],
+  "exact_files": [
+    {
+      "path": "crates/clouddialect-contracts/fixtures/integration/catalog/snapshot-environment-immunity/input.json",
+      "sha256": "f61e1e2ad775c7df927ef94b46d9966b7d2b81bd0d455f801e30a32d3bd7589b"
+    },
+    {
+      "path": "crates/clouddialect-contracts/fixtures/integration/catalog/snapshot-environment-immunity/expected.json",
+      "sha256": "556ae5c066af438bc4b2eecd821fd88cfed040b7db70cf1c785a8c9c7065cba9"
+    }
+  ],
+  "approval": {
+    "source": "A review of pull request 6 that the owner sent on 2026-12-25, ruling D3",
+    "text": "Approve the narrow structural fixture after addressing runner timeout scope and path portability. No native isolation claim.",
+    "conditions_met": "batch-3.2.47-runner.txt",
+    "note": "The owner pasted the review without words of their own and later wrote \"Go\". The review calls its rulings recommendations and answers the open questions of the final report. That they are the owner's decisions is how this run reads this. The files are those of commit fbb65bb."
+  },
+  "tested_commit": "48f9bc40f90e202e0a0984caa8f35502e19e1ec0",
+  "full_test_command": [
+    "cargo",
+    "test",
+    "--locked",
+    "--offline"
+  ],
+  "exit": 0,
+  "rust_tests_including_doctests": 331,
+  "fixtures_executed": 103,
+  "canonical_fixture_count": 103,
+  "exact_prefix_checks": [
+    {
+      "path": "integration/catalog/snapshot-environment-immunity",
+      "exit": 0,
+      "count": 1
+    }
+  ],
+  "wrong_expectations": {
+    "tried": [
+      "outcome warn",
+      "outcome fail",
+      "one error",
+      "one warning",
+      "one blocker",
+      "phase",
+      "document kind",
+      "flag misspelled",
+      "flag as text"
+    ],
+    "result": "The fixture fails with each.",
+    "not_noticed": "Without the flag it passes as an ordinary fixture. Only the hashes above would show that edit."
+  },
+  "library_reads_the_variables": {
+    "noticed_by_the_fixture": [
+      "CatalogSnapshot::embedded",
+      "get_embedded_schema",
+      "CatalogUrlLoader::new",
+      "Validator::new"
+    ],
+    "not_noticed_by_the_fixture": [
+      "ManifestValidator::new"
+    ],
+    "note": "Each of the first four was planted once per variable. The test library_code_names_no_network_environment_process_or_file_api covers the last."
+  },
+  "windows": "All 103 fixtures and the runner's own tests also pass as a Windows build under Wine 9.0.",
+  "scope": "Structural validation of one evidence record, the embedded catalog and the static schema accessor. No network, native or backend claim.",
+  "completed_at": "2026-12-25T10:38:46Z"
+}

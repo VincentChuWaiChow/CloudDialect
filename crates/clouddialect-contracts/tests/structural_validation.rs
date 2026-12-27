@@ -175,11 +175,34 @@ fn unresolvable_instance_schema_identifies_only_the_escaped_uri_not_other_payloa
 }
 
 #[test]
+fn nothing_else_is_validated_once_the_instance_schema_is_unresolvable() {
+    let v = validator();
+    for (kind, mut value) in documents() {
+        value["format_version"] = json!("1.1.0");
+        value["future_field"] = json!(true);
+        value["required_extensions"] = json!("wrong type");
+        value.as_object_mut().unwrap().remove("$schema");
+        let complete = validate(&v, kind, &value);
+        assert!(!complete.errors.is_empty(), "{kind:?}");
+        assert!(!complete.warnings.is_empty(), "{kind:?}");
+
+        value["$schema"] = json!("https://example.com/unknown-schema");
+        let result = validate(&v, kind, &value);
+        assert_eq!(result.outcome, O::Fail);
+        assert!(result.warnings.is_empty(), "{kind:?}");
+        assert_eq!(result.errors.len(), 1, "{kind:?}: {:?}", result.errors);
+        assert_eq!(result.errors[0].field_path.as_deref(), Some("$schema"));
+    }
+}
+
+#[test]
 fn missing_or_non_string_versions_never_guess_a_schema() {
     let v = validator();
     for bad in [None, Some(json!(null)), Some(json!(1)), Some(json!({}))] {
         let mut value = documents()[1].1.clone();
         value.as_object_mut().unwrap().remove("format_version");
+        // A guessed schema would add a second error for this missing field.
+        value.as_object_mut().unwrap().remove("claim");
         if let Some(bad) = bad {
             value["format_version"] = bad;
         }
@@ -385,15 +408,23 @@ fn required_errors_have_child_paths_context_and_no_private_input_values() {
 #[test]
 fn malformed_json_reports_bounded_approximate_offsets_and_scalars_fail_structurally() {
     let v = validator();
-    for bytes in [
-        b"".as_slice(),
-        b"{\n  \"id\": \"unicode\xc3\xa9\",\n  \"format_version\": ",
-        b"{\"id\":\xff}",
+    let truncated = b"{\n  \"id\": \"unicode\xc3\xa9\",\n  \"format_version\": ".as_slice();
+    for (bytes, position) in [
+        (b"".as_slice(), 0),
+        (truncated, truncated.len()),
+        (b"{\"id\":\xff}", 6),
+        (b"{\n\"id\": 1,\n\"x\" 2}", 15),
     ] {
         let r = v.validate_structural(K::EvidenceRecord, bytes);
         assert_eq!(r.outcome, O::Fail);
         assert_eq!(r.errors[0].category, E::Unparseable);
-        assert!(r.errors[0].byte_offset.unwrap() <= bytes.len());
+        let offset = r.errors[0].byte_offset.unwrap();
+        assert!(offset <= bytes.len());
+        // Approximate, but at the failure: not a constant or the line start.
+        assert!(
+            offset.abs_diff(position) <= 1,
+            "offset {offset}, failure at {position}"
+        );
         assert!(r.document_id.is_none() && r.format_version.is_none());
     }
     for value in [
@@ -405,6 +436,54 @@ fn malformed_json_reports_bounded_approximate_offsets_and_scalars_fail_structura
         let r = validate(&v, K::EvidenceRecord, &value);
         assert_eq!(r.outcome, O::Fail);
         assert_eq!(r.errors[0].category, E::Structural);
+    }
+}
+
+/// `serde_json::Value` puts the JSON in the text of such a member in place of the object around it,
+/// so validation and other readers would see two different documents.
+#[test]
+fn no_document_can_hide_json_in_a_member_that_serde_json_replaces() {
+    let v = validator();
+    let hidden = |json: &Value| json!({"$serde_json::private::RawValue": json.to_string()});
+    for (kind, document) in documents() {
+        let with = |name: &str, value: Value| {
+            let mut document = document.clone();
+            document[name] = value;
+            document
+        };
+        let reference = json!({"$ref": "https://unlisted.invalid/schema.json"});
+        let beside = json!({"$": 1, "$serde_json::private::RawValue": "1"});
+        for document in [
+            hidden(&document),
+            with("format_version", hidden(&json!("1.0.0"))),
+            with("inputs", hidden(&reference)),
+            with("acme:custom", json!([{"a": hidden(&json!(1))}])),
+            with(
+                "acme:custom",
+                json!({"$serde_json::private::RawValue": "no JSON"}),
+            ),
+            with("acme:custom", beside),
+        ] {
+            let plain = document.to_string();
+            for text in [plain.replace("$serde", "\\u0024serde"), plain] {
+                let r = v.validate_structural(kind, text.as_bytes());
+                assert_eq!(r.outcome, O::Fail, "{kind:?}: {text}");
+                assert_eq!(r.errors.len(), 1, "{kind:?}: {text}: {:?}", r.errors);
+                assert_eq!(r.errors[0].category, E::Unparseable, "{kind:?}: {text}");
+                let name_ends = text.find("RawValue\"").unwrap() + "RawValue\"".len();
+                assert_eq!(r.errors[0].byte_offset, Some(name_ends - 1), "{text}");
+            }
+        }
+        // Any other name is an ordinary one, however similar it is.
+        for name in [
+            "$serde_json::private::RawValues",
+            "$serde_json::private::rawvalue",
+            "$serde_json::private::Number",
+        ] {
+            let text = with("acme:custom", json!([{ name: "1" }])).to_string();
+            let r = v.validate_structural(kind, text.as_bytes());
+            assert_eq!(r.outcome, O::Pass, "{kind:?}: {text}: {:?}", r.errors);
+        }
     }
 }
 
@@ -530,6 +609,36 @@ fn root_composition_and_local_reference_fields_remain_checked() {
         assert_eq!(validate(&v, K::EvidenceRecord, &value).outcome, O::Fail);
         value["trusted_marker"] = json!(17);
         assert_eq!(validate(&v, K::EvidenceRecord, &value).outcome, O::Warn);
+    }
+}
+
+#[test]
+fn every_root_keyword_that_constrains_a_field_keeps_it_for_the_base_check() {
+    let integer = json!({"properties":{"future":{"type":"integer"}}});
+    let mut dynamic = json!({"$dynamicRef":"#extra","$defs":{"extra":integer}});
+    dynamic["$defs"]["extra"]["$dynamicAnchor"] = json!("extra");
+    for (rules, expected) in [
+        (
+            json!({"if":{"required":["future"]},"then":{"required":["absent"]}}),
+            O::Fail,
+        ),
+        (json!({"anyOf":[integer]}), O::Fail),
+        (json!({"oneOf":[integer]}), O::Fail),
+        (json!({"dependentSchemas":{"extensions":integer}}), O::Fail),
+        (json!({"propertyNames":{"not":{"const":"future"}}}), O::Fail),
+        (json!({"unevaluatedProperties":{"type":"integer"}}), O::Fail),
+        (dynamic, O::Fail),
+        (json!({"required":["future"]}), O::Warn),
+    ] {
+        let (index, mut material) = parts();
+        let path = "schemas/extension-registry/1.0/schema.json";
+        let mut schema: Value = serde_json::from_slice(&material[path]).unwrap();
+        let root = schema.as_object_mut().unwrap();
+        root.extend(rules.as_object().unwrap().clone());
+        material.insert(path.to_owned(), serde_json::to_vec(&schema).unwrap());
+        let value = json!({"format_version":"1.1.0","extensions":[],"future":"text"});
+        let result = validate(&from_parts(index, material), K::ExtensionRegistry, &value);
+        assert_eq!(result.outcome, expected, "{rules}");
     }
 }
 

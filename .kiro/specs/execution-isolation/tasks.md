@@ -35,7 +35,7 @@ remain checked only as supporting deliverables, not completed runtime tasks.
 Subsequent delivery at `1446fe89d16c44e2f1408685895d5cc746cc61e2` is now checked
 under 1.1: the manual metadata preflight workflow and its **24 passing synthetic
 offline tests**. There are **11 completed supporting deliverables**. The workflow
-has not been dispatched, and no native qualification, numbered-task completion
+had not been dispatched by then (see 1.1 for its later runs), and no native qualification, numbered-task completion
 or gate closure is implied by this delivery.
 
 The parent re-ran the existing contracts crate: **291 passing Rust test cases
@@ -74,7 +74,7 @@ The checked supporting items under 1.1–1.6 identify what is actually delivered
     - _Requirements: REQ-001, REQ-002, REQ-005, REQ-008_
     - Completed supporting deliverables:
       - [x] Drafted the [isolation/verifier-observation comparison and residual risks](decisions/UD-1-isolation.md) and [qualification plan](qualification/isolation-plan.md). Checkpoint A's candidate direction is approved; supported-profile approval and native evidence remain outstanding.
-      - [x] Delivered the [manual-only hosted metadata preflight workflow](../../../.github/workflows/isolation-preflight.yml) and [synthetic offline contract tests](../../../scripts/verification/execution-isolation/test_hosted_preflight.py), committed in `1446fe8`; all 24 tests pass. The collector reads only allowlisted metadata without opening KVM. No GitHub workflow run, usable-KVM evidence or isolation qualification exists; TASK-001 and UD-1 remain open.
+      - [x] Delivered the [manual-only hosted metadata preflight workflow](../../../.github/workflows/isolation-preflight.yml) and [synthetic offline contract tests](../../../scripts/verification/execution-isolation/test_hosted_preflight.py), committed in `1446fe8`; all tests pass (24 at delivery, 25 since 2026-12-24). The collector reads only allowlisted metadata without opening KVM. Of its [two approved runs](qualification/isolation-plan.md#runs-on-2026-12-24) on 2026-12-24, the first failed on a bug in the collector. The second, with that bug fixed, found `/dev/kvm` visible on a hosted runner. Nothing opened it, so no usable-KVM evidence or isolation qualification exists; TASK-001 and UD-1 remain open.
   - [ ] 1.2 TASK-002 Prepare versioned IPC decision evidence
     - Define proposed negotiation, framing, messages, bounded parsing/backpressure, correlation and cancellation only during this future decision task. Compare the JSON-RPC-over-stdio recommendation with requirements; do not treat JSON-RPC as transport authorization.
     - Files: `decisions/UD-2-ipc.md`, `qualification/ipc-cases.md` under this spec directory.
@@ -215,9 +215,10 @@ The checked supporting items under 1.1–1.6 identify what is actually delivered
 - [ ] 9. BehavioralResult completion and protected verification
   - [ ] 9.1 TASK-015 Implement trusted verification control using delivered contracts
     - Consume real Spec 1 structural/semantic/results/errors without redefining schemas; bind exact candidate/suite/configuration/policy/attempt; enforce independent observation provenance; return non-accepting obligation diagnostics and acceptance intents only.
+    - Fill `verification_result` and `test_results` of a `BehavioralResult` only from the validated verification result of the bound attempt. Before any acceptance intent, compare both with that document and refuse a mismatched or stale projection. Moved here on 2026-12-25 from Spec 1 task 9 and Req 8.6 ([ruling D1](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)); Spec 1 does not check it.
     - Files: `EXEC/src/verifier.rs`, `EXEC/tests/verifier.rs`, `EXEC/tests/fixtures/verification-cases.json`.
-    - Tests: Deferred/EvidenceComplete non-acceptance, unknown/failed/skipped/stale/missing evidence, false pass/import shadowing, assertion removal, candidate substitution, unauthorized approval; include valid positive candidate.
-    - Done criteria: actual contracts compile, all mapped outcomes are representable, every declared seeded critical defect blocked/rejected, valid reference path produces only an intent pending final commit; mocks alone cannot establish observation authenticity.
+    - Tests: Deferred/EvidenceComplete non-acceptance, unknown/failed/skipped/stale/missing evidence, false pass/import shadowing, assertion removal, candidate substitution, unauthorized approval; a projection that differs from its document in the reference, in any field of a test, or by a missing, added or reordered test, or that belongs to an earlier attempt; include valid positive candidate.
+    - Done criteria: actual contracts compile, all mapped outcomes are representable, every declared seeded critical defect blocked/rejected, no mismatched or stale projection reaches an intent, valid reference path produces only an intent pending final commit; mocks alone cannot establish observation authenticity.
     - Estimate: 4h conditional slice. Dependencies: 1.7.
     - Design: DES-008.
     - _Requirements: REQ-004, REQ-006, REQ-008, REQ-009, REQ-010_

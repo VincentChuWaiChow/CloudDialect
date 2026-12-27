@@ -1,0 +1,9 @@
+{
+  "phase": "structural",
+  "document_kind": "evidence-record",
+  "outcome": "pass",
+  "hostile_catalog_environment": true,
+  "errors": [],
+  "warnings": [],
+  "blockers": []
+}

@@ -8,9 +8,13 @@ metadata, environment values, devices, signal handlers or CI are inspected.
 import ast
 import io
 import json
+from operator import attrgetter
+import os
 from pathlib import Path
 import re
+import signal
 import stat
+import sys
 import textwrap
 from types import SimpleNamespace
 import unittest
@@ -63,8 +67,9 @@ class SyntheticEnvironment:
 class SyntheticOS:
     def __init__(self):
         self.environ = SyntheticEnvironment()
-        # Deliberately omit hostname and verbose kernel-build fields.
-        self.identity = SimpleNamespace(system="Linux", release="6.17.0-1022-azure", machine="x86_64")
+        # The host name and kernel build are present, as on a host, and must not leak.
+        self.identity = {"sysname": "Linux", "nodename": SECRET, "release": "6.17.0-1022-azure",
+                         "version": SECRET, "machine": "x86_64"}
         self.uname_error = None
         self.stat_error = None
         self.mode = stat.S_IFCHR
@@ -73,7 +78,9 @@ class SyntheticOS:
     def uname(self):
         if self.uname_error:
             raise self.uname_error
-        return self.identity
+        # The real type: an invented field name must fail here as it does on a host.
+        return os.uname_result(self.identity[name] for name in
+                               ("sysname", "nodename", "release", "version", "machine"))
 
     def stat(self, path, *, follow_symlinks):
         self.stat_calls.append((path, follow_symlinks))
@@ -81,7 +88,7 @@ class SyntheticOS:
             raise AssertionError("Only non-following KVM node metadata is allowed")
         if self.stat_error:
             raise self.stat_error
-        return SimpleNamespace(st_mode=self.mode)
+        return os.stat_result((self.mode,) + (0,) * 9)
 
 
 class SyntheticSignal:
@@ -184,6 +191,17 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertEqual(sorted(environment_keys), ["ImageOS", "ImageVersion"])
         self.assertEqual(os_calls.count("os.stat"), 1)
 
+    def test_every_module_name_the_collector_uses_exists(self):
+        """A fake accepts any name it defines, so look the names up in the real modules, calling nothing."""
+        modules = {"json": json, "os": os, "re": re, "signal": signal, "stat": stat, "sys": sys}
+        used = {ast.unparse(node) for node in ast.walk(ast.parse(collector_source())) if isinstance(node, ast.Attribute)}
+        used = {name for name in used if name.split(".")[0] in modules}
+        self.assertLessEqual({"os.environ.get", "signal.SIGALRM", "sys.stdout.write"}, used)
+        for name in sorted(used):
+            module, _, attribute = name.partition(".")
+            with self.subTest(name=name):
+                attrgetter(attribute)(modules[module])
+
     def test_synthetic_loader_rejects_top_level_host_probe(self):
         with self.assertRaisesRegex(AssertionError, "top-level"):
             synthetic_collector(collector_source() + "\nunused = os.uname()\n")
@@ -252,25 +270,25 @@ class CollectorTests(unittest.TestCase):
         self.assert_blocked("runner_identity_invalid")
 
     def test_unsupported_os_blocks(self):
-        self.os.identity.system = "Darwin"
+        self.os.identity["sysname"] = "Darwin"
         self.assert_blocked("unsupported_host")
 
     def test_unsupported_architecture_blocks(self):
-        self.os.identity.machine = "aarch64"
+        self.os.identity["machine"] = "aarch64"
         self.assert_blocked("unsupported_host")
 
     def test_kernel_control_characters_block_without_echo(self):
-        self.os.identity.release = SECRET + "\n"
+        self.os.identity["release"] = SECRET + "\n"
         self.assert_blocked("kernel_identity_invalid")
 
     def test_kernel_length_boundary(self):
-        self.os.identity.release = "k" * 128
+        self.os.identity["release"] = "k" * 128
         code, record = self.run_collector()
         self.assertEqual(code, 0)
         self.assertEqual(len(record["metadata"]["kernel"]["release"]), 128)
 
     def test_oversized_kernel_identity_blocks(self):
-        self.os.identity.release = "k" * 129
+        self.os.identity["release"] = "k" * 129
         self.assert_blocked("kernel_identity_invalid")
 
     def test_unavailable_uname_sanitizes_error(self):

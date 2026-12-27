@@ -1,7 +1,7 @@
 //! Decode raw members before typed conversion: Serde's flatten buffer would lose
 //! lexical JSON bytes. Only value bytes are retained, not outer document layout.
 
-use std::{collections::BTreeMap, fmt};
+use std::{collections::BTreeMap, fmt, marker::PhantomData};
 
 use serde::{
     Deserialize, Deserializer,
@@ -11,13 +11,13 @@ use serde_json::value::RawValue;
 
 pub type RawObject = BTreeMap<String, Box<RawValue>>;
 
-pub(crate) struct RawFields(pub(crate) RawObject);
+pub(crate) struct RawFields<V = Box<RawValue>>(pub(crate) BTreeMap<String, V>);
 
-impl<'de> Deserialize<'de> for RawFields {
+impl<'de, V: Deserialize<'de>> Deserialize<'de> for RawFields<V> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct FieldsVisitor;
-        impl<'de> Visitor<'de> for FieldsVisitor {
-            type Value = RawFields;
+        struct FieldsVisitor<V>(PhantomData<V>);
+        impl<'de, V: Deserialize<'de>> Visitor<'de> for FieldsVisitor<V> {
+            type Value = RawFields<V>;
 
             fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
                 formatter.write_str("a JSON object with unique member names")
@@ -29,12 +29,12 @@ impl<'de> Deserialize<'de> for RawFields {
                     if fields.contains_key(&name) {
                         return Err(de::Error::custom(format!("duplicate field {name}")));
                     }
-                    fields.insert(name, map.next_value::<Box<RawValue>>()?);
+                    fields.insert(name, map.next_value()?);
                 }
                 Ok(RawFields(fields))
             }
         }
-        deserializer.deserialize_map(FieldsVisitor)
+        deserializer.deserialize_map(FieldsVisitor(PhantomData))
     }
 }
 

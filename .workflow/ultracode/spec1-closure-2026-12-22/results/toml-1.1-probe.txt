@@ -1,0 +1,30 @@
+Reproduced 2026-12-23 in a scratch copy of this tree with a clean target directory.
+Each form is appended under [x.probe] to positive/pack-manifest/full-coverage.
+
+validate_manifest, locked toml_parser 1.1.5 and toml_datetime 0.7.5:
+  control (TOML 1.0 only)          Pass
+  newline in inline table          Pass
+  trailing comma in inline table   Pass
+  escape \e                        Pass
+  escape \x41                      Pass
+  time without seconds             Pass
+  datetime without seconds         Pass
+validate_manifest, toml_parser 1.0.5 and toml_datetime 0.7.4:
+  control (TOML 1.0 only)          Pass
+  newline in inline table          Fail
+  trailing comma in inline table   Fail
+  escape \e                        Fail
+  escape \x41                      Fail
+  time without seconds             Fail
+  datetime without seconds         Fail
+complete Rust suite with those two older versions: exit 0
+  294 tests passed, 0 failed; 102 conformance fixtures passed
+
+Python 3.13.18 tomllib (TOML 1.0):
+  control (TOML 1.0 only)          accepted
+  newline in inline table          rejected
+  trailing comma in inline table   rejected
+  escape \e                        rejected
+  escape \x41                      rejected
+  time without seconds             rejected
+  datetime without seconds         rejected

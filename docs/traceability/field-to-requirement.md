@@ -4,7 +4,7 @@
 
 This is the field-level table required by NFR-2.1 and canonical Task 25, not a
 migration acceptance decision. It covers **148 declared JSON instance paths**
-across five schemas, **40 nested TOML manifest paths**, and a **30-entry Rust API
+across five schemas, **40 nested TOML manifest paths**, and a **31-entry Rust API
 appendix**. Container declarations and conditional-only fields are included;
 shared local schema references are expanded at each consuming instance path.
 Requirement mappings identify the introducing obligation and relevant constraints,
@@ -40,8 +40,9 @@ instance fields; fields introduced through them are included at their instance
 paths. In particular, evidence provenance/reasoning and obligation alternatives
 are not omitted just because they occur in conditional branches.
 
-`inputs` and `outputs` are opaque embedded JSON Schema objects. Resource
-`configuration` is also an open object. Their author-supplied keys cannot be
+`inputs` and `outputs` are embedded JSON Schema objects; only their
+[references to other schemas](../compatibility-policy.md#references-in-inputs-and-outputs)
+are read. Resource `configuration` is also an open object. Their author-supplied keys cannot be
 exhaustively enumerated as finite CloudDialect fields. TOML `[x]` retains arbitrary
 TOML values, including integer/datetime types; it is not an alternative capability
 declaration. The table stops at these declared container boundaries rather than
@@ -76,7 +77,7 @@ information does not silently resolve the unknown part.
 | behavioral-contract | `behavioral_notes[*].note_type` | Req 2.5 | Open note-type vocabulary; it is not a closed provider-specific enum. |
 | behavioral-contract | `format_version` | Req 2.1, Req 6.1, Req 6.2 | Document-format SemVer, distinct from dialect and pack version; syntax is not support admission. |
 | behavioral-contract | `id` | Req 2.1, Req 6.5 | Pack-local contract identity also follows the global lowercase UUID v4 instance scheme. |
-| behavioral-contract | `inputs` | Req 2.1 | Opaque embedded input JSON Schema object, not an enumerated CloudDialect child vocabulary. |
+| behavioral-contract | `inputs` | Req 1.3, Req 2.1 | Embedded input JSON Schema object, not an enumerated CloudDialect child vocabulary. A reference that leads to no known schema rejects the contract. |
 | behavioral-contract | `obligations` | Req 2.3, Req 2.4 | Behavioral obligations with fidelity and evidence-or-assumption alternatives; declaration is not verification. |
 | behavioral-contract | `obligations[*].behavioral_fidelity` | Req 2.3 | Five-value detailed fidelity vocabulary; distinct from the manifest three-value summary. |
 | behavioral-contract | `obligations[*].evidence_refs` | Req 2.4, Req 8.3 | Nonempty evidence-ID alternative; scoped semantic resolution is separate from parsing. |
@@ -88,7 +89,7 @@ information does not silently resolve the unknown part.
 | behavioral-contract | `operation_identity` | Req 2.1 | Source operation boundary and wrapper-chain declaration. |
 | behavioral-contract | `operation_identity.call_site` | Req 2.1 | Identifies the operation entry point; not an authenticated execution receipt. |
 | behavioral-contract | `operation_identity.wrapper_chain` | Req 2.1 | Ordered wrapper names; when declared the array is nonempty. |
-| behavioral-contract | `outputs` | Req 2.1 | Opaque embedded output JSON Schema object; no behavioral execution is proved. |
+| behavioral-contract | `outputs` | Req 1.3, Req 2.1 | Embedded output JSON Schema object; no behavioral execution is proved. References follow the same rule as in `inputs`. |
 | behavioral-contract | `required_extensions` | Req 2.6, Req 10.4, Req 10.5 | Optional unique namespace-prefix list; an unknown mandatory declaration separately blocks, never unlocks acceptance. |
 | behavioral-contract | `resource_dependencies` | Req 2.2 | Dependencies with identity, permissions, configuration and per-dimension behavioral coverage. |
 | behavioral-contract | `resource_dependencies[*].configuration` | Req 2.2 | Open resource configuration object; arbitrary configuration keys are not finite schema paths. |
@@ -269,7 +270,7 @@ Paths follow the actual nested Rust manifest declarations. Req 5.8/P0-B requests
 | manifest | `operations` | Req 5.2, Req 5.7 | Supported-operation declarations retain unsupported entries rather than silently dropping them. |
 | manifest | `operations[*].assumptions` | Req 5.2 | Optional assumptions relied on by the transformation; no automatic evidence promotion. |
 | manifest | `operations[*].behavioral_fidelity` | Req 5.2, Req 5.7, Req 2.3 | Closed full/partial/unsupported summary; semantic fidelity mapping checks the referenced detailed contract obligations. |
-| manifest | `operations[*].id` | Req 5.2, Req 11.3 | Operation identity used for coverage and explicit unsupported diagnostics. |
+| manifest | `operations[*].id` | Req 5.2, Req 11.3 | Operation identity used for coverage. Req 11.3 also needs it to name operations that a manifest does not cover, which nothing does yet (task 16). |
 | manifest | `operations[*].limitations` | Req 5.2 | Optional known limitations; not silently removed to claim full coverage. |
 | manifest | `pack` | Req 5.1 | Pack metadata table; parsing never authenticates the pack publisher. |
 | manifest | `pack.description` | Req 5.1 | Human-readable scope/description; not evidence that transformations work. |
@@ -295,7 +296,7 @@ Paths follow the actual nested Rust manifest declarations. Req 5.8/P0-B requests
 
 ## Rust API appendix: ports, results and frozen schema context
 
-These 30 named API keys supplement, rather than pretend to be fields of, a sixth JSON schema. P0-A result projections and P0-E resolution ports remain non-accepting.
+These 31 named API keys supplement, rather than pretend to be fields of, a sixth JSON schema. P0-A result projections and P0-E resolution ports remain non-accepting.
 
 | Schema | Field path | Requirement | Notes |
 |---|---|---|---|
@@ -320,6 +321,7 @@ These 30 named API keys supplement, rather than pretend to be fields of, a sixth
 | rust-api | `check_fidelity_mapping` | Req 2.3, Req 5.2, Req 8.3, Req 8.7 | P0-E explicit manifest/store/active-validator helper maps full/partial to detailed obligation fidelity; unsupported entries remain declarations and errors grant no authority. |
 | rust-api | `check_evidence_completeness` | Req 3.6, Req 8.6, Req 11.4 | P0-A/P0-E non-accepting Deferred/EvidenceComplete/Blocked projection with verification_result=None and empty test_results; gaps retain candidate/obligation/assumption text. |
 | rust-api | `verify_artifact_hash` | Req 4.2, Req 4.6 | Candidate exact-byte digest equality only; a boolean match is not provenance, origin, approval, freshness or acceptance. |
+| rust-api | `new_document_id` | Req 6.5 | Creates the `id` of one new document: a lowercase version 4 UUID with 122 random bits. It is not a registry entry and proves nothing about who created the document. |
 | rust-api | `CatalogSnapshot` | Req 1.2, Req 9.1, Req 9.4, Req 9.5 | P0-D embedded or explicitly supplied frozen indexed bytes and digest; constructor/digest is not signer admission, environment selection or network-loader authority. |
 | rust-api | `CatalogSnapshot::embedded` | Req 1.2, Req 9.1, Req 9.5 | P0-D constructs the bundled frozen snapshot; constructor success does not prove signed release provenance or actual network-disabled observation. |
 | rust-api | `CatalogSnapshot::from_parts` | Req 1.2, Req 9.4, Req 9.5 | P0-D admits explicit index/schema bytes and validates their complete local relationships; the caller still establishes trusted provenance before supplying them. |
@@ -393,14 +395,15 @@ authenticated behavior, real downstream consumer qualification or owner
 acceptance. The report predates this traceability document and is not evidence
 that this document's own regression tests have already passed.
 
-Three of 104 inventoried cases remain gated, not silently counted as passing:
+Three of 104 inventoried cases were gated then. On 2026-12-25 two of 105 still are:
 
 1. **Observed network-disabled validation** requires an actually constrained
    native environment; local offline catalog logic is not that observation.
 2. **Real cross-project backend denial** requires a real authenticated scoped
    store/backend; synthetic ports cannot prove tenant isolation.
-3. **Trusted snapshot/environment setup** requires the approved trusted setup and
-   admission evidence; constructor/hash tests are not signer or setup policy.
+
+The third, **trusted snapshot/environment setup**, was admitted that day as batch
+3.2.47. It shows which catalog the library reads. It is not a signer or setup policy.
 
 **BG-01 remains open**. Spec 2 UD-1–UD-5, real consumer/core-owner acceptance,
 native/provider/backend qualification, measured runtime budgets, and release

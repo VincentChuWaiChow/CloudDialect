@@ -15,6 +15,182 @@ use serde_json::{Value, json, value::RawValue};
 
 pub const FIXTURE_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// The parent reads `expected.json` too, where no time limit could stop it. The largest fixture
+/// has 16 KB, the largest schema that `survey_schemas.py` has sent through this runner 2.8 MB.
+const LONGEST_FILE: u64 = 4 << 20;
+
+/// Historical override names that the library must never read.
+pub const CATALOG_VARIABLES: [&str; 2] =
+    ["CLOUDDIALECT_SCHEMA_CATALOG", "CLOUDDIALECT_CATALOG_DIR"];
+
+/// The place of a disposable, loadable catalog whose schemas reject every document.
+struct DecoyCatalog(PathBuf);
+
+impl Drop for DecoyCatalog {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The crate that is being tested. Cargo names it when it runs a test. The path
+/// that was compiled in belongs to another checkout if this one reuses its build.
+pub fn crate_root() -> PathBuf {
+    std::env::var_os("CARGO_MANIFEST_DIR")
+        .map_or_else(|| env!("CARGO_MANIFEST_DIR").into(), PathBuf::from)
+}
+
+pub fn repository_catalog() -> PathBuf {
+    crate_root().join("../../catalog")
+}
+
+/// The path below `root` with `/` between its parts on every platform, as the
+/// catalog index and the runner's directory prefixes are written.
+pub fn portable_name(root: &Path, path: &Path) -> Result<String, String> {
+    let parts: Option<Vec<_>> = path
+        .strip_prefix(root)
+        .map_err(|e| format!("{}: {e}", path.display()))?
+        .iter()
+        .map(|part| part.to_str())
+        .collect();
+    parts
+        .map(|parts| parts.join("/"))
+        .ok_or_else(|| format!("path is not UTF-8: {}", path.display()))
+}
+
+pub fn catalog_files(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let mut files = BTreeMap::new();
+    let mut pending = vec![root.to_owned()];
+    while let Some(directory) = pending.pop() {
+        for entry in fs::read_dir(&directory).map_err(|e| format!("decoy catalog: {e}"))? {
+            let path = entry.map_err(|e| e.to_string())?.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let name = portable_name(root, &path)?;
+                files.insert(name, fs::read(&path).map_err(|e| e.to_string())?);
+            }
+        }
+    }
+    Ok(files)
+}
+
+fn catalog_snapshot(root: &Path) -> Result<CatalogSnapshot, String> {
+    let mut files = catalog_files(root)?;
+    let index = files
+        .remove("index.json")
+        .ok_or("decoy catalog has no index")?;
+    CatalogSnapshot::from_parts(index, files).map_err(|e| e.description)
+}
+
+/// The same schema identity, but no document satisfies it.
+pub fn rejecting_schema(name: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let schema: Value =
+        serde_json::from_slice(bytes).map_err(|e| format!("decoy catalog {name}: {e}"))?;
+    serde_json::to_vec(&json!({"$schema": schema["$schema"], "$id": schema["$id"], "not": {}}))
+        .map_err(|e| e.to_string())
+}
+
+/// `get_embedded_schema` is a second public route to the bundled bytes.
+pub fn check_static_accessor(
+    accessor: impl Fn(&str) -> Option<&'static [u8]>,
+) -> Result<(), String> {
+    let files = catalog_files(&repository_catalog())?;
+    let index: Value = serde_json::from_slice(&files["index.json"]).map_err(|e| e.to_string())?;
+    for entry in index["schemas"].as_array().unwrap() {
+        let uri = entry["schema_id"].as_str().unwrap();
+        let path = entry["catalog_path"].as_str().unwrap();
+        if accessor(uri) != files.get(path).map(Vec::as_slice) {
+            return Err(format!(
+                "static accessor differs from the repository catalog: {uri}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Trusted setup, in a child of its own. It never writes into a directory that
+/// exists already.
+pub fn write_decoy_catalog(root: &Path) -> Result<(), String> {
+    fs::create_dir(root).map_err(|e| format!("decoy catalog {}: {e}", root.display()))?;
+    for (name, mut bytes) in catalog_files(&repository_catalog())? {
+        if name.starts_with("schemas/") {
+            bytes = rejecting_schema(&name, &bytes)?;
+        }
+        let path = root.join(name);
+        fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        fs::write(path, bytes).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn read(directory: &Path, name: &str) -> Result<Vec<u8>, String> {
+    let file = fs::File::open(directory.join(name)).map_err(|e| format!("{name}: {e}"))?;
+    let mut bytes = Vec::new();
+    let length = file
+        .take(LONGEST_FILE + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("{name}: {e}"))?;
+    if length as u64 > LONGEST_FILE {
+        return Err(format!("{name} has more than {LONGEST_FILE} bytes"));
+    }
+    Ok(bytes)
+}
+
+/// Runs one fixture. `child` starts this program again to do one job on a path:
+/// "fixture" validates, and "decoy" first writes a catalog that the validator's
+/// environment then names, if the oracle asks for it. A parent cannot stop work
+/// of its own, so both are children, and one time limit covers the two.
+pub fn run_fixture(
+    directory: &Path,
+    limit: Duration,
+    child: impl Fn(&str, &Path) -> Command,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let oracle = read(directory, "expected.json")?;
+    let oracle: Value =
+        serde_json::from_slice(&oracle).map_err(|e| format!("invalid expected.json: {e}"))?;
+    let name = format!("clouddialect-decoy-{}", uuid::Uuid::new_v4());
+    let decoy = DecoyCatalog(std::env::temp_dir().join(name));
+    let mut validator = child("fixture", directory);
+    if oracle.get("hostile_catalog_environment") == Some(&json!(true)) {
+        run_bounded(child("decoy", &decoy.0), started, limit)?;
+        for variable in CATALOG_VARIABLES {
+            validator.env(variable, &decoy.0);
+        }
+    }
+    run_bounded(validator, started, limit)
+}
+
+/// Observer control: the child must see a loadable catalog that would change
+/// this verdict if it were selected. Otherwise an unchanged pass proves nothing.
+fn check_hostile_environment(
+    kind: DocumentKind,
+    input: &[u8],
+    active: &CatalogSnapshot,
+) -> Result<(), String> {
+    for variable in CATALOG_VARIABLES {
+        let root = std::env::var_os(variable)
+            .ok_or_else(|| format!("hostile environment not observed: {variable} is unset"))?;
+        let decoy = catalog_snapshot(Path::new(&root))?;
+        if Validator::new(decoy)
+            .validate_structural(kind, input)
+            .outcome
+            != StructuralOutcome::Fail
+        {
+            return Err(format!(
+                "vacuous hostile environment: {variable} would not change the verdict"
+            ));
+        }
+    }
+    if catalog_snapshot(&repository_catalog())?.digest() != active.digest() {
+        return Err(
+            "active snapshot differs from the repository catalog; rebuild if catalog/ changed"
+                .to_owned(),
+        );
+    }
+    check_static_accessor(schema::get_embedded_schema)
+}
+
 pub fn discover(root: &Path, prefix: Option<&str>) -> Result<Vec<PathBuf>, String> {
     let prefix = prefix
         .map(|value| {
@@ -77,7 +253,8 @@ fn visit(directory: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
                 Some("input.json") => json_input = true,
                 Some("input.toml") => toml_input = true,
                 Some("expected.json") => oracle = true,
-                _ => {}
+                Some(name) if name.starts_with('.') => {}
+                _ => return Err(format!("not part of a fixture: {}", path.display())),
             }
         } else {
             return Err(format!("non-regular fixture entry: {}", path.display()));
@@ -119,6 +296,8 @@ struct Expected {
     store_error: bool,
     #[serde(default)]
     round_trip: bool,
+    #[serde(default)]
+    hostile_catalog_environment: bool,
 }
 
 #[derive(Deserialize)]
@@ -170,7 +349,7 @@ pub fn check_fixture(directory: &Path) -> Result<(), String> {
 }
 
 fn check(directory: &Path) -> Result<(), String> {
-    let oracle = fs::read(directory.join("expected.json")).map_err(|e| e.to_string())?;
+    let oracle = read(directory, "expected.json")?;
     let expected: Expected =
         serde_json::from_slice(&oracle).map_err(|e| format!("invalid expected.json: {e}"))?;
     let raw: Value = serde_json::from_slice(&oracle).map_err(|e| e.to_string())?;
@@ -235,9 +414,21 @@ fn check(directory: &Path) -> Result<(), String> {
     {
         return Err("round_trip requires structural JSON document DTO validation".to_owned());
     }
-    let input = fs::read(directory.join(if manifest { "input.toml" } else { "input.json" }))
-        .map_err(|e| e.to_string())?;
+    if expected.hostile_catalog_environment
+        && (expected.phase != "structural"
+            || manifest
+            || !matches!(expected.outcome.as_deref(), Some("pass" | "warn")))
+    {
+        return Err(
+            "hostile_catalog_environment requires an accepted structural JSON fixture".to_owned(),
+        );
+    }
+    let input = if manifest { "input.toml" } else { "input.json" };
+    let input = read(directory, input)?;
     let snapshot = CatalogSnapshot::embedded().map_err(|e| e.description)?;
+    if expected.hostile_catalog_environment {
+        check_hostile_environment(kind.unwrap(), &input, &snapshot)?;
+    }
     let validator = Validator::new(snapshot.clone());
     let store = Store(&expected);
     let mut actual = match (expected.phase.as_str(), kind) {
@@ -275,10 +466,7 @@ fn check(directory: &Path) -> Result<(), String> {
         ("outcome", json!(expected.outcome.as_deref().unwrap()))
     };
     if actual.get(field) != Some(&wanted) {
-        return Err(format!(
-            "{field}: expected {wanted}, actual {}",
-            actual.get(field).unwrap_or(&Value::Null)
-        ));
+        return Err(format!("{field}: expected {wanted}, actual {actual}"));
     }
     for (label, wanted, actual_field) in [
         ("errors", &expected.errors, "errors"),
@@ -473,12 +661,12 @@ fn extension_values(
     Ok(())
 }
 
-pub fn run_bounded(mut command: Command, timeout: Duration) -> Result<(), String> {
+/// Kills and reaps the child once `limit` has passed since `started`.
+pub fn run_bounded(mut command: Command, started: Instant, limit: Duration) -> Result<(), String> {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    let started = Instant::now();
     let mut child = command
         .spawn()
         .map_err(|e| format!("could not start fixture validator: {e}"))?;
@@ -506,7 +694,7 @@ pub fn run_bounded(mut command: Command, timeout: Duration) -> Result<(), String
                 return Err(format!("could not observe fixture validator: {error}"));
             }
         }
-        if started.elapsed() >= timeout {
+        if started.elapsed() >= limit {
             if let Err(error) = child.kill()
                 && child.try_wait().map_err(|e| e.to_string())?.is_none()
             {
@@ -518,7 +706,7 @@ pub fn run_bounded(mut command: Command, timeout: Duration) -> Result<(), String
                 .wait()
                 .map_err(|e| format!("fixture timeout; child reaping failed: {e}"))?;
             return Err(format!(
-                "fixture timed out after {timeout:?}; child terminated and reaped"
+                "fixture timed out after {limit:?}; child terminated and reaped"
             ));
         }
         std::thread::sleep(Duration::from_millis(10));

@@ -1,0 +1,2 @@
+PASS integration/catalog/snapshot-environment-immunity
+1 conformance fixtures passed

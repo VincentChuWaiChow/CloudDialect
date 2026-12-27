@@ -4,14 +4,15 @@
 
 The `clouddialect-contracts` scaffold declares the following dependencies from
 [crates.io](https://crates.io/). Versions and license expressions were checked
-against registry metadata on October 19, 2026. No third-party source is vendored.
+against registry metadata on October 19, 2026, those of `serde` on December 27, 2026.
+No third-party source is vendored.
 
 | Dependency and source | Pinned version | Declared license |
 | --- | --- | --- |
 | [boon](https://crates.io/crates/boon/0.6.1) | 0.6.1 | MIT OR Apache-2.0 |
 | [include_dir](https://crates.io/crates/include_dir/0.7.4) | 0.7.4 | MIT |
 | [regex](https://crates.io/crates/regex/1.13.1) | 1.13.1 | MIT OR Apache-2.0 |
-| [serde](https://crates.io/crates/serde/1.0.229) | 1.0.229 | MIT OR Apache-2.0 |
+| [serde](https://crates.io/crates/serde/1.0.230) | 1.0.230 | MIT OR Apache-2.0 |
 | [serde_json](https://crates.io/crates/serde_json/1.0.154) | 1.0.154 | MIT OR Apache-2.0 |
 | [toml](https://crates.io/crates/toml/0.9.9) | 0.9.9+spec-1.0.0 | MIT OR Apache-2.0 |
 | [uuid](https://crates.io/crates/uuid/1.28.0) | 1.28.0 | Apache-2.0 OR MIT |
@@ -41,8 +42,20 @@ metadata/license-file evidence is in
 This is source/license inventory, not legal clearance, vulnerability screening,
 cryptographic certification or release-integrity proof.
 
+### Approved update (December 27, 2026)
+
+The owner approved `serde` 1.0.230, `toml_parser` 1.1.7 and a Rust 1.101 minimum in
+place of 1.88. crates.io had withdrawn `serde` 1.0.229, and a manifest of 7 KB could
+crash `toml_parser` 1.1.5. In the lockfile, `serde_core` and `serde_derive` moved to
+1.0.230 with `serde`, and no other package changed. All four still declare MIT OR
+Apache-2.0 and contain the same license files as before.
+
+### Notes on all of them
+
 `toml` is pinned to the last release explicitly tagged for TOML 1.0 rather than
-the latest TOML 1.1 release. Cargo ignores build metadata in version requirements;
+the latest TOML 1.1 release. The parser crates that it uses are locked in versions
+that also read TOML 1.1, so the manifest validator refuses that syntax itself. Cargo
+ignores build metadata in version requirements;
 the committed `crates/clouddialect-contracts/Cargo.lock` records the full version
 and checksums of the resolved graph, including transitive dependencies.
 

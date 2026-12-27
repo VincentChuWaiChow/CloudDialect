@@ -1,0 +1,15 @@
+Environment-reading variants the independent reviewer planted in a scratch copy
+before the repair pass, and the result of the 3.2.47 fixture in its logs:
+
+embedded snapshot reads CLOUDDIALECT_SCHEMA_CATALOG  FAILS  active snapshot differs from the frozen repository catalog
+embedded snapshot reads CLOUDDIALECT_CATALOG_DIR     FAILS  active snapshot differs from the frozen repository catalog
+CatalogUrlLoader reads both variables                FAILS  outcome: expected "pass", actual "fail"
+Validator::new reads both variables                  FAILS  outcome: expected "pass", actual "fail"
+get_embedded_schema reads both variables             passes, so not detected
+ManifestValidator::new reads both variables          passes, so not detected
+
+The runner now also compares get_embedded_schema with the repository catalog, and
+mutation_audit.py plants a variant of it that reads the environment: the fixture
+fails, as it should. Semantic and manifest validation are still outside this
+fixture. Since 2026-12-24 a test in catalog_loading.rs covers them instead: the
+library's source may name no environment, network, process or file API.

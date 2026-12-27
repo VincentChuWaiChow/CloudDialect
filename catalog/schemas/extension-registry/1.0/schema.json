@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.clouddialect.io/extension-registry/1.0.0/schema.json",
+  "description": "Claimed extension namespaces; registration is not recognition or trust. A structurally valid document never, by itself, establishes migration correctness.",
   "type": "object",
   "required": [
     "format_version",
