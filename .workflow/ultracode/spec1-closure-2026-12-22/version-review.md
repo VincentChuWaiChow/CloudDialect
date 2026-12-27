@@ -4,14 +4,15 @@
 keeps version 1.0.0 only if no earlier format was published, and asks for a separate
 review of the stricter reference checks as a possible breaking change. This is that
 review. It also covers three later changes: the TOML 1.0 rule and the limit on nesting for
-manifests, and the rules for the catalog.
+manifests, and the rules for the catalog. `master` means the state before this work was
+merged, `6a70dd5`.
 
 ## Outcome
 | Question | Answer |
 |---|---|
 | The five descriptions | Approved. They change no rule and no verdict. |
-| Version 1.0.0 | Kept for now. It was never released. But it has stood on `master` since 2026-10-23, and the repository is public. **The owner has to decide whether that counts as publishing it.** |
-| The stricter checks | Breaking, as the compatibility policy defines it. They fit into 1.0.0 only if it does not count as published. Otherwise they need 2.0.0. |
+| Version 1.0.0 | Kept. It was never released, and the owner said on 2026-12-27 that it is not published yet. |
+| The stricter checks | Breaking, as the compatibility policy defines it. They fit into 1.0.0, because it is not published. |
 
 ## Was 1.0.0 published before?
 **It was not released.** GitHub shows no release, tag, deployment, stored build artifact,
@@ -24,10 +25,11 @@ does not show since when. Its clone statistics, which only the owner can see, sh
 often it was copied in the last 14 days, but not by whom. The owner's statement that 1.0.0
 is the first version is from 2026-10-22, the day before that merge.
 
-So nobody can confirm that no one else has 1.0.0. What the owner can decide is which event
-publishes a format. This run recommends that only a tagged release does, and that the
-compatibility policy says so. Otherwise every change of a schema on `master` needs a new
-version at once.
+So nobody can confirm that no one else has 1.0.0. What the owner could decide is whether
+that makes it a published format. On 2026-12-27 the owner said that it is not published yet.
+As this run had proposed, the compatibility policy now says that a tagged release publishes a
+format and standing on `master` does not. Otherwise every change of a schema on `master`
+would need a new version at once.
 
 Not checked:
 
@@ -38,7 +40,7 @@ Not checked:
 ## The five descriptions
 Each schema gained one `description`. Nothing else in `catalog/` changed. The digest of
 the catalog changed all the same, from `58db9c1e…` on `master` to `63d19c97…`, so a record
-that names the old one no longer matches. Once 1.0.0 counts as published, such a change
+that names the old one no longer matches. Once 1.0.0 is published, such a change
 needs a new PATCH version.
 
 ## The stricter checks

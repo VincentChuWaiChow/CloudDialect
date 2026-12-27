@@ -1,8 +1,8 @@
 Two dependency updates and a newer Rust, approved (G-DEPS) and applied on 2026-12-27
 The question to the owner named serde 1.0.230, toml_parser 1.1.7 and Rust 1.89. The owner said
 yes, but chose the latest Rust, 1.101. a3b5ab7 applies this. Sections 1 to 5 show the state
-before it, measured from 2026-12-25 to 27 with rustc 1.97.0 in scratch copies. `master` still
-has that state.
+before it, measured from 2026-12-25 to 27 with rustc 1.97.0 in scratch copies. `master` was in
+that state too, before this work was merged (6a70dd5).
 
 1. serde 1.0.229 was withdrawn, so a new project could not use this crate
    Cargo.toml required exactly this version. crates.io withdrew ("yanked") it on 2026-12-08 at

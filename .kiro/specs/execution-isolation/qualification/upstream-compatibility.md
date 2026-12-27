@@ -37,9 +37,9 @@ It is not a plain directory or index hash, nor an observation of a deployed load
 These identities describe `8ba032e` only. On 2026-12-22 each of the five schemas
 gained a root `description` (Spec 1 Req 8.5). They stay at 1.0.0 on the owner's
 statement of 2026-10-22 that this is a new project and its examples are the first
-MVP versions. That statement predates the schemas' merge to `master` on 2026-10-23,
-and nobody has confirmed it since. The current catalog therefore no longer matches
-this table or digest; recompute both at handoff.
+MVP versions. That statement predates the schemas' merge to `master` on 2026-10-23, but
+on 2026-12-27 the owner said that 1.0.0 is not published yet. The current catalog no
+longer matches this table or digest; recompute both at handoff.
 
 ### Compile and regression evidence
 

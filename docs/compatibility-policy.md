@@ -5,9 +5,11 @@
 The maintainer attests that this is a new project and approves document/catalog
 **1.0.0** and crate API **0.1.0** as the first MVP versions. This is an owner
 publication-history statement, not an independent registry audit or a release
-receipt. No publication, successor or end-of-life date is invented here. The schemas
-have stood on `master` as 1.0.0 since 2026-10-23, the day after that statement, and the
-repository is public. Whether this counts as publication is still open
+receipt. No publication, successor or end-of-life date is invented here.
+
+**A tagged release publishes a format; standing on `master` does not.** The schemas have
+stood on `master` as 1.0.0 since 2026-10-23, and the repository is public. But nothing has
+been released, and the owner said on 2026-12-27 that 1.0.0 is not published yet
 ([version review](../.workflow/ultracode/spec1-closure-2026-12-22/version-review.md#was-100-published-before)).
 
 The source-tested format profile is deliberately narrow:
@@ -229,7 +231,7 @@ It requires absolute addresses, recommends an error if schemas compete for one, 
 repeated anchors and targets that are no schemas undefined.
 
 The rules date from 2026-12-24 to 26, when the repository had no tag and no release. Once
-1.0.0 counts as published, making them stricter is a breaking change; making them more
+1.0.0 is published, making them stricter is a breaking change; making them more
 lenient is not.
 
 ## Support window and end of life

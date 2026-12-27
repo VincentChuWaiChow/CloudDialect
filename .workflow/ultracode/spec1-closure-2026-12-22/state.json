@@ -37,7 +37,6 @@
   "native_probes_run": false,
   "release_authorized": false,
   "awaiting_owner": [
-    "whether standing on master publishes a format, or only a release",
     "fixtures for competing addresses and TOML 1.1",
     "exact versions in Cargo.toml",
     "limits on the memory and time that a document from outside can cost",
@@ -66,9 +65,13 @@
     "D3": "done",
     "D4": "done",
     "D5": "done",
-    "D6": "done; whether 1.0.0 counts as published is for the owner to decide"
+    "D6": "done"
   },
-  "approval_of_2026_12_27": "Decision 1 (G-DEPS): serde 1.0.230, toml_parser 1.1.7 and Rust 1.101. Done.",
+  "answers_of_2026_12_27": {
+    "decision_1": "approved (G-DEPS): serde 1.0.230, toml_parser 1.1.7 and Rust 1.101. Done.",
+    "decision_2": "1.0.0 is not published yet, so the stricter checks fit into it",
+    "merge": "asked for"
+  },
   "implementation_plan_units_reopened": [
     "2.7"
   ]

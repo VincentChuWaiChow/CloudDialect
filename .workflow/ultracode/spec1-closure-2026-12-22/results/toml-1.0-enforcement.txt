@@ -65,8 +65,8 @@ the lockfile of that day. Section 5 is from 2026-12-27.
    release build                                 7,108 bytes    28,954 bytes
    debug build                                   1,435 bytes     6,211 bytes
 
-   `master` still has this lockfile, so it is affected too. The new check cannot help, because it
-   runs after the parser. toml_parser 1.1.6 and 1.1.7 fix this and a similar overflow.
+   `master` (6a70dd5) has the same lockfile, so it is affected too. The new check cannot help,
+   because it runs after the parser. toml_parser 1.1.6 and 1.1.7 fix this and a similar overflow.
 
 4. Two ways to remove that defect. Both change the lockfile, which needs approval (G-DEPS).
                                           toml_parser 1.1.7           toml =0.8.23

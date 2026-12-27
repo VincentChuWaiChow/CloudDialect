@@ -8,8 +8,10 @@ Specs 2 and 3.
 repository, so every result below is from this run's own checks. The reviewers named below
 are AI agents, except in the third review, whose author this run does not know.
 
-**Five [decisions](#decisions-for-the-owner) wait for the owner**, numbers 2 to 6. Number 5
+**Four [decisions](#decisions-for-the-owner) wait for the owner**, numbers 3 to 6. Number 5
 concerns everybody who validates documents from outside.
+
+Below, `master` means the state before this work was merged, `6a70dd5`.
 
 | Date | Step |
 |---|---|
@@ -17,7 +19,7 @@ concerns everybody who validates documents from outside.
 | 2026-12-24 | A second review found a bug behind task 10's tick and claims in this report that went too far. The owner decided that unresolvable references inside a contract must fail. |
 | 2026-12-25 | The owner approved batch 3.2.61 and then sent a third review, with [four findings](#third-review-2026-12-25) and [six rulings](#rulings-of-2026-12-25). It also asked to review the repairs again. The [fourth review](#fourth-review-2026-12-25) did, and found more; the [fifth](#fifth-review-2026-12-25) looked at the repairs of those. |
 | 2026-12-26 | The fifth review had led to a rewrite of the rules for catalogs. The [sixth](#sixth-review-2026-12-26) found a gap in it, which led to one more repair. Then the owner asked for [several agents](#six-more-agents-2026-12-26-and-27). The last of them found another gap, which is closed too. |
-| 2026-12-27 | One more of these agents looked for security problems in the branch. It found nothing of high or medium severity. Of its three small points, two are corrected and one is reduced. The owner then approved decision 1, chose Rust 1.101 and asked for several parallel agents. [They found](#the-approved-update-2026-12-27) a second way to crash the validator with a small manifest, which is closed too. |
+| 2026-12-27 | One more of these agents looked for security problems in the branch. It found nothing of high or medium severity. Of its three small points, two are corrected and one is reduced. The owner then approved decision 1, chose Rust 1.101 and asked for several parallel agents. [They found](#the-approved-update-2026-12-27) a second way to crash the validator with a small manifest, which is closed too. Then the owner settled decision 2 and asked for the merge. |
 
 ## Delivered
 | Item | Result |
@@ -67,7 +69,7 @@ owner's decisions is how this run reads this.
 | D3: approve batch 3.2.47 once the runner's time limit and paths are right | Both were wrong. The fixture's setup ran outside the limit and could hang forever, and on Windows the fixture always failed. A copied checkout could also be tested against the first one's files. All three are fixed (`48f9bc4`), and the batch is admitted (`474fc98`). It claims nothing about native isolation. |
 | D4: create identifiers in the core | `new_document_id()` uses the existing `uuid` dependency (`a7c7f43`). It only adds to the public API, so the unpublished crate stays at 0.1.0. |
 | D5: reopen task 16 | Done, with the missing part of Req 11.3 among its criteria (`50ba4ee`). Unit 2.7 of the implementation plan covers the same work and is open again too. |
-| D6: approve the five descriptions; keep 1.0.0 only if no earlier format was published; review the stricter checks | The descriptions are approved. No earlier format was released. But 1.0.0 has stood on `master` since 2026-10-23, and the repository is public. Whether that publishes it is [decision 2](#decisions-for-the-owner). The [version review](version-review.md) also covers the stricter checks (`4220962`). |
+| D6: approve the five descriptions; keep 1.0.0 only if no earlier format was published; review the stricter checks | The descriptions are approved. No earlier format was released, and 1.0.0 is not published yet, the owner said on 2026-12-27. So it stays ([decision 2](#decisions-for-the-owner)). The [version review](version-review.md) also covers the stricter checks (`4220962`). |
 
 ## Checks on the final tree
 | Check | Result |
@@ -355,7 +357,7 @@ in the collector and says nothing about KVM. The second found that `/dev/kvm` is
 visible on GitHub's `ubuntu-24.04` runner. Nothing opened it, no gate closed, and a
 hosted runner stays a poor basis for the supported profile
 ([details](../../../.kiro/specs/execution-isolation/qualification/isolation-plan.md#runs-on-2026-12-24)).
-`master` still has the broken collector.
+`master` has the broken collector; this work repairs it.
 
 ## Why the other numbered tasks are still open
 | Tasks | Reason |
@@ -371,12 +373,12 @@ hosted runner stays a poor basis for the supported profile
    ([evidence](results/dependency-updates-2026-12-25.txt)). Before, no new project could use this
    crate, a manifest of 7 KB could end the process, and `Cargo.toml` declared Rust 1.88, although
    the locked `uuid` 1.28.0 needs 1.89. This run had proposed to declare 1.89. The owner chose
-   1.101, the latest. On `master` all three problems remain.
-2. **Decide what publishes a format: a release, or already standing on `master`.** 1.0.0 was
-   never released. But it has stood on `master` since 2026-10-23, and the repository is public
-   ([version review](version-review.md#was-100-published-before)). If that counts, the
-   stricter checks need version 2.0.0. Recommendation: only a tagged release publishes a
-   format, and the compatibility policy says so.
+   1.101, the latest. `master` has all three problems.
+2. **Settled on 2026-12-27: 1.0.0 is not published yet.** The owner said so, although it has
+   stood on the public `master` since 2026-10-23
+   ([version review](version-review.md#was-100-published-before)). So the stricter checks fit
+   into it. The compatibility policy now says that a tagged release publishes a format and
+   standing on `master` does not. That sentence is this run's proposal.
 3. **Fixtures for the new rules.** The corpus has one for references and none for
    competing addresses or TOML 1.1, so another implementation could pass it and still
    accept them. Recommendation: approve batches for them (from 3.2.62) before a second

@@ -234,7 +234,7 @@ Both used image `ubuntu-24.04` version 20261129.29.1.
 The hosted runner therefore stays a candidate for the feasibility subset above.
 Whether a job may open the device, and whether a guest boots, is still unknown.
 The collector accepts any character device at `/dev/kvm`; it does not check the
-device number. `master` still has the collector that fails on every host.
+device number. The repaired collector reached `master` with pull request 6.
 
 It is a poor candidate for the supported profile of checkpoint C, for reasons
 checked on 2026-12-24:
