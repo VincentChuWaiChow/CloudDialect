@@ -147,16 +147,27 @@ class MutationAuditTests(unittest.TestCase):
             self.assertTrue((target / "link").is_symlink())
 
     def test_a_link_out_of_the_copy_is_refused(self):
-        # An edit would be written through it. The source lies outside the copy too.
-        for goal in ("../outside.json", "../missing.json", "{0}/outside.json", "{0}/source/kept.json", "{0}"):
+        # An edit would be written through it: to a file elsewhere, to the source or to another copy.
+        for goal in ("../outside.json", "../missing.json", "../copy/kept.json", "{0}/outside.json", "{0}/source/kept.json", "{0}"):
             with self.subTest(goal=goal), tempfile.TemporaryDirectory() as folder:
                 source = Path(folder, "source")
                 write(Path(folder), {"outside.json": "{}\n", "source/kept.json": "{}\n"})
                 (source / "link").symlink_to(goal.format(folder))
                 subprocess.run(["git", "init", "-q"], cwd=source, check=True)
                 subprocess.run(["git", "add", "."], cwd=source, check=True)
-                with self.assertRaisesRegex(SystemExit, "link leads out"):
+                with self.assertRaisesRegex(SystemExit, "a link leads out"):
                     self.tool.copy_sources(source, Path(folder, "copy"))
+
+    def test_a_tracked_file_behind_a_new_link_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder, "source")
+            write(Path(folder), {"outside/kept.json": "SYNTHETIC_PRIVATE_VALUE\n", "source/docs/kept.json": "{}\n"})
+            subprocess.run(["git", "init", "-q"], cwd=source, check=True)
+            subprocess.run(["git", "add", "."], cwd=source, check=True)
+            shutil.rmtree(source / "docs")
+            (source / "docs").symlink_to("../outside")
+            with self.assertRaisesRegex(SystemExit, "a link leads out"):
+                self.tool.copy_sources(source, Path(folder, "copy"))
 
 
 if __name__ == "__main__":

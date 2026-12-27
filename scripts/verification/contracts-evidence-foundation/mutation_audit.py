@@ -727,9 +727,10 @@ def copy_sources(source, target):
         if os.path.lexists(source / name):
             (target / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source / name, target / name, follow_symlinks=False)
-    for name in names:  # an edit would be written through such a link
-        if not (target / name).resolve().is_relative_to(target.resolve()):
-            sys.exit(f"{name}: this link leads out of the copy")
+    for name in names:  # an edit would be written through a link, to another copy too
+        for folder in (source, target):
+            if not (folder / name).resolve().is_relative_to(folder.resolve()):
+                sys.exit(f"{name}: a link leads out of the repository")
 
 
 def run(copy, target, test="", binary=None):
