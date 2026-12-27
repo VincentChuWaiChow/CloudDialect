@@ -179,7 +179,7 @@ fn remove_dot_segments(path: &str) -> Option<String> {
     if path.ends_with("/.") || path.ends_with("/..") {
         kept.push("");
     }
-    Some(kept.iter().map(|segment| format!("/{segment}")).collect())
+    Some(kept.iter().flat_map(|segment| ["/", segment]).collect())
 }
 
 #[cfg(test)]
