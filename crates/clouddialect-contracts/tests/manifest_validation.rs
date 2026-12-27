@@ -573,6 +573,20 @@ fn toml_1_1_syntax_is_unparseable_where_it_starts() {
     }
 }
 
+/// A parser that miscounts nested brackets overflows its stack here, which ends the process.
+#[test]
+fn deeply_nested_manifest_is_unparseable() {
+    let lines = format!(
+        "a = {{{}\nb = {}",
+        "[]".repeat(100_000),
+        "[".repeat(100_000)
+    );
+    let result = validator().validate_manifest(with_probe(&lines).as_bytes());
+    assert_eq!(result.outcome, ManifestOutcome::Fail);
+    let categories: Vec<_> = (result.structural_errors.iter().map(|e| e.category)).collect();
+    assert_eq!(categories, [ErrorCategory::Unparseable]);
+}
+
 #[test]
 fn toml_1_0_syntax_that_resembles_toml_1_1_passes() {
     for lines in [

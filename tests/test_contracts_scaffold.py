@@ -48,7 +48,7 @@ class ContractsScaffoldTests(unittest.TestCase):
         self.assertEqual(dependencies["sha2"], {"version": "=0.11.1", "default-features": False})
         self.assertEqual(dependencies["sha3"], {"version": "=0.12.0", "default-features": False})
         self.assertEqual(dependencies["semver"], "=1.0.28")
-        self.assertEqual(self.manifest()["package"]["rust-version"], "1.88")
+        self.assertEqual(self.manifest()["package"]["rust-version"], "1.101")
 
     def test_public_module_tree_exists(self):
         lib = CRATE / "src" / "lib.rs"
