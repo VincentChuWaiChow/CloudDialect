@@ -4,6 +4,7 @@ use std::{collections::BTreeSet, sync::OnceLock};
 
 use regex::Regex;
 use semver::{Version, VersionReq};
+use toml::de::{DeTable, DeValue};
 
 use super::{ManifestFidelity, ManifestOutcome, ManifestValidationResult, PackManifest};
 use crate::{
@@ -119,9 +120,18 @@ impl ManifestValidator {
             Ok(text) => text,
             Err(error) => return unparseable(Some(error.valid_up_to()), UNDECODABLE),
         };
+        let undecodable =
+            |error: toml::de::Error| unparseable(error.span().map(|span| span.start), UNDECODABLE);
+        match DeTable::parse(text).map(|document| too_deep(document.into_inner())) {
+            Ok(None) => {}
+            Ok(offset) => {
+                return unparseable(offset, "Manifest nests a value more than 128 levels deep");
+            }
+            Err(error) => return undecodable(error),
+        }
         let manifest: PackManifest = match toml::from_str(text) {
             Ok(manifest) => manifest,
-            Err(error) => return unparseable(error.span().map(|span| span.start), UNDECODABLE),
+            Err(error) => return undecodable(error),
         };
         if let Some(offset) = toml_1_1_syntax(text) {
             return unparseable(
@@ -339,6 +349,32 @@ fn unparseable(byte_offset: Option<usize>, description: &str) -> ManifestValidat
         semantic_errors: Vec::new(),
         warnings: Vec::new(),
     }
+}
+
+/// Byte offset of the first value that stands more than 128 levels deep.
+///
+/// The parser allows 80 nested brackets and 80 parts in each key, so together about 6,500
+/// levels. Converting or dropping such a value calls itself for every level, which can overflow
+/// the stack. So this takes the document apart level by level.
+fn too_deep(document: DeTable) -> Option<usize> {
+    let mut level: Vec<_> = document.into_iter().map(|(_, value)| value).collect();
+    let mut offset = None;
+    let mut depth = 1;
+    while !level.is_empty() {
+        if depth == 129 {
+            offset = level.iter().map(|value| value.span().start).min();
+        }
+        level = level
+            .into_iter()
+            .flat_map(|value| match value.into_inner() {
+                DeValue::Table(table) => table.into_iter().map(|(_, value)| value).collect(),
+                DeValue::Array(array) => array.into_iter().collect(),
+                _ => Vec::new(),
+            })
+            .collect();
+        depth += 1;
+    }
+    offset
 }
 
 /// Byte offset of the first syntax that TOML 1.1 added to TOML 1.0 (NFR-1.2).

@@ -682,6 +682,12 @@ MUST_CATCH = {
     ("manifest_validation", "random_toml_gets_the_verdict_of_an_independent_toml_1_0_reader"): [
         (16, "TOML 1.1 is refused", MANIFEST_VALIDATOR, swap("= toml_1_1_syntax(text)", "= toml_1_1_syntax(text).filter(|_| false)")),
     ],
+    ("manifest_validation", "values_more_than_128_levels_deep_are_unparseable"): [
+        (16, "129 levels are too many", MANIFEST_VALIDATOR, swap("depth == 129", "depth == 130")),
+        (16, "128 levels are not too many", MANIFEST_VALIDATOR, swap("depth == 129", "depth == 128")),
+        (16, "arrays count as levels", MANIFEST_VALIDATOR, swap("DeValue::Array(array) => array.into_iter().collect(),\n", "")),
+        (16, "the offset is that of the first deep value", MANIFEST_VALIDATOR, swap("value.span().start).min()", "value.span().start).max()")),
+    ],
 }
 
 

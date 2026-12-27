@@ -575,7 +575,7 @@ fn toml_1_1_syntax_is_unparseable_where_it_starts() {
 
 /// A parser that miscounts nested brackets overflows its stack here, which ends the process.
 #[test]
-fn deeply_nested_manifest_is_unparseable() {
+fn deeply_nested_brackets_are_unparseable() {
     let lines = format!(
         "a = {{{}\nb = {}",
         "[]".repeat(100_000),
@@ -585,6 +585,34 @@ fn deeply_nested_manifest_is_unparseable() {
     assert_eq!(result.outcome, ManifestOutcome::Fail);
     let categories: Vec<_> = (result.structural_errors.iter().map(|e| e.category)).collect();
     assert_eq!(categories, [ErrorCategory::Unparseable]);
+}
+
+/// The parser allows 80 brackets and 80 parts in each key, so together thousands of levels.
+/// `^` marks the first value on level 129. `[x.probe]` takes two levels.
+#[test]
+fn values_more_than_128_levels_deep_are_unparseable() {
+    let key = |parts| vec!["a"; parts].join(".");
+    let arrays = |n| key(78) + " = " + &"[".repeat(n) + "^1, 2" + &"]".repeat(n);
+    let tables = |n| format!("{} = {{{}.^a.a = 1}}", key(64), key(n));
+    let deepest = format!("{} = {{", key(79)).repeat(79) + "a = 1" + &"}".repeat(79);
+    let validate = |marked: &str| {
+        validator().validate_manifest(with_probe(&marked.replace('^', "")).as_bytes())
+    };
+    for fits in [arrays(48), tables(60)] {
+        let result = validate(&fits);
+        assert_eq!(result.outcome, ManifestOutcome::Pass, "{fits}\n{result:?}");
+    }
+    for marked in [arrays(49), tables(62), deepest] {
+        let result = validate(&marked);
+        let [error] = result.structural_errors.as_slice() else {
+            panic!("{marked}: {result:?}");
+        };
+        assert_eq!(error.category, ErrorCategory::Unparseable, "{marked}");
+        assert!(error.description.contains("128 levels"), "{marked}");
+        if let Some(start) = with_probe(&marked).find('^') {
+            assert_eq!(error.byte_offset, Some(start), "{marked}");
+        }
+    }
 }
 
 #[test]

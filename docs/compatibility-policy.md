@@ -74,7 +74,8 @@ acceptance through a warning or an optional extension.
   u64 are `unsupported-version`. Malformed SemVer is a version-format error;
   an unsupported MAJOR is `unsupported-major-version`.
 - A pack manifest is TOML 1.0. Syntax that only TOML 1.1 has is `unparseable`, even if
-  the TOML library in use can read it.
+  the TOML library in use can read it. So is a value more than 128 levels deep, because
+  reading it could overflow the stack. In `x.a.b = 1`, `b` stands on level 3.
 - A document is `unparseable` if it repeats a member in one of its core objects, because
   readers keep different copies. So is a document, catalog index or catalog schema with a
   member named `$serde_json::private::RawValue` anywhere. The JSON library in use would read
@@ -94,16 +95,20 @@ EvidenceComplete/Deferred are all non-accepting.
 Validate manifests and documents that you do not trust in a process of their own, with
 limits on memory and time. The bundled catalog does not protect you from these problems:
 
-- A manifest of 7 KB can overflow the stack of the TOML parser in use, which ends the process.
 - An invalid document of 200 KB can take 4.8 GB of memory, because every error holds a copy
-  of its `id` and `format_version`.
+  of its `id` and `format_version`. An invalid manifest of 1 MB can take more than 6 GB,
+  because every error holds a copy of its `pack.id`.
 - Semantic validation validates a document again for every reference to it, and collects its
   errors again. A valid manifest of 9 KB and a contract of 20 KB can keep it busy for half a
   minute, and twice as much of both takes four times as long. With an invalid evidence
   record, 24 KB in three documents can take 1.9 GB.
 
 Repairs are [proposed](../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#decisions-for-the-owner)
-as decisions 1 and 5.
+as decision 5.
+
+Your project's own `Cargo.lock` decides which TOML parser it uses. Keep `toml_parser` at
+1.1.6 or later: with 1.1.5, a manifest of 7 KB can overflow the stack, which ends the
+process. In a debug build, an invalid manifest of 14 KB can do that even with 1.1.7.
 
 ### References in inputs and outputs
 

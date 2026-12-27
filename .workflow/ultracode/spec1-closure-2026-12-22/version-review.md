@@ -1,10 +1,10 @@
-# Version review, 2026-12-25 and 26
+# Version review, 2026-12-25 to 27
 
 [Ruling D6](final-report.md#rulings-of-2026-12-25) approves the five schema descriptions,
 keeps version 1.0.0 only if no earlier format was published, and asks for a separate
 review of the stricter reference checks as a possible breaking change. This is that
-review. It also covers two later changes: the TOML 1.0 rule for manifests and the rules for
-the catalog.
+review. It also covers three later changes: the TOML 1.0 rule and the limit on nesting for
+manifests, and the rules for the catalog.
 
 ## Outcome
 | Question | Answer |
@@ -63,7 +63,9 @@ has the new rules. All 101 fixtures of `master` give the same result with both l
 
 Every refusal in this table, and every repair, was tried with the current library. A
 manifest that refers to a refused contract fails semantic validation too. So does a manifest
-with syntax that only TOML 1.1 has; it must be written in TOML 1.0.
+with syntax that only TOML 1.1 has; it must be written in TOML 1.0. Since 2026-12-27, so
+does one with a value more than 128 levels deep. `master` reads about 1,800 levels in a
+release build with a stack of 2 MB, and crashes beyond that.
 
 A document of any kind now fails if it has a member named `$serde_json::private::RawValue`.
 The JSON library would replace the object around it, so two readers would see different
