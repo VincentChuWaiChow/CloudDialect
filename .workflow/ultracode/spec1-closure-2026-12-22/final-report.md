@@ -18,7 +18,7 @@ outside.
 | 2026-12-24 | A second review found a bug behind task 10's tick and claims in this report that went too far. The owner decided that unresolvable references inside a contract must fail. |
 | 2026-12-25 | The owner approved batch 3.2.61 and then sent a third review, with [four findings](#third-review-2026-12-25) and [six rulings](#rulings-of-2026-12-25). It also asked to review the repairs again. The [fourth review](#fourth-review-2026-12-25) did, and found more; the [fifth](#fifth-review-2026-12-25) looked at the repairs of those. |
 | 2026-12-26 | The fifth review had led to a rewrite of the rules for catalogs. The [sixth](#sixth-review-2026-12-26) found a gap in it, which led to one more repair. Then the owner asked for [several agents](#six-more-agents-2026-12-26-and-27). The last of them found another gap, which is closed too. |
-| 2026-12-27 | One more of these agents looked for security problems in the whole branch. It found nothing of high or medium severity, and three small points, which are corrected. |
+| 2026-12-27 | One more of these agents looked for security problems in the branch. It found nothing of high or medium severity. Of its three small points, two are corrected and one is reduced. |
 
 ## Delivered
 | Item | Result |
@@ -74,7 +74,7 @@ owner's decisions is how this run reads this.
 |---|---|
 | Rust suite, `--locked --offline` | 350 tests passed, including doctests; 103 fixtures, all admitted |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` | Clean |
-| Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 36, 7, 3, 25 and 17 tests passed |
+| Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 37, 7, 3, 25 and 17 tests passed |
 | `cross_validate.py`; embedded-schema test of `verify-p0.py` | Passed |
 | `mutation_audit.py` | 258 of 258 defects caught; 0 of 1042 schema edits left a gap |
 
@@ -217,7 +217,7 @@ its own, without network access and with a time limit. This run repeated their m
 | Look for a smaller design of the reference check | Two loaders were not needed, so 21 lines are gone (`eab0767`). A much simpler rule for catalogs is [decision 6](#decisions-for-the-owner). |
 | Compare the records of this run with the data | Nine statements were wrong, out of date or went too far, five of them in this report. A second check, of what had changed since, found four more. All are corrected. |
 | Look for bugs in everything since the sixth review | One of high severity, described below. The policy also went too far in one sentence and left something out in another. Both are corrected. A private name of the TOML library is now a [known limit](#consequences-and-disclosures). |
-| Look for security problems in the whole branch. The third review had found no result of such a review. | None of high or medium severity, and three small points, described below. |
+| Look for security problems in the branch. The third review had found no result of such a review. The agent did not look at `tests/` and most older records, and only read four of the scripts. | None of high or medium severity, and three small points, described below. |
 
 The bug: `serde_json`, the JSON library, treats a member with the name
 `$serde_json::private::RawValue` in a special way. It reads the text of that member as JSON and
@@ -235,7 +235,7 @@ sentence each in the policy and in `design.md` promised slightly too much.
 The security review named these three points:
 
 - A contract with one long `$id` and many short ones below it took up to 1.7 s per MB, on
-  `master` 0.1 s. A change of one line saves between a third and two thirds of that
+  `master` 0.1 s. After a change of one line it takes up to 0.9 s
   ([evidence](results/limits-2026-12-26.txt)).
 - The policy warned of crashes only with a caller's own catalog. It now says that
   [documents from outside](../../../docs/compatibility-policy.md#documents-from-outside) need a
@@ -243,8 +243,13 @@ The security review named these three points:
 - `mutation_audit.py` would have written through a link in the repository that leads out of its
   working copy. It now refuses such a link, test first.
 
-After that, this run also measured what many references to one document cost. That problem is
-older than this run and now part of [decision 5](#decisions-for-the-owner).
+Then the agent looked at these repairs. Apart from some inaccurate sentences, it found:
+
+- The guard against links let one pass that leads into another working copy. It now checks the
+  repository as well as the copy, test first. Nobody has reviewed it again.
+- The errors of a document are collected again for every reference to it, so three documents of
+  24 KB together can take 1.9 GB. This run had only measured what that costs in time. Both are
+  older than this run and now part of [decision 5](#decisions-for-the-owner).
 
 ## What earlier versions of this report got wrong
 - Task 10 was ticked although the reported position of a repeated member was wrong.
@@ -351,15 +356,18 @@ hosted runner stays a poor basis for the supported profile
    they clash with other packages, and here one withdrawal shut out every new user.
    `Cargo.lock` already fixes the versions that this repository tests. Recommendation: allow
    compatible versions, such as `serde = "1.0.230"`, before Spec 2 starts to use the crate.
-5. **Limit what a document from outside can cost.** `master` has both problems too
+5. **Limit what a document from outside can cost.** `master` has these problems too
    ([evidence](results/limits-2026-12-26.txt)).
-   - Memory: every error holds a copy of the document's `id` and `format_version`, however long
-     they are. An invalid document of 200 KB can take 4.8 GB, and if the memory runs out, the
-     process ends. Leaving overlong ones out of the errors would remove the worst of it. A limit
-     on the number of errors would remove the rest, but task 10 says to collect all of them.
-   - Time: semantic validation validates a document again for every reference to it. A valid
-     manifest of 9 KB with a contract of 20 KB takes 32 s, and twice as much of both takes four
-     times as long. Validating each document once would remove this.
+   - Long identifiers: every error holds a copy of the document's `id` and `format_version`,
+     however long they are. An invalid document of 200 KB can take 4.8 GB, and if the memory runs
+     out, the process ends. Leaving overlong ones out of the errors would remove this.
+   - Many references: semantic validation validates a document again for every reference to it,
+     and collects its errors again. A valid manifest of 9 KB with a contract of 20 KB takes 32 s,
+     and three documents of 24 KB together can take 1.9 GB. Validating each document once and
+     reporting its errors once would remove this.
+   - Many errors: even with short identifiers, an invalid document of 4 MB can take 4 GB. A
+     limit on the errors of the whole result would remove this, but task 10 says to collect all
+     of them.
 
    Recommendation: do all three, in a pull request of its own, before anybody validates
    documents from outside.

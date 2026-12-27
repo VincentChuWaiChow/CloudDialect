@@ -1,6 +1,7 @@
 What can end the process or keep it busy
 Measured on 2026-12-26 with rustc 1.97.0: structural validation of one document per process.
-The parts on repeated validation and long addresses were added on 2026-12-27.
+The parts on repeated validation, which is about manifests, and on long addresses were added on
+2026-12-27.
 An agent found most of this, and the numbers below come from a second run. `master` has the same
 engine, catalog and error lists, so it has all of these problems. The programs were not kept, but
 each document can be rebuilt from its description.
@@ -50,6 +51,13 @@ each document can be rebuilt from its description.
    For every entry, the contract is validated twice and each of its references looked up once.
    That makes 16,000 validations of the same small record in the third case.
 
+   The errors are collected again too, as the security review found. Here the record is invalid,
+   with 500 numbers as `required_extensions`, and has 1.3 KB. The memory is the same on `master`:
+
+   manifest               contract                  errors       memory
+   1 entry,     1.0 KB    500 references, 20 KB       250,500    0.11 GB
+   20 entries,  2.6 KB    500 references, 20 KB     5,010,000    1.9 GB
+
    Long addresses. A contract with one long `$id` and many short addresses below it takes longer
    than on `master`, which did not work out what an address means. The security review found
    this. "Before" is 557f8e9, "now" a change of one line. Release build, best of eight runs in
@@ -89,4 +97,5 @@ each document can be rebuilt from its description.
    In a debug build the engine panics at some patterns: \p{Foo}, a{1000}{1000} and a \d inside 250
    groups. A release build reports an error for the first two and accepts the third.
 
-3. Not looked at: other platforms, and whether other shapes of a document are worse than these.
+3. Not looked at: other platforms, `check_evidence_completeness`, which also validates a record
+   again for every reference to it, and whether other shapes of a document are worse than these.

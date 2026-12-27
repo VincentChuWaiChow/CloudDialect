@@ -4,8 +4,8 @@
 //! Structural validation is available; later phases remain incomplete.
 //! No result authorizes acceptance.
 //!
-//! Validate input that you do not trust in a process of its own, with limits on memory and time.
-//! The section "Documents from outside" of `docs/compatibility-policy.md` says why.
+//! Input that you do not trust can crash the validator or keep it busy, so isolate it and limit
+//! its memory and time. See "Documents from outside" in `docs/compatibility-policy.md`.
 
 mod documents;
 

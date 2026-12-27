@@ -97,9 +97,10 @@ limits on memory and time. The bundled catalog does not protect you from these p
 - A manifest of 7 KB can overflow the stack of the TOML parser in use, which ends the process.
 - An invalid document of 200 KB can take 4.8 GB of memory, because every error holds a copy
   of its `id` and `format_version`.
-- Semantic validation validates a document again for every reference to it. A valid manifest
-  of 9 KB and a contract of 20 KB can keep it busy for half a minute, and twice as much of
-  both takes four times as long.
+- Semantic validation validates a document again for every reference to it, and collects its
+  errors again. A valid manifest of 9 KB and a contract of 20 KB can keep it busy for half a
+  minute, and twice as much of both takes four times as long. With an invalid evidence
+  record, 24 KB in three documents can take 1.9 GB.
 
 Repairs are [proposed](../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#decisions-for-the-owner)
 as decisions 1 and 5.
