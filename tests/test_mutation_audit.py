@@ -146,6 +146,18 @@ class MutationAuditTests(unittest.TestCase):
             self.assertEqual((target / "docs/kept.md").read_text(encoding="utf-8"), "edited\n")
             self.assertTrue((target / "link").is_symlink())
 
+    def test_a_link_out_of_the_copy_is_refused(self):
+        # An edit would be written through it. The source lies outside the copy too.
+        for goal in ("../outside.json", "../missing.json", "{0}/outside.json", "{0}/source/kept.json", "{0}"):
+            with self.subTest(goal=goal), tempfile.TemporaryDirectory() as folder:
+                source = Path(folder, "source")
+                write(Path(folder), {"outside.json": "{}\n", "source/kept.json": "{}\n"})
+                (source / "link").symlink_to(goal.format(folder))
+                subprocess.run(["git", "init", "-q"], cwd=source, check=True)
+                subprocess.run(["git", "add", "."], cwd=source, check=True)
+                with self.assertRaisesRegex(SystemExit, "link leads out"):
+                    self.tool.copy_sources(source, Path(folder, "copy"))
+
 
 if __name__ == "__main__":
     unittest.main()

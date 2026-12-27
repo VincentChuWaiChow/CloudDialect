@@ -722,10 +722,14 @@ def environment(copy):
 def copy_sources(source, target):
     """Copy the files that git tracks. Private ones, such as .env, stay behind."""
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=source, check=True, text=True, capture_output=True)
-    for name in filter(None, listed.stdout.split("\0")):
-        if os.path.lexists(source / name) and not name.startswith(".workflow/"):
+    names = [name for name in filter(None, listed.stdout.split("\0")) if not name.startswith(".workflow/")]
+    for name in names:
+        if os.path.lexists(source / name):
             (target / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source / name, target / name, follow_symlinks=False)
+    for name in names:  # an edit would be written through such a link
+        if not (target / name).resolve().is_relative_to(target.resolve()):
+            sys.exit(f"{name}: this link leads out of the copy")
 
 
 def run(copy, target, test="", binary=None):
