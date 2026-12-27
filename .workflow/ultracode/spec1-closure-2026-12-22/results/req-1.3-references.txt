@@ -14,9 +14,10 @@ Six reviews in a row found something wrong with these rules, so this file names 
    405c5bf   The JSON library puts the JSON in the text of a member with the name
              $serde_json::private::RawValue in place of the object around it. The engine saw that
              JSON and the rules did not. All earlier states have this gap for contracts, and those
-             from 0bf4001 on have it for catalogs (last of the five agents).
+             from 0bf4001 on have it for catalogs (bug hunt of 2026-12-26).
    now       The library of commit 557f8e9. The agent who had found that gap could not refute the
-             repair.
+             repair. 5bdfebe changed one more line, only to save time. The 24,000 cases and the
+             750,000 catalogs below gave the same results again with it.
 
 Earlier commits hold this file for the earlier states.
 
