@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove that the tests behind Spec 1 tasks 2-12 and 15 and the TOML 1.0 rule can fail.
+"""Prove that the tests behind Spec 1 tasks 2-12 and 15 and two rules for manifests can fail.
 
 Each case plants one defect against one acceptance criterion in a disposable
 copy of the repository and names the test that must notice it, or the test file
@@ -660,7 +660,8 @@ MUST_CATCH = {
     ("manifest_types", "every_unconditional_core_section_is_required"): [
         (15, "missing section fails", MANIFEST, swap("    pub contracts: HashMap<String, ContractRef>,", "    #[serde(default)]\n    pub contracts: HashMap<String, ContractRef>,")),
     ],
-    # NFR-1.2 belongs to task 16, whose other criteria are not planted here.
+    # TOML 1.0 (NFR-1.2) and the limit on levels. Both belong to task 16, whose other
+    # criteria are not planted here.
     ("manifest_validation", "toml_1_1_syntax_is_unparseable_where_it_starts"): [
         (16, "no line end in an inline table", MANIFEST_VALIDATOR, swap(r"b'#' | b'\r' | b'\n' =>", "b'#' =>")),
         (16, "no comment in an inline table", MANIFEST_VALIDATOR, swap(r"b'#' | b'\r' | b'\n' =>", r"b'\r' | b'\n' =>")),
@@ -729,14 +730,19 @@ def copy_sources(source, target):
     """Copy the files that git tracks. Private ones, such as .env, stay behind."""
     listed = subprocess.run(["git", "ls-files", "-z"], cwd=source, check=True, text=True, capture_output=True)
     names = [name for name in filter(None, listed.stdout.split("\0")) if not name.startswith(".workflow/")]
+
+    def refuse_links_out_of(folder):
+        """An edit would be written through such a link, to another copy too."""
+        for name in names:
+            if not (folder / name).resolve().is_relative_to(folder.resolve()):
+                sys.exit(f"{name}: a link leads out of the repository")
+
+    refuse_links_out_of(source)
     for name in names:
         if os.path.lexists(source / name):
             (target / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source / name, target / name, follow_symlinks=False)
-    for name in names:  # an edit would be written through a link, to another copy too
-        for folder in (source, target):
-            if not (folder / name).resolve().is_relative_to(folder.resolve()):
-                sys.exit(f"{name}: a link leads out of the repository")
+    refuse_links_out_of(target)
 
 
 def run(copy, target, test="", binary=None):
@@ -749,7 +755,7 @@ def run(copy, target, test="", binary=None):
     done = subprocess.run(
         command, cwd=copy / CRATE, env=environment(copy), timeout=600, text=True, errors="replace", capture_output=True,
     )
-    output = done.stderr + done.stdout  # as one stream, the two could split each other's lines
+    output = done.stdout + done.stderr  # as one stream, the two could split each other's lines
     if target == "conformance":
         started = "Running tests/conformance.rs" in output
         return ({test: "FAILED" if done.returncode else "ok"} if started else {}), output

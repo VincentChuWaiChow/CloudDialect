@@ -135,8 +135,10 @@ class MutationAuditTests(unittest.TestCase):
                 "binary": "#!/bin/sh\nprintf \"thread '\" >&2\necho 'test other ... ok'\necho \"deep' (7) has overflowed its stack\" >&2\n",
             })
             (copy / self.tool.CRATE / "binary").chmod(0o755)
-            results, _ = self.tool.run(copy, "probe", binary=copy / self.tool.CRATE / "binary")
+            results, output = self.tool.run(copy, "probe", binary=copy / self.tool.CRATE / "binary")
         self.assertEqual(results, {"other": "ok", "deep": "FAILED"})
+        # An invalid case quotes the end of the output, and Cargo writes its reason to standard error.
+        self.assertTrue(output.endswith("overflowed its stack\n"), output)
 
     def test_only_tracked_files_are_copied_as_they_are_on_disk(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -180,6 +182,7 @@ class MutationAuditTests(unittest.TestCase):
             (source / "docs").symlink_to("../outside")
             with self.assertRaisesRegex(SystemExit, "a link leads out"):
                 self.tool.copy_sources(source, Path(folder, "copy"))
+            self.assertFalse(Path(folder, "copy/docs/kept.json").exists())
 
 
 if __name__ == "__main__":
