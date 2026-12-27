@@ -74,7 +74,7 @@ owner's decisions is how this run reads this.
 |---|---|
 | Rust suite, `--locked --offline` | 350 tests passed, including doctests; 103 fixtures, all admitted |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` | Clean |
-| Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 37, 7, 3, 25 and 17 tests passed |
+| Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 38, 7, 3, 25 and 17 tests passed |
 | `cross_validate.py`; embedded-schema test of `verify-p0.py` | Passed |
 | `mutation_audit.py` | 258 of 258 defects caught; 0 of 1042 schema edits left a gap |
 
@@ -246,10 +246,15 @@ The security review named these three points:
 Then the agent looked at these repairs. Apart from some inaccurate sentences, it found:
 
 - The guard against links let one pass that leads into another working copy. It now checks the
-  repository as well as the copy, test first. Nobody has reviewed it again.
+  repository as well as the copy, test first.
 - The errors of a document are collected again for every reference to it, so three documents of
   24 KB together can take 1.9 GB. This run had only measured what that costs in time. Both are
   older than this run and now part of [decision 5](#decisions-for-the-owner).
+
+After that, `mutation_audit.py` once called a defect invalid that a test had caught. The line of
+another test had split the message about a stack overflow. The script now reads the two streams
+of output apart, test first. The mistake could never have made a missed defect look caught.
+Nobody has reviewed these last two changes of the script.
 
 ## What earlier versions of this report got wrong
 - Task 10 was ticked although the reported position of a repeated member was wrong.

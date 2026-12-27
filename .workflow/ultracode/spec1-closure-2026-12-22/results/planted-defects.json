@@ -997,7 +997,7 @@
       "target": "document_identifiers",
       "test": "a_new_identifier_is_valid_in_every_kind_of_document_that_has_one",
       "status": "killed",
-      "reason": "tests/document_identifiers.rs:74:9: assertion `left == right` failed: BehavioralContract: [ValidatorError { document_id: Some(\"2CC3FE66-AB82-4FBC-ABF5-B3A5AFBAA8F6\"), format_version: Some(\"1.0.0\"), category: Structural, field_path: Some(\"id\"), description: \"Field does not match the required grammar\""
+      "reason": "tests/document_identifiers.rs:74:9: assertion `left == right` failed: BehavioralContract: [ValidatorError { document_id: Some(\"E5D42542-B687-4D2F-9D21-2AD68C57CEB8\"), format_version: Some(\"1.0.0\"), category: Structural, field_path: Some(\"id\"), description: \"Field does not match the required grammar\""
     },
     {
       "task": 9,
