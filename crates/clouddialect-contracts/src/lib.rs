@@ -3,6 +3,9 @@
 //! Catalog inventory checks and phase/document declarations are available.
 //! Structural validation is available; later phases remain incomplete.
 //! No result authorizes acceptance.
+//!
+//! Validate input that you do not trust in a process of its own, with limits on memory and time.
+//! The section "Documents from outside" of `docs/compatibility-policy.md` says why.
 
 mod documents;
 

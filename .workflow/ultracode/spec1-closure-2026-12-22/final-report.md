@@ -17,7 +17,8 @@ outside.
 | 2026-12-22 to 23 | The run, its first review and one repair pass. |
 | 2026-12-24 | A second review found a bug behind task 10's tick and claims in this report that went too far. The owner decided that unresolvable references inside a contract must fail. |
 | 2026-12-25 | The owner approved batch 3.2.61 and then sent a third review, with [four findings](#third-review-2026-12-25) and [six rulings](#rulings-of-2026-12-25). It also asked to review the repairs again. The [fourth review](#fourth-review-2026-12-25) did, and found more; the [fifth](#fifth-review-2026-12-25) looked at the repairs of those. |
-| 2026-12-26 | The fifth review had led to a rewrite of the rules for catalogs. The [sixth](#sixth-review-2026-12-26) found a gap in it, which led to one more repair. Then the owner asked for [several agents](#five-more-agents-2026-12-26). The last of them found another gap, which is closed too. |
+| 2026-12-26 | The fifth review had led to a rewrite of the rules for catalogs. The [sixth](#sixth-review-2026-12-26) found a gap in it, which led to one more repair. Then the owner asked for [several agents](#six-more-agents-2026-12-26-and-27). The last of them found another gap, which is closed too. |
+| 2026-12-27 | One more of these agents looked for security problems in the whole branch. It found nothing of high or medium severity, and three small points, which are corrected. |
 
 ## Delivered
 | Item | Result |
@@ -73,7 +74,7 @@ owner's decisions is how this run reads this.
 |---|---|
 | Rust suite, `--locked --offline` | 350 tests passed, including doctests; 103 fixtures, all admitted |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` | Clean |
-| Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 35, 7, 3, 25 and 17 tests passed |
+| Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 36, 7, 3, 25 and 17 tests passed |
 | `cross_validate.py`; embedded-schema test of `verify-p0.py` | Passed |
 | `mutation_audit.py` | 258 of 258 defects caught; 0 of 1042 schema edits left a gap |
 
@@ -205,7 +206,7 @@ catalogs. Both searches find mistakes in `0bf4001`.
 | Low: the policy was stricter than the code in two places | One sentence removed. For the other, a Draft 4 schema in a catalog can no longer repeat `$id`, test first (`31c9199`). |
 | Low: the test with the engine as its judge missed four rules when they were taken out. Other tests noticed. | It now notices each one, and rules that become too strict as well (`405c5bf`). |
 
-### Five more agents, 2026-12-26
+### Six more agents, 2026-12-26 and 27
 The owner then asked for several agents, each suited to its task. Each one worked in a copy of
 its own, without network access and with a time limit. This run repeated their main results.
 
@@ -214,8 +215,9 @@ its own, without network access and with a time limit. This run repeated their m
 | Measure what can crash or stall the validator | With the bundled schemas, no nested document can end the process. But an invalid one of 200 KB can take 4.8 GB of memory, on `master` too. This is [decision 5](#decisions-for-the-owner). |
 | Strengthen the test with the engine as its judge | Nine more lines, 16,100 catalogs in place of 9,200. |
 | Look for a smaller design of the reference check | Two loaders were not needed, so 21 lines are gone (`eab0767`). A much simpler rule for catalogs is [decision 6](#decisions-for-the-owner). |
-| Compare the records of this run with the data | Nine statements were wrong, out of date or went too far, five of them in this report. All are corrected. |
+| Compare the records of this run with the data | Nine statements were wrong, out of date or went too far, five of them in this report. A second check, of what had changed since, found four more. All are corrected. |
 | Look for bugs in everything since the sixth review | One of high severity, described below. The policy also went too far in one sentence and left something out in another. Both are corrected. A private name of the TOML library is now a [known limit](#consequences-and-disclosures). |
+| Look for security problems in the whole branch. The third review had found no result of such a review. | None of high or medium severity, and three small points, described below. |
 
 The bug: `serde_json`, the JSON library, treats a member with the name
 `$serde_json::private::RawValue` in a special way. It reads the text of that member as JSON and
@@ -227,8 +229,22 @@ the rules and the engine see, for 10,000 random texts
 ([evidence](results/req-1.3-references.txt), section 3).
 
 The same agent then tried to refute this repair and could not. It named three small points, all
-corrected (`cade5c8`, `d520121`): no test would have noticed if similar names were refused too,
-and one sentence each in the policy and in `design.md` promised slightly too much.
+corrected in `cade5c8`: no test would have noticed if similar names were refused too, and one
+sentence each in the policy and in `design.md` promised slightly too much.
+
+The security review named these three points:
+
+- A contract with one long `$id` and many short ones below it took up to 1.7 s per MB, on
+  `master` 0.1 s. A change of one line saves between a third and two thirds of that
+  ([evidence](results/limits-2026-12-26.txt)).
+- The policy warned of crashes only with a caller's own catalog. It now says that
+  [documents from outside](../../../docs/compatibility-policy.md#documents-from-outside) need a
+  process of their own with the bundled catalog too, and the crate's front page points there.
+- `mutation_audit.py` would have written through a link in the repository that leads out of its
+  working copy. It now refuses such a link, test first.
+
+After that, this run also measured what many references to one document cost. That problem is
+older than this run and now part of [decision 5](#decisions-for-the-owner).
 
 ## What earlier versions of this report got wrong
 - Task 10 was ticked although the reported position of a repeated member was wrong.
@@ -335,12 +351,17 @@ hosted runner stays a poor basis for the supported profile
    they clash with other packages, and here one withdrawal shut out every new user.
    `Cargo.lock` already fixes the versions that this repository tests. Recommendation: allow
    compatible versions, such as `serde = "1.0.230"`, before Spec 2 starts to use the crate.
-5. **Limit the memory that an invalid document can take.** Every error holds a copy of the
-   document's `id` and `format_version`, however long they are. A document of 200 KB can take
-   4.8 GB ([evidence](results/limits-2026-12-26.txt)). If the memory runs out, the process ends.
-   `master` has this too. Leaving overlong ones out of the errors would remove the worst of it.
-   A limit on the number of errors would remove the rest, but task 10 says to collect all of
-   them. Recommendation: do both, in a pull request of its own, before anybody validates
+5. **Limit what a document from outside can cost.** `master` has both problems too
+   ([evidence](results/limits-2026-12-26.txt)).
+   - Memory: every error holds a copy of the document's `id` and `format_version`, however long
+     they are. An invalid document of 200 KB can take 4.8 GB, and if the memory runs out, the
+     process ends. Leaving overlong ones out of the errors would remove the worst of it. A limit
+     on the number of errors would remove the rest, but task 10 says to collect all of them.
+   - Time: semantic validation validates a document again for every reference to it. A valid
+     manifest of 9 KB with a contract of 20 KB takes 32 s, and twice as much of both takes four
+     times as long. Validating each document once would remove this.
+
+   Recommendation: do all three, in a pull request of its own, before anybody validates
    documents from outside.
 6. **Make the rules for catalogs simpler?** They took three repairs, because following a
    reference can teach the engine new names. If a schema in a catalog could have no name but
@@ -356,7 +377,7 @@ hosted runner stays a poor basis for the supported profile
 - **Do not validate manifests from untrusted sources before decision 1.** With Rust's
   default stack for threads, 7,108 bytes end a release build; with 8 MB it takes 28,954.
 - **Do not validate other documents from untrusted sources before decision 5**, unless the
-  validator runs in a process of its own with a limit on memory.
+  validator runs in a process of its own with limits on memory and time.
 - **Only use a catalog that you trust.** If one of its schemas refers to itself, a nested
   document can end the process or keep it busy for hours. The bundled schemas never do.
   `master` has this too ([evidence](results/limits-2026-12-26.txt)).

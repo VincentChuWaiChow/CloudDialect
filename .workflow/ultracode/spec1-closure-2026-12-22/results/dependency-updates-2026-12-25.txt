@@ -1,5 +1,5 @@
 Two dependency updates and a Rust version that wait for approval (G-DEPS)
-Measured on 2026-12-25 and 26 with rustc 1.97.0 in scratch copies. Nothing here is applied. All
+Measured from 2026-12-25 to 27 with rustc 1.97.0 in scratch copies. Nothing here is applied. All
 of it affects `master` as well, because it has the same Cargo.toml and Cargo.lock.
 
 1. serde 1.0.229 was withdrawn, so a new project cannot use this crate
@@ -27,6 +27,7 @@ of it affects `master` as well, because it has the same Cargo.toml and Cargo.loc
 
                                                  as it is                 with both updates
    complete Rust suite, commit e12aba2           347 tests, 103 fixtures  347 tests, 103 fixtures
+   complete Rust suite, commit 9fafd9d           350 tests, 103 fixtures  350 tests, 103 fixtures
    manifest of 45 KB with nested brackets        ends the process         refused, `unparseable`
    the same with 300 KB                          ends the process         refused, `unparseable`
    a new project that depends on this crate      cannot be resolved       builds and runs
@@ -43,3 +44,5 @@ of it affects `master` as well, because it has the same Cargo.toml and Cargo.loc
         uuid@1.28.0 requires rustc 1.89.0
 
    With 1.89.0 the complete suite passes: 347 tests, 103 fixtures. So the line should say 1.89.
+   Commit 9fafd9d with that line and both updates passes with 1.89.0 as well: 350 tests, 103
+   fixtures.

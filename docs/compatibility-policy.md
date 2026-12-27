@@ -89,6 +89,21 @@ Full SemVer syntax remains representable in documents and manifests; grammar
 validity is not a support promise. Structural/semantic success and
 EvidenceComplete/Deferred are all non-accepting.
 
+### Documents from outside
+
+Validate manifests and documents that you do not trust in a process of their own, with
+limits on memory and time. The bundled catalog does not protect you from these problems:
+
+- A manifest of 7 KB can overflow the stack of the TOML parser in use, which ends the process.
+- An invalid document of 200 KB can take 4.8 GB of memory, because every error holds a copy
+  of its `id` and `format_version`.
+- Semantic validation validates a document again for every reference to it. A valid manifest
+  of 9 KB and a contract of 20 KB can keep it busy for half a minute, and twice as much of
+  both takes four times as long.
+
+Repairs are [proposed](../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#decisions-for-the-owner)
+as decisions 1 and 5.
+
 ### References in inputs and outputs
 
 Both fields of a behavioral contract hold a JSON Schema. The validator reads each one as
@@ -174,8 +189,9 @@ addresses and anchors above. For a catalog schema they are read like this:
 - The `$schema` at its top must be in the normal form.
 - An address or anchor must stand where that draft reads it: not below a keyword that a
   later draft added and, up to Draft 7, not beside a `$ref`.
-- An anchor must have a form of that draft. What follows `#` in the `$id` is one up to
-  Draft 7, `$anchor` from Draft 2019-09 on and `$dynamicAnchor` from Draft 2020-12 on.
+- An anchor must stand in a keyword that the draft reads it from: up to Draft 7 in `$id`,
+  after `#`, from Draft 2019-09 on in `$anchor` and from Draft 2020-12 on in
+  `$dynamicAnchor` too.
 - A JSON Pointer in a reference must end at a place where a keyword puts a schema. An
   OpenAPI document that uses `#/components/schemas/Address` cannot stand in the catalog.
 - The value of a keyword that holds schemas by name, such as `$defs`, cannot be a list,
@@ -197,7 +213,8 @@ document. If a schema refers to itself, as one for a tree does, a deeply nested 
 overflow the stack, which ends the process. If it does so twice at one place, the time doubles
 with every level. A chain of a few hundred `$ref` can overflow the stack too. The bundled
 schemas never refer to themselves. So only use a catalog that you trust. If a schema in it
-refers to itself, check documents from outside in a process of its own, with a time limit.
+refers to itself, this is one more reason to keep [documents from outside](#documents-from-outside)
+in a process of their own.
 
 The rules on addresses, anchors and targets come from sections 8.1.1, 8.2.1, 8.2.2, 9.1.2
 and 9.4.2 of the [Draft 2020-12 core specification](https://json-schema.org/draft/2020-12/json-schema-core).

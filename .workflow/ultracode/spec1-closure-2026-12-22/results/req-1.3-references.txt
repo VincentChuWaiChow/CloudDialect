@@ -125,28 +125,33 @@ Earlier commits hold this file for the earlier states.
    for all 29,524 paths of up to 10 characters from "/", "." and "a", and for 8,421 texts of up
    to three pieces such as "..", "%2e", "C:" and "\", each with three base addresses.
 
-5. Cost: release build, best of six runs, time and memory of the whole program
-   One contract with                                        size       time      memory
-   100,000 local references                                 2.1 MB     0.18 s    163 MB
-   100,000 references into the catalog                      9.2 MB     0.26 s    189 MB
-   100,000 references into a dialect                        5.6 MB     0.43 s    176 MB
-   100,000 $schema                                          5.9 MB     0.42 s    177 MB
-   100,000 $id                                              3.6 MB     0.34 s    183 MB
-   100,000 $id with percent-encoding                        4.6 MB     0.35 s    185 MB
-   100,000 relative $id with a base of the longest size     1.6 MB     0.93 s    267 MB
-   100,000 $id and a reference to each                      7.3 MB     0.56 s    345 MB
-   100,000 anchors                                          2.1 MB     0.18 s    168 MB
-   one JSON Pointer                                         8.0 MB     0.04 s     52 MB
+5. Cost: release build, time and memory of the whole program
+   Since 557f8e9 every file is read twice, so "before" is 405c5bf. Both programs ran in turn, and
+   the best of eight runs counts. `master` was measured earlier, best of three.
 
-   Admission of a catalog, best of three                                 now     `master`
-   with 100 more schemas                                             0.009 s      0.053 s
-   with 800 more schemas                                             0.019 s      3.4 s
-   with one more schema that has 100,000 $id                          0.40 s      over 60 s
-   with one more schema that has 100,000 anchors                      0.23 s      58 s
+   One contract with                                        size       before    now       memory
+   100,000 local references                                 2.1 MB     0.18 s    0.19 s    163 MB
+   100,000 references into the catalog                      9.2 MB     0.27 s    0.25 s    189 MB
+   100,000 references into a dialect                        5.6 MB     0.40 s    0.37 s    176 MB
+   100,000 $schema                                          5.9 MB     0.41 s    0.40 s    177 MB
+   100,000 $id                                              3.6 MB     0.32 s    0.33 s    183 MB
+   100,000 $id with percent-encoding                        4.6 MB     0.39 s    0.38 s    185 MB
+   100,000 relative $id with a base of the longest size     1.6 MB     0.80 s    0.88 s    267 MB
+   100,000 $id and a reference to each                      7.3 MB     0.58 s    0.57 s    345 MB
+   100,000 anchors                                          2.1 MB     0.20 s    0.22 s    168 MB
+   one JSON Pointer                                         8.0 MB     0.05 s    0.05 s     52 MB
 
-   Since 557f8e9 every file is read twice. For the contracts in the first table that changes
-   nothing that could be measured, because their `inputs` and `outputs` were read twice before.
-   What it costs for other documents is in limits-2026-12-26.txt.
+   Admission of a catalog                                              before    now       `master`
+   with 100 more schemas                                               0.009 s   0.010 s   0.053 s
+   with 800 more schemas                                               0.019 s   0.020 s   3.4 s
+   with one more schema that has 100,000 $id                           0.45 s    0.53 s    over 60 s
+   with one more schema that has 100,000 anchors                       0.28 s    0.40 s    58 s
+   with one more schema of 5 MB of plain data                          0.44 s    0.61 s    not run
+
+   For these contracts the second reading makes no difference beyond the usual variation, because
+   their `inputs` and `outputs` were read twice before. A large file in a catalog takes 19 to 43%
+   longer. What the second reading costs for other documents, and what long addresses cost, is in
+   limits-2026-12-26.txt.
 
    Some catalog schemas can still make the engine crash or stall, on `master` too. See
    limits-2026-12-26.txt.

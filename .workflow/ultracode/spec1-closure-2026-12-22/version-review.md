@@ -77,7 +77,7 @@ rules, and a few more, because the JSON Schema engine reads these schemas:
 | A schema with the address of a dialect or of another schema, even in another spelling | Give each schema its own address. |
 | An address in another spelling than the normal one, one that cannot be read, a relative one that nothing completes, or one of more than 512 bytes | Write the form that the error shows, or a shorter address. |
 | Two schemas under one address with the same anchor | Rename one. |
-| An address or anchor that the draft of the schema does not read, because of where it stands or because of the form of the anchor | Move it, use the form of that draft, or name another draft in `$schema`. |
+| An address or anchor that the draft of the schema does not read, because of where it stands or because of the keyword that holds the anchor | Move it, use a keyword of that draft, or name another draft in `$schema`. |
 | A Draft 4 `id` at the top that is not the address in the index | Write that address, or leave `id` out. |
 | Two members named `$id`, `$anchor`, `$dynamicAnchor` or `$schema` in one schema | Leave only one. |
 | A `$schema` in another spelling than the normal one, in a circle, or more than 16 steps away from a draft | Name the draft itself. |
@@ -89,6 +89,10 @@ rules, and a few more, because the JSON Schema engine reads these schemas:
 current one refuses all of them. The one on `master` refuses 5 and admits 34, and the
 engine could use the schemas of 26 of these. In the other 8 cases it reported an error as
 soon as the schema was used.
+
+A schema that nobody can use may still be admitted, because its validity is not checked. One
+example is a Draft 7 schema with the anchor `"$id": "#%FF"`, which stands for no text. Both
+libraries admit it, and the engine reports an error whenever it is used.
 
 ### How many real schemas would fail
 SchemaStore serves 713 schemas from its own hosts. Each was used as the `inputs` of a valid

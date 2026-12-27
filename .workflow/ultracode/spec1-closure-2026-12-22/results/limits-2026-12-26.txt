@@ -1,5 +1,6 @@
 What can end the process or keep it busy
 Measured on 2026-12-26 with rustc 1.97.0: structural validation of one document per process.
+The parts on repeated validation and long addresses were added on 2026-12-27.
 An agent found most of this, and the numbers below come from a second run. `master` has the same
 engine, catalog and error lists, so it has all of these problems. The programs were not kept, but
 each document can be rebuilt from its description.
@@ -35,6 +36,34 @@ each document can be rebuilt from its description.
    5 MB this added 0.2 s at most, and none took longer than 0.7 s. With six more, of 4 to 7 MB, the
    memory was measured too. It grew by 50 MB at most, and the largest amount was 0.86 GB.
 
+   Repeated validation. Semantic validation validates a document again for every reference to it,
+   and compiles its schema again each time. Here every entry of a manifest names the same
+   contract, and all `evidence_refs` of the contract name the same record. Everything is valid.
+   Release build, one run each, so the times are rough:
+
+   manifest               contract                  now         `master`
+   1 entry,     1.0 KB    100 references,  4 KB     0.1 s       0.1 s
+   20 entries,  2.6 KB    200 references,  8 KB     2.5 s       3.6 s
+   40 entries,  4.3 KB    400 references, 16 KB     9.0 s       11 s
+   100 entries, 9.4 KB    500 references, 20 KB     32 s        not run
+
+   For every entry, the contract is validated twice and each of its references looked up once.
+   That makes 16,000 validations of the same small record in the third case.
+
+   Long addresses. A contract with one long `$id` and many short addresses below it takes longer
+   than on `master`, which did not work out what an address means. The security review found
+   this. "Before" is 557f8e9, "now" a change of one line. Release build, best of eight runs in
+   turn, `master` best of three:
+
+   contract                                              size       before    now       `master`
+   `$id` that ends in 480 slashes, 60,000 `$id`          0.90 MB    1.52 s    0.83 s    0.06 s
+   the same with 60,000 `$ref`                           0.96 MB    1.15 s    0.38 s    0.06 s
+   `$id` with 240 short segments, 50,000 `$id`           0.75 MB    1.04 s    0.65 s    0.05 s
+   `$id` with one long segment, 60,000 `$id`             0.90 MB    0.44 s    0.40 s    0.07 s
+   short `$id`, 60,000 `$id`                             0.90 MB    0.20 s    0.20 s    0.07 s
+
+   An address may have at most 512 bytes, so the time per MB is limited.
+
 2. With a catalog of the caller
 
    The engine calls itself for every reference that it follows, every keyword that holds a schema
@@ -60,5 +89,4 @@ each document can be rebuilt from its description.
    In a debug build the engine panics at some patterns: \p{Foo}, a{1000}{1000} and a \d inside 250
    groups. A release build reports an error for the first two and accepts the third.
 
-3. Not looked at: semantic and manifest validation, other platforms, and whether other shapes of a
-   document are worse than these.
+3. Not looked at: other platforms, and whether other shapes of a document are worse than these.

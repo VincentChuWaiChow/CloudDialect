@@ -2,7 +2,7 @@
   "title": "Spec 1 closure",
   "slug": "spec1-closure-2026-12-22",
   "created_at": "2026-12-22",
-  "updated_at": "2026-12-26",
+  "updated_at": "2026-12-27",
   "status": "partial",
   "mode": "delegated",
   "baseline_ref": "6a70dd52749d4b4640a0548e76c99b4a800c8310",
@@ -41,7 +41,7 @@
     "whether standing on master publishes a format, or only a release",
     "fixtures for competing addresses and TOML 1.1",
     "exact versions in Cargo.toml",
-    "a limit on the memory that an invalid document can take",
+    "limits on the memory and time that a document from outside can cost",
     "simpler rules for the schemas of a catalog"
   ],
   "dispatch_note": "Both limits are those of the plan. What went beyond them followed requests. On 2026-12-24 the owner asked for a review by other agents (three agents). The review that the owner passed on on 2026-12-25 asked to review its repairs again (two agents, then one for the repairs of those, then one for the next repair, which was sent out a second time for the follow-up). On 2026-12-26 the owner asked for several agents (five, two of which got a second task: one examined the repair of its own finding, the other the records changed after its first check). A second task for the same agent counts as a dispatch. Repairs count one pass after each review, follow-up or re-check that led to changes.",
