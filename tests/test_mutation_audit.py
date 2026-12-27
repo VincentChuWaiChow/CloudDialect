@@ -126,6 +126,18 @@ class MutationAuditTests(unittest.TestCase):
         self.assertEqual([row["status"] for row in rows], ["killed", "survived", "invalid"])
         self.assertIn("mismatched types", rows[0]["reason"])
 
+    @unittest.skipUnless(os.name == "posix", "needs a shell")
+    def test_another_test_cannot_hide_a_stack_overflow(self):
+        # Rust writes the message in pieces, so the line of another test can come in between.
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder)
+            write(copy / self.tool.CRATE, {
+                "binary": "#!/bin/sh\nprintf \"thread '\" >&2\necho 'test other ... ok'\necho \"deep' (7) has overflowed its stack\" >&2\n",
+            })
+            (copy / self.tool.CRATE / "binary").chmod(0o755)
+            results, _ = self.tool.run(copy, "probe", binary=copy / self.tool.CRATE / "binary")
+        self.assertEqual(results, {"other": "ok", "deep": "FAILED"})
+
     def test_only_tracked_files_are_copied_as_they_are_on_disk(self):
         with tempfile.TemporaryDirectory() as folder:
             source, target = Path(folder, "source"), Path(folder, "copy")

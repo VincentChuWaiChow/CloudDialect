@@ -741,16 +741,16 @@ def run(copy, target, test="", binary=None):
     if target == "conformance" and test:
         command += ["--", test]  # its runner takes a fixture path and prints no test lines
     done = subprocess.run(
-        command, cwd=copy / CRATE, env=environment(copy), timeout=600, text=True, errors="replace",
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        command, cwd=copy / CRATE, env=environment(copy), timeout=600, text=True, errors="replace", capture_output=True,
     )
+    output = done.stderr + done.stdout  # as one stream, the two could split each other's lines
     if target == "conformance":
-        started = "Running tests/conformance.rs" in done.stdout
-        return ({test: "FAILED" if done.returncode else "ok"} if started else {}), done.stdout
-    results = dict(re.findall(r"^test (.+?) \.\.\. (ok|FAILED)$", done.stdout, re.M))
+        started = "Running tests/conformance.rs" in output
+        return ({test: "FAILED" if done.returncode else "ok"} if started else {}), output
+    results = dict(re.findall(r"^test (.+?) \.\.\. (ok|FAILED)$", output, re.M))
     # This ends the whole process, so the test itself reports nothing.
-    overflowed = re.findall(r"^thread '(.+?)' .*has overflowed its stack$", done.stdout, re.M)
-    return {**results, **dict.fromkeys(overflowed, "FAILED")}, done.stdout
+    overflowed = re.findall(r"^thread '(.+?)' .*has overflowed its stack$", output, re.M)
+    return {**results, **dict.fromkeys(overflowed, "FAILED")}, output
 
 
 def judge(copy, case, binary):
