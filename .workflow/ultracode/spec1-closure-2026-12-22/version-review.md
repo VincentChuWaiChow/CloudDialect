@@ -65,7 +65,7 @@ Every refusal in this table, and every repair, was tried with the current librar
 manifest that refers to a refused contract fails semantic validation too. So does a manifest
 with syntax that only TOML 1.1 has; it must be written in TOML 1.0. Since 2026-12-27, so
 does one with a value more than 128 levels deep. `master` reads about 1,800 levels in a
-release build with a stack of 2 MB, and crashes beyond that.
+release build with a stack of 2 MB, and crashes at about 1,900.
 
 A document of any kind now fails if it has a member named `$serde_json::private::RawValue`.
 The JSON library would replace the object around it, so two readers would see different

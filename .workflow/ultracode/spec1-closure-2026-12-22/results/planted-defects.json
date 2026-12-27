@@ -1,6 +1,6 @@
 {
   "summary": {
-    "killed": 258,
+    "killed": 262,
     "survived": 0,
     "invalid": 0
   },
@@ -997,7 +997,7 @@
       "target": "document_identifiers",
       "test": "a_new_identifier_is_valid_in_every_kind_of_document_that_has_one",
       "status": "killed",
-      "reason": "tests/document_identifiers.rs:74:9: assertion `left == right` failed: BehavioralContract: [ValidatorError { document_id: Some(\"E5D42542-B687-4D2F-9D21-2AD68C57CEB8\"), format_version: Some(\"1.0.0\"), category: Structural, field_path: Some(\"id\"), description: \"Field does not match the required grammar\""
+      "reason": "tests/document_identifiers.rs:74:9: assertion `left == right` failed: BehavioralContract: [ValidatorError { document_id: Some(\"5398CF6A-A023-4A7A-BFC1-37605418E791\"), format_version: Some(\"1.0.0\"), category: Structural, field_path: Some(\"id\"), description: \"Field does not match the required grammar\""
     },
     {
       "task": 9,
@@ -2293,7 +2293,7 @@
       "target": "manifest_validation",
       "test": "toml_1_0_syntax_that_resembles_toml_1_1_passes",
       "status": "killed",
-      "reason": "tests/manifest_validation.rs:603:9: assertion `left == right` failed: a = {b = ["
+      "reason": "tests/manifest_validation.rs:645:9: assertion `left == right` failed: a = {b = ["
     },
     {
       "task": 16,
@@ -2302,7 +2302,7 @@
       "target": "manifest_validation",
       "test": "toml_1_0_syntax_that_resembles_toml_1_1_passes",
       "status": "killed",
-      "reason": "tests/manifest_validation.rs:603:9: assertion `left == right` failed: a = {b = ["
+      "reason": "tests/manifest_validation.rs:645:9: assertion `left == right` failed: a = {b = ["
     },
     {
       "task": 16,
@@ -2311,7 +2311,7 @@
       "target": "manifest_validation",
       "test": "toml_1_0_syntax_that_resembles_toml_1_1_passes",
       "status": "killed",
-      "reason": "tests/manifest_validation.rs:603:9: assertion `left == right` failed: a = \"\\\\e \\\\x41 \\u0065\" # \\e"
+      "reason": "tests/manifest_validation.rs:645:9: assertion `left == right` failed: a = \"\\\\e \\\\x41 \\u0065\" # \\e"
     },
     {
       "task": 16,
@@ -2320,7 +2320,7 @@
       "target": "manifest_validation",
       "test": "toml_1_0_syntax_that_resembles_toml_1_1_passes",
       "status": "killed",
-      "reason": "tests/manifest_validation.rs:603:9: assertion `left == right` failed: a = 1979-05-27"
+      "reason": "tests/manifest_validation.rs:645:9: assertion `left == right` failed: a = 1979-05-27"
     },
     {
       "task": 16,
@@ -2329,7 +2329,7 @@
       "target": "manifest_validation",
       "test": "toml_1_0_syntax_that_resembles_toml_1_1_passes",
       "status": "killed",
-      "reason": "tests/manifest_validation.rs:603:9: assertion `left == right` failed: a = {}"
+      "reason": "tests/manifest_validation.rs:645:9: assertion `left == right` failed: a = {}"
     },
     {
       "task": 16,
@@ -2338,7 +2338,43 @@
       "target": "manifest_validation",
       "test": "random_toml_gets_the_verdict_of_an_independent_toml_1_0_reader",
       "status": "killed",
-      "reason": "tests/manifest_validation.rs:622:9: assertion `left == right` failed: {\"text\": \"k0.a = {\\t\\\"0{\\\" = 1979-05-27t07:32:00.5+07:00 , \\\"1\\\\x41\\\" = [] } # {\", \"toml_1_0\": false}"
+      "reason": "tests/manifest_validation.rs:664:9: assertion `left == right` failed: {\"text\": \"k0.a = {\\t\\\"0{\\\" = 1979-05-27t07:32:00.5+07:00 , \\\"1\\\\x41\\\" = [] } # {\", \"toml_1_0\": false}"
+    },
+    {
+      "task": 16,
+      "criterion": "129 levels are too many",
+      "file": "crates/clouddialect-contracts/src/manifest/validator.rs",
+      "target": "manifest_validation",
+      "test": "values_more_than_128_levels_deep_are_unparseable",
+      "status": "killed",
+      "reason": "tests/manifest_validation.rs:608:13: a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[^1, 2]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]: "
+    },
+    {
+      "task": 16,
+      "criterion": "128 levels are not too many",
+      "file": "crates/clouddialect-contracts/src/manifest/validator.rs",
+      "target": "manifest_validation",
+      "test": "values_more_than_128_levels_deep_are_unparseable",
+      "status": "killed",
+      "reason": "tests/manifest_validation.rs:603:9: assertion `left == right` failed: a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[^1, 2]]]]]]]]]]]]]]]]]]]"
+    },
+    {
+      "task": 16,
+      "criterion": "arrays count as levels",
+      "file": "crates/clouddialect-contracts/src/manifest/validator.rs",
+      "target": "manifest_validation",
+      "test": "values_more_than_128_levels_deep_are_unparseable",
+      "status": "killed",
+      "reason": "tests/manifest_validation.rs:608:13: a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[^1, 2]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]: "
+    },
+    {
+      "task": 16,
+      "criterion": "the offset is that of the first deep value",
+      "file": "crates/clouddialect-contracts/src/manifest/validator.rs",
+      "target": "manifest_validation",
+      "test": "values_more_than_128_levels_deep_are_unparseable",
+      "status": "killed",
+      "reason": "tests/manifest_validation.rs:613:13: assertion `left == right` failed: a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[^1, 2]]]]]]]]]]]]]]]]]"
     }
   ]
 }

@@ -60,5 +60,5 @@ x86_64-pc-windows-gnu under Wine 9.0, not Windows itself.
    A fixture that fails now shows the whole result.
    Windows: all 103 fixtures and the runner's tests, now 18, pass. One new test failed there at
    first, because it looked for a path with "/" in the runner's message. Both passed again on
-   2026-12-27 with the code of f2836b2, built with the target x86_64-pc-windows-gnu and run under
-   Wine as before.
+   2026-12-27 with the code of aabc813 and Rust 1.101.0, built with the target
+   x86_64-pc-windows-gnu and run under Wine as before.

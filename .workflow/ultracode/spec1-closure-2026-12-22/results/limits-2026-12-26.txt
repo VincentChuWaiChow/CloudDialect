@@ -1,7 +1,7 @@
 What can end the process or keep it busy
 Measured on 2026-12-26 with rustc 1.97.0: structural validation of one document per process.
-The parts on repeated validation, which is about manifests, and on long addresses were added on
-2026-12-27.
+The parts on repeated validation, which is about manifests, on long addresses and on the memory
+that a manifest takes were added on 2026-12-27, the last one with rustc 1.101.0.
 An agent found most of this, and the numbers below come from a second run. `master` has the same
 engine, catalog and error lists, so it has all of these problems. The programs were not kept, but
 each document can be rebuilt from its description.
@@ -24,6 +24,14 @@ each document can be rebuilt from its description.
 
    If there is not enough memory, the process ends ("memory allocation failed"). On `master` this
    was tried with a document of 1 MB and a limit of 2.5 GB.
+
+   A manifest has the same problem, because each of its errors holds a copy of `pack.id`. Here
+   `pack.id` is half of the manifest, and the rest are `toolchain` entries with a wrong
+   `version_range`. The code for this is the same on `master`:
+
+   0.2 MB       2,478 errors     0.26 GB
+   0.4 MB       4,978 errors     1.0 GB
+   1.0 MB                        more than 6 GB, the limit that was set; the process ended
 
    Depth. No document can make the engine call itself without end. The five schemas hold 18 $ref,
    all of them local, and no circle. In a debug build with a stack of 2 MB, 54 documents with 127

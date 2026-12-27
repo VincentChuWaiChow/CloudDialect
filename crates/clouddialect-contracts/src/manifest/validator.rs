@@ -351,7 +351,7 @@ fn unparseable(byte_offset: Option<usize>, description: &str) -> ManifestValidat
     }
 }
 
-/// Byte offset of the first value that stands more than 128 levels deep.
+/// Byte offset of the first value on level 129, if the document is that deep.
 ///
 /// The parser allows 80 nested brackets and 80 parts in each key, so together about 6,500
 /// levels. Converting or dropping such a value calls itself for every level, which can overflow

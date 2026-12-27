@@ -1,0 +1,133 @@
+{
+  "measured": "2026-12-27",
+  "method": "All 43 test binaries, built by rustc 1.101.0 with -Cinstrument-coverage in a scratch copy of the final tree, then llvm-cov export. Production code in src/ only: unit tests are left out, and each line counts once. Doctests are not measured. The files of 2026-12-24 and 25 counted the unit tests in src/ too. This compiler counts differently from 1.97.0: for the same source, it gives 2066 of 2153 lines (96.0%) where the file of 2026-12-26 has 2120 of 2199 (96.4%).",
+  "totals": {
+    "lines": {
+      "covered": 2089,
+      "count": 2176,
+      "percent": 96.0
+    },
+    "functions": {
+      "covered": 225,
+      "count": 238,
+      "percent": 94.5
+    },
+    "regions": {
+      "covered": 2172,
+      "count": 2280,
+      "percent": 95.3
+    }
+  },
+  "percent_by_file": {
+    "documents/raw_objects.rs": {
+      "lines": 100.0,
+      "functions": 100.0,
+      "regions": 95.1
+    },
+    "documents/references.rs": {
+      "lines": 100.0,
+      "functions": 100.0,
+      "regions": 100.0
+    },
+    "manifest/mod.rs": {
+      "lines": 100.0,
+      "functions": 100.0,
+      "regions": 100.0
+    },
+    "manifest/validator.rs": {
+      "lines": 99.1,
+      "functions": 90.9,
+      "regions": 98.7
+    },
+    "schema/addresses.rs": {
+      "lines": 100.0,
+      "functions": 100.0,
+      "regions": 98.2
+    },
+    "schema/catalog.rs": {
+      "lines": 98.8,
+      "functions": 90.5,
+      "regions": 96.0
+    },
+    "schema/embedded.rs": {
+      "lines": 100.0,
+      "functions": 100.0,
+      "regions": 96.9
+    },
+    "schema/loader.rs": {
+      "lines": 100.0,
+      "functions": 100.0,
+      "regions": 92.9
+    },
+    "schema/resources.rs": {
+      "lines": 97.5,
+      "functions": 96.2,
+      "regions": 97.1
+    },
+    "schema/snapshot.rs": {
+      "lines": 83.7,
+      "functions": 88.9,
+      "regions": 81.8
+    },
+    "validator/artifact_hash.rs": {
+      "lines": 100.0,
+      "functions": 100.0,
+      "regions": 100.0
+    },
+    "validator/behavioral.rs": {
+      "lines": 89.5,
+      "functions": 100.0,
+      "regions": 85.1
+    },
+    "validator/document_resolution.rs": {
+      "lines": 91.1,
+      "functions": 87.5,
+      "regions": 89.9
+    },
+    "validator/extensions.rs": {
+      "lines": 100.0,
+      "functions": 100.0,
+      "regions": 100.0
+    },
+    "validator/fidelity.rs": {
+      "lines": 88.5,
+      "functions": 60.0,
+      "regions": 88.2
+    },
+    "validator/fragment_references.rs": {
+      "lines": 96.6,
+      "functions": 100.0,
+      "regions": 97.4
+    },
+    "validator/mandatory_extensions.rs": {
+      "lines": 75.0,
+      "functions": 100.0,
+      "regions": 75.9
+    },
+    "validator/mod.rs": {
+      "lines": 100.0,
+      "functions": 100.0,
+      "regions": 100.0
+    },
+    "validator/semantic.rs": {
+      "lines": 98.7,
+      "functions": 100.0,
+      "regions": 98.8
+    },
+    "validator/structural.rs": {
+      "lines": 95.7,
+      "functions": 91.7,
+      "regions": 94.6
+    },
+    "validator/verification_semantics.rs": {
+      "lines": 93.5,
+      "functions": 100.0,
+      "regions": 93.1
+    },
+    "validator/version.rs": {
+      "lines": 100.0,
+      "functions": 100.0,
+      "regions": 100.0
+    }
+  }
+}

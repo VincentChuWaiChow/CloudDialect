@@ -8,9 +8,8 @@ Specs 2 and 3.
 repository, so every result below is from this run's own checks. The reviewers named below
 are AI agents, except in the third review, whose author this run does not know.
 
-**Six [decisions](#decisions-for-the-owner) wait for the owner.** The first one concerns
-everybody who wants to use the crate, and the fifth one everybody who validates documents from
-outside.
+**Five [decisions](#decisions-for-the-owner) wait for the owner**, numbers 2 to 6. Number 5
+concerns everybody who validates documents from outside.
 
 | Date | Step |
 |---|---|
@@ -18,7 +17,7 @@ outside.
 | 2026-12-24 | A second review found a bug behind task 10's tick and claims in this report that went too far. The owner decided that unresolvable references inside a contract must fail. |
 | 2026-12-25 | The owner approved batch 3.2.61 and then sent a third review, with [four findings](#third-review-2026-12-25) and [six rulings](#rulings-of-2026-12-25). It also asked to review the repairs again. The [fourth review](#fourth-review-2026-12-25) did, and found more; the [fifth](#fifth-review-2026-12-25) looked at the repairs of those. |
 | 2026-12-26 | The fifth review had led to a rewrite of the rules for catalogs. The [sixth](#sixth-review-2026-12-26) found a gap in it, which led to one more repair. Then the owner asked for [several agents](#six-more-agents-2026-12-26-and-27). The last of them found another gap, which is closed too. |
-| 2026-12-27 | One more of these agents looked for security problems in the branch. It found nothing of high or medium severity. Of its three small points, two are corrected and one is reduced. |
+| 2026-12-27 | One more of these agents looked for security problems in the branch. It found nothing of high or medium severity. Of its three small points, two are corrected and one is reduced. The owner then approved decision 1, chose Rust 1.101 and asked for several parallel agents. [They found](#the-approved-update-2026-12-27) a second way to crash the validator with a small manifest, which is closed too. |
 
 ## Delivered
 | Item | Result |
@@ -29,16 +28,17 @@ outside.
 | Req 11.1, error positions | When a document repeats a member, `byte_offset` now gives its place in the whole document. It used to count from the start of the object inside, so it was wrong for nested objects and after leading whitespace. |
 | JSON that hides JSON | A document, catalog index or catalog schema with a member named `$serde_json::private::RawValue` is refused. The JSON library would read the text of that member as JSON and put that in place of the object around it. `master` accepts such documents. |
 | NFR-1.2, TOML 1.0 | A manifest with syntax that only TOML 1.1 has is refused, whichever parser version is locked. |
+| Nested manifests | Two kinds of small manifest could overflow the stack, which ends the process, on `master` too. `toml_parser` 1.1.7 stops one kind, and a new limit of 128 levels the other. |
 | Req 1.1, NFR-1 (partly) | `cross_validate.py` compares the recorded fixture verdicts with Python `jsonschema` (81 JSON fixtures) and `tomllib` (22 TOML files, syntax only). Eleven verdicts differ, each listed with its reason. |
 | Batch 3.2.47 | One fixture shows that structural validation of one evidence record, the embedded catalog and the static schema accessor ignore hostile catalog variables ([record](results/batch-3.2.47.json)). |
 | Batch 3.2.61 | One fixture shows that a contract with an unknown `$ref` fails and that the error names the URI ([record](results/batch-3.2.61.json)). |
 | Catalog admission | The schemas of a catalog now keep the same rules as a contract, so that a reference in an admitted catalog always means the same. On `master`, chance could decide what one meant and whether some catalogs were admitted at all. No test has found this with the current rules. |
 | No network, environment, process or file access | A test checks that the library's source names no such API. This covers what the fixture does not: the loader, semantic validation and manifest validation. Dependencies were only read. |
-| Tasks 2–12 and 15 | `mutation_audit.py` planted 258 defects, 15 of them in the TOML 1.0 rule and the others against the criteria of these tasks. Each was caught by the test named for it ([results](results/planted-defects.json)). Two kinds of criteria have none: task 4's review of format migrations is a decision, and every build shows that the crate compiles (tasks 9 and 15). |
+| Tasks 2–12 and 15 | `mutation_audit.py` planted 262 defects, 15 of them in the TOML 1.0 rule, 4 in the limit on levels and the others against the criteria of these tasks. Each was caught by the test named for it ([results](results/planted-defects.json)). Two kinds of criteria have none: task 4's review of format migrations is a decision, and every build shows that the crate compiles (tasks 9 and 15). |
 | The five schemas | The same script deleted all 729 rules and list entries one at a time. Tests noticed 674; the other 55 are implied by a neighbouring rule. It also made 313 edits that turn a rule too generous or too strict, and tests noticed every one. |
 | Schema tests | At the baseline the schemas' own test files missed 305 of the 729 deletions, and before 2026-12-24 also 170 of the 313 looser or stricter edits. Both were counted once, by programs that were not kept. New tests damage every field of a complete document of each kind, and try values at the edge of every string rule and closed list. |
 | Comparisons that stay | `reference_cases.py` and `toml_cases.py` write random cases with the expected answers. These come from other implementations and, for rules that only this project has, from a second version of the rules in Python. 400 cases of each kind run with the tests, and one command writes more. Unit tests compare the rules for a catalog with the JSON Schema engine itself. `survey_schemas.py` shows which real schemas the validator would refuse. |
-| Coverage | 96.4% of the lines of production code run in the tests, 94.4% of its functions. One file is below 80%: `mandatory_extensions.rs`, at 76.2%. The lines it misses guard against declarations that structural validation has already refused ([results](results/coverage-2026-12-26.json)). |
+| Coverage | 96.0% of the lines of production code run in the tests, 94.5% of its functions. It was 96.4% of the lines with Rust 1.97.0, which counts them differently. One file is below 80%: `mandatory_extensions.rs`, at 75.0%. The lines it misses guard against declarations that structural validation has already refused ([results](results/coverage-2026-12-27.json)). |
 
 Every fix to the library was made test first. Most of the other new tests passed at once,
 because the code was already right where they look. The planted defects show that they can
@@ -63,7 +63,7 @@ owner's decisions is how this run reads this.
 | Ruling | What was done |
 |---|---|
 | D1: move the comparison of a filled projection to Spec 2 | Task 15 of Spec 2 has it now and stays open. Req 8.6 and both task lists changed together (`62d03ce`). Every Spec 1 outcome is still non-accepting. Task 9 is closed. |
-| D2: enforce TOML 1.0; try the older parsers | The parsers were tried and not adopted, because hostile manifests end the process even sooner with them: from 4,507 bytes, against 7,108 with the locked ones, in a release build with a stack of 2 MB. The validator now refuses TOML 1.1 syntax itself (`e6fda8d`, [evidence](results/toml-1.0-enforcement.txt)). |
+| D2: enforce TOML 1.0; try the older parsers | The parsers were tried and not adopted, because hostile manifests end the process even sooner with them: from 4,507 bytes, against 7,108 with the ones locked then, in a release build with a stack of 2 MB. The validator now refuses TOML 1.1 syntax itself (`e6fda8d`, [evidence](results/toml-1.0-enforcement.txt)). |
 | D3: approve batch 3.2.47 once the runner's time limit and paths are right | Both were wrong. The fixture's setup ran outside the limit and could hang forever, and on Windows the fixture always failed. A copied checkout could also be tested against the first one's files. All three are fixed (`48f9bc4`), and the batch is admitted (`474fc98`). It claims nothing about native isolation. |
 | D4: create identifiers in the core | `new_document_id()` uses the existing `uuid` dependency (`a7c7f43`). It only adds to the public API, so the unpublished crate stays at 0.1.0. |
 | D5: reopen task 16 | Done, with the missing part of Req 11.3 among its criteria (`50ba4ee`). Unit 2.7 of the implementation plan covers the same work and is open again too. |
@@ -72,16 +72,16 @@ owner's decisions is how this run reads this.
 ## Checks on the final tree
 | Check | Result |
 |---|---|
-| Rust suite, `--locked --offline` | 350 tests passed, including doctests; 103 fixtures, all admitted |
+| Rust suite, `--locked --offline`, Rust 1.101.0 | 352 tests passed, including doctests; 103 fixtures, all admitted |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` | Clean |
 | Python: `tests/`, release tooling, offline proposals, hosted preflight, example workload | 38, 7, 3, 25 and 17 tests passed |
 | `cross_validate.py`; embedded-schema test of `verify-p0.py` | Passed |
-| `mutation_audit.py` | 258 of 258 defects caught; 0 of 1042 schema edits left a gap |
+| `mutation_audit.py` | 262 of 262 defects caught; 0 of 1042 schema edits left a gap |
 
 Not run: `cargo-deny`, Spec 3's `check_docs.py` (it already failed at the baseline), and
 any native or network-disabled probe. The runner, its tests and all fixtures also passed
-as a Windows build under Wine ([record](results/batch-3.2.47-runner.txt)); nothing ran on
-Windows itself.
+as a Windows build under Wine, with the code of `aabc813`
+([record](results/batch-3.2.47-runner.txt)); nothing ran on Windows itself.
 
 ## Independent reviews
 ### First review, 2026-12-22 to 23
@@ -137,8 +137,8 @@ Four more problems came to light on the way:
 |---|---|
 | A JSON Pointer of many thousand steps into the catalog overflowed the stack and ended the process. This run had introduced that. | Fixed, test first (`b639ead`). |
 | A schema inside a catalog schema could take the address of a built-in dialect. Older than this run. | Fixed, test first (`bdf3e05`). |
-| A manifest of 7 KB can end the process in the locked TOML parser. `master` has this too. | **Not fixed.** The fix changes a dependency; see [decision 1](#decisions-for-the-owner). |
-| `serde` 1.0.229, which the crate requires exactly, was withdrawn from crates.io on 2026-12-08. This repository still builds, but a new project cannot depend on the crate. `master` has this too. | **Not fixed**, for the same reason. |
+| A manifest of 7 KB could end the process in the TOML parser that was locked, 1.1.5. `master` has this too. | Fixed on 2026-12-27, test first (`a3b5ab7`). The fix changes a dependency, so it waited for [decision 1](#decisions-for-the-owner). |
+| `serde` 1.0.229, which the crate required exactly, was withdrawn from crates.io on 2026-12-08. This repository still built, but a new project could not depend on the crate. `master` has this too. | Fixed in the same way. |
 
 ### Fourth review, 2026-12-25
 Two read-only agents examined the repairs at `5f62d4c`, one the code and one the written
@@ -254,7 +254,33 @@ Then the agent looked at these repairs. Apart from some inaccurate sentences, it
 After that, `mutation_audit.py` once called a defect invalid that a test had caught. The line of
 another test had split the message about a stack overflow. The script now reads the two streams
 of output apart, test first. The mistake could never have made a missed defect look caught.
-Nobody has reviewed these last two changes of the script.
+Another agent read these last two changes of the script on 2026-12-27. It found no way in which
+they could make a missed defect look caught, and two small flaws, both repaired, test first. If
+the script refused a repository because of a link, the file outside it had already been copied to
+the working directory. And an invalid case could leave out the reason that Cargo gives.
+
+### The approved update, 2026-12-27
+The owner approved [decision 1](#decisions-for-the-owner) and asked for several parallel agents.
+Three of them checked the update (`a3b5ab7`,
+[evidence](results/dependency-updates-2026-12-25.txt)). A fourth compared the records with the
+data.
+
+| Task | Result |
+|---|---|
+| Read every changed line of the four packages | Nothing that an update should not contain, and the archives are the published ones. But the agent suspected a second way to overflow the stack. |
+| Try to crash the validator, and compare the old parser with the new one | The suspicion was right: a complete manifest of 4,855 bytes ended the process, with the old parser too. Fixed, test first (`aabc813`, [evidence](results/toml-1.0-enforcement.txt), section 5). The two parsers gave the same verdict on 144,256 texts. An invalid manifest of 1 MB can take more than 6 GB of memory, which is now part of [decision 5](#decisions-for-the-owner). |
+| Find out what requiring Rust 1.101 means | It is a choice and not a need: told to ignore the declared version, Rust 1.89 passes all 352 tests. |
+| Compare the records with the data | Nine passages were wrong, out of date or inexact. All are corrected. |
+
+The second way: the parser allows 80 nested brackets and 80 parts in each key, so together about
+6,500 levels. The update does not change that. The limit of 128 levels goes beyond what the owner
+approved, and the number is a choice of this run. Without it, the update would have reached only
+half of its purpose.
+
+One of the two agents that had found it then attacked the repair. Of 6,000 new random texts, the
+validator refused exactly the 2,226 that are deeper as Python's `tomllib` reads them. The 144,256
+texts kept their verdicts, and nothing crashed a release build. One comment was inexact and is
+corrected.
 
 ## What earlier versions of this report got wrong
 - Task 10 was ticked although the reported position of a repeated member was wrong.
@@ -286,6 +312,8 @@ Nobody has reviewed these last two changes of the script.
   that a reference in an admitted catalog always means the same. Until `557f8e9` neither held
   for JSON in the text of a member named `$serde_json::private::RawValue`.
 - The coverage counted the unit tests inside `src/` as production code, and some lines twice.
+- They said that a newer `toml_parser` would keep a small manifest from ending the process. There
+  was a second way, which it does not close.
 - They called this run's reading of the owner's message the owner's decision.
 - They reopened task 16 for Req 11.3 but took the requirement off unit 2.7 of the
   implementation plan, whose box stayed ticked. It is listed there again, and the unit is open.
@@ -339,14 +367,11 @@ hosted runner stays a poor basis for the supported profile
 | Spec 3: all 17 | UD-1 to UD-5 and BG-01 to BG-03 are open. |
 
 ## Decisions for the owner
-1. **Update two dependencies: `serde` from 1.0.229 to 1.0.230, and `toml_parser` from 1.1.5
-   to 1.1.7. And declare Rust 1.89.** Without the first, no new project can use this crate.
-   Without the second, a manifest of 7 KB can end the process. Together they change one line
-   of `Cargo.toml` and eight of `Cargo.lock`. A copy with both passed the complete suite,
-   refused the manifests that crashed it before, and worked from a new project
-   ([evidence](results/dependency-updates-2026-12-25.txt)). `G-DEPS` asks for approval first.
-   The crate declares Rust 1.88, but does not build with it, because its `uuid` 1.28.0 needs
-   1.89. All three problems are on `master` too. Recommendation: approve.
+1. **Done on 2026-12-27: `serde` 1.0.230, `toml_parser` 1.1.7 and Rust 1.101**
+   ([evidence](results/dependency-updates-2026-12-25.txt)). Before, no new project could use this
+   crate, a manifest of 7 KB could end the process, and `Cargo.toml` declared Rust 1.88, although
+   the locked `uuid` 1.28.0 needs 1.89. This run had proposed to declare 1.89. The owner chose
+   1.101, the latest. On `master` all three problems remain.
 2. **Decide what publishes a format: a release, or already standing on `master`.** 1.0.0 was
    never released. But it has stood on `master` since 2026-10-23, and the repository is public
    ([version review](version-review.md#was-100-published-before)). If that counts, the
@@ -365,7 +390,8 @@ hosted runner stays a poor basis for the supported profile
    ([evidence](results/limits-2026-12-26.txt)).
    - Long identifiers: every error holds a copy of the document's `id` and `format_version`,
      however long they are. An invalid document of 200 KB can take 4.8 GB, and if the memory runs
-     out, the process ends. Leaving overlong ones out of the errors would remove this.
+     out, the process ends. For a manifest it is `pack.id`, and 1 MB can take more than 6 GB.
+     Leaving overlong ones out of the errors would remove this.
    - Many references: semantic validation validates a document again for every reference to it,
      and collects its errors again. A valid manifest of 9 KB with a contract of 20 KB takes 32 s,
      and three documents of 24 KB together can take 1.9 GB. Validating each document once and
@@ -387,10 +413,12 @@ hosted runner stays a poor basis for the supported profile
    release, in a pull request of its own.
 
 ## Consequences and disclosures
-- **Do not validate manifests from untrusted sources before decision 1.** With Rust's
-  default stack for threads, 7,108 bytes end a release build; with 8 MB it takes 28,954.
-- **Do not validate other documents from untrusted sources before decision 5**, unless the
-  validator runs in a process of its own with limits on memory and time.
+- **The crate requires Rust 1.101**, which came out on 2026-12-24. Cargo refuses older versions;
+  `rustup update stable` installs it.
+- **A project that uses this crate has its own `Cargo.lock`.** If that names `toml_parser` 1.1.5, a
+  manifest of 7 KB can still end the process. `cargo update -p toml_parser` repairs it.
+- **Do not validate documents from untrusted sources before decision 5**, manifests included,
+  unless the validator runs in a process of its own with limits on memory and time.
 - **Only use a catalog that you trust.** If one of its schemas refers to itself, a nested
   document can end the process or keep it busy for hours. The bundled schemas never do.
   `master` has this too ([evidence](results/limits-2026-12-26.txt)).
@@ -412,6 +440,8 @@ hosted runner stays a poor basis for the supported profile
   surrogate such as `"\ud800"`, or more than 126 nested arrays makes the whole document
   `unparseable`. A catalog index with version `1.0.0+build.1` passes structural validation,
   but no snapshot can be built from it. An approval time with a lowercase `t` passes.
+- In a debug build, an invalid manifest of 14 KB can still overflow a stack of 2 MB, because the
+  TOML parser itself drops the nested values that it has read. A release build survives it.
 - A manifest with the key `$__toml_private_datetime` in its free table `[x]` can be refused,
   although it is valid TOML. The TOML library keeps that name for dates. `master` has this too.
 - The checks were tested with the features of `serde_json` that this crate turns on. If another

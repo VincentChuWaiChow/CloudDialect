@@ -1,13 +1,15 @@
-Two dependency updates and a Rust version that wait for approval (G-DEPS)
-Measured from 2026-12-25 to 27 with rustc 1.97.0 in scratch copies. Nothing here is applied. All
-of it affects `master` as well, because it has the same Cargo.toml and Cargo.lock.
+Two dependency updates and a newer Rust, approved (G-DEPS) and applied on 2026-12-27
+The question to the owner named serde 1.0.230, toml_parser 1.1.7 and Rust 1.89. The owner said
+yes, but chose the latest Rust, 1.101. a3b5ab7 applies this. Sections 1 to 5 show the state
+before it, measured from 2026-12-25 to 27 with rustc 1.97.0 in scratch copies. `master` still
+has that state.
 
-1. serde 1.0.229 was withdrawn, so a new project cannot use this crate
-   Cargo.toml requires exactly this version. crates.io withdrew ("yanked") it on 2026-12-08 at
+1. serde 1.0.229 was withdrawn, so a new project could not use this crate
+   Cargo.toml required exactly this version. crates.io withdrew ("yanked") it on 2026-12-08 at
    22:55 UTC, 26 minutes after 1.0.230 came out, and gives no reason. The times come from its
    API, read on 2026-12-25 (https://crates.io/api/v1/crates/serde/1.0.229 and /1.0.230). This
-   repository still builds, because Cargo accepts a withdrawn version that a lockfile names. A
-   new project that depends on the crate has no such lockfile and gets:
+   repository still built, because Cargo accepts a withdrawn version that a lockfile names. A
+   new project that depended on the crate had no such lockfile and got:
 
       error: failed to select a version for the requirement `serde = "=1.0.229"`
         version 1.0.229 is yanked
@@ -16,7 +18,7 @@ of it affects `master` as well, because it has the same Cargo.toml and Cargo.loc
    older than Rust 1.71, remove two attributes from generated code and spell some statements
    differently. This crate needs a newer compiler anyway, see 5.
 
-2. toml_parser 1.1.5 lets a small manifest end the process
+2. toml_parser 1.1.5 let a small manifest end the process
    See toml-1.0-enforcement.txt, sections 3 and 4.
 
 3. Both updates together
@@ -25,7 +27,7 @@ of it affects `master` as well, because it has the same Cargo.toml and Cargo.loc
       Cargo.lock   serde, serde_core, serde_derive 1.0.230, toml_parser 1.1.7     8 lines
       Command      cargo update -p toml_parser --precise 1.1.7   (after the edit of Cargo.toml)
 
-                                                 as it is                 with both updates
+                                                 as it was                with both updates
    complete Rust suite, commit e12aba2           347 tests, 103 fixtures  347 tests, 103 fixtures
    complete Rust suite, commit 9fafd9d           350 tests, 103 fixtures  350 tests, 103 fixtures
    manifest of 45 KB with nested brackets        ends the process         refused, `unparseable`
@@ -37,12 +39,41 @@ of it affects `master` as well, because it has the same Cargo.toml and Cargo.loc
    pin-project-lite 0.2.17. It stands in the lockfile, but no build of this crate uses it.
 
 5. The declared Rust version
-   Cargo.toml says `rust-version = "1.88"`, but the locked uuid 1.28.0 needs 1.89. Cargo 1.88.0
+   Cargo.toml said `rust-version = "1.88"`, but the locked uuid 1.28.0 needs 1.89. Cargo 1.88.0
    refuses to build the crate, here and on `master`:
 
       error: rustc 1.88.0 is not supported by the following package:
         uuid@1.28.0 requires rustc 1.89.0
 
-   With 1.89.0 the complete suite passes: 347 tests, 103 fixtures. So the line should say 1.89.
-   Commit 9fafd9d with that line and both updates passes with 1.89.0 as well: 350 tests, 103
-   fixtures.
+   With 1.89.0 the complete suite passed: 347 tests, 103 fixtures. Commit 9fafd9d with that line
+   and both updates passed with 1.89.0 as well: 350 tests, 103 fixtures.
+
+6. After the update, measured on 2026-12-27 with rustc 1.101.0
+   The lines that changed are those of section 3 and `rust-version = "1.101"`. Two tests were
+   written first and failed before: deeply_nested_brackets_are_unparseable ended with a stack
+   overflow, and the test of the declared version found 1.88.
+
+   complete Rust suite, 8b1cad1, before          350 tests, 103 fixtures
+   complete Rust suite, a3b5ab7, after           351 tests, 103 fixtures
+   the same with 1.89.0                          refused: "requires rustc 1.101"
+   the same with --ignore-rust-version           351 tests, 103 fixtures; 352 tests with the code
+                                                 of aabc813
+   a new project that depends on this crate      builds and runs; it gets serde 1.0.230 and
+                                                 toml_parser 1.1.7
+   the same project, toml_parser 1.1.5 in        a manifest of 7,258 bytes ends the process with
+   its own Cargo.lock                            2 MB of stack, one of 29,104 with 8 MB
+   the same with 1.1.6                           no crash up to 300 KB
+
+   So Rust 1.101 is a choice and not a need: the code builds with 1.89. And this repository's
+   lockfile protects only this repository; other projects have their own.
+
+   Three agents checked the update. One read every changed line of the four packages: no new
+   dependency, feature, `unsafe` code or access to files, programs or the network. The archives
+   match the lockfile and the index of crates.io. The second compared the old and the new parser
+   on 144,256 texts: no verdict, category or message changed. In 181 texts the reported position
+   did, all with a key of 82 parts or more, which both refuse. The third read the release notes
+   from 1.98 to 1.101 and looked for functions whose result depends on the compiler. Only the
+   text of some messages does: newer compilers escape more characters when they quote a value.
+
+   The update did not close every way to crash the validator with a small manifest. See
+   toml-1.0-enforcement.txt, section 5.

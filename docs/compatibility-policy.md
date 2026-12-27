@@ -107,8 +107,9 @@ Repairs are [proposed](../.workflow/ultracode/spec1-closure-2026-12-22/final-rep
 as decision 5.
 
 Your project's own `Cargo.lock` decides which TOML parser it uses. Keep `toml_parser` at
-1.1.6 or later: with 1.1.5, a manifest of 7 KB can overflow the stack, which ends the
-process. In a debug build, an invalid manifest of 14 KB can do that even with 1.1.7.
+1.1.6 or later: with 1.1.5, a manifest of 7 KB can overflow a stack of 2 MB, the usual size
+for a thread in Rust, which ends the process. In a debug build, an invalid manifest of 14 KB
+can do that even with 1.1.7.
 
 ### References in inputs and outputs
 

@@ -50,6 +50,8 @@ crash `toml_parser` 1.1.5. In the lockfile, `serde_core` and `serde_derive` move
 1.0.230 with `serde`, and no other package changed. All four still declare MIT OR
 Apache-2.0 and contain the same license files as before.
 
+### Notes on all of them
+
 `toml` is pinned to the last release explicitly tagged for TOML 1.0 rather than
 the latest TOML 1.1 release. The parser crates that it uses are locked in versions
 that also read TOML 1.1, so the manifest validator refuses that syntax itself. Cargo
