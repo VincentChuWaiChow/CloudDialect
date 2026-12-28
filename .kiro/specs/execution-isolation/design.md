@@ -2,9 +2,9 @@
 
 ## Overview
 
-This is the **conditional technical design for Spec 2**, following the requirements analysis in `analysis.md`. It proposes a trusted Rust control plane around independently confined worker execution, with separate policy, budget, project-data, credential, verifier, audit, and recovery responsibilities. These are logical boundaries, not a commitment to microservices, containers, or a particular sandbox.
+This is the **conditional technical design for Spec 2**, following the requirements analysis in `analysis.md`. It proposes a trusted Rust control plane around independently confined worker execution, with separate policy, budget, project-data, credential, verifier, audit, and recovery responsibilities. These are modules of one program, not services.
 
-**NOT IMPLEMENTATION-READY.** The owner [decided](decisions/README.md) UD-1 through UD-5 on 2026-12-28, after this design was written, and their evidence is missing. BG-01 blocks integration until the partially delivered Spec 1 dependency has complete qualification and owner acceptance. Interfaces below are proposed execution-layer contracts, not implemented execution Rust exports, IPC schemas, or amendments to Spec 1. Execution implementation and native qualification evidence is MISSING; current upstream progress is recorded in the [BG-01 inventory](decisions/BG-01-upstream.md).
+**NOT IMPLEMENTATION-READY.** The owner [decided](decisions/README.md) UD-1 through UD-5 on 2026-12-28; their evidence is missing. The decision records hold the mechanisms, and this document says which module owns what. BG-01 blocks integration until the partially delivered Spec 1 dependency has complete qualification and owner acceptance. Interfaces below are proposed execution-layer contracts, not implemented execution Rust exports, IPC schemas, or amendments to Spec 1. Execution implementation and native qualification evidence is MISSING; current upstream progress is recorded in the [BG-01 inventory](decisions/BG-01-upstream.md).
 
 The design consumes `clouddialect-contracts` once its required APIs exist. It never substitutes structural validity, evidence completeness, signatures, process exit codes, or generated explanations for behavioral acceptance. Commercial use remains subject to a separate executed license under the existing CloudDialect licensing model.
 
@@ -14,8 +14,6 @@ The design consumes `clouddialect-contracts` once its required APIs exist. It ne
 flowchart LR
   O[Operator and authenticated approver] --> C
   R[Repository, pack, dependencies] --> C
-  M[Optional model provider] <--> C
-  T[Declared test resources] <--> W
   H[Operator host and enforcement facilities] --> C
   subgraph S[CloudDialect execution subsystem]
     C[Trusted Rust control plane]
@@ -23,18 +21,17 @@ flowchart LR
     C -->|authorized inputs and bounded operations| W
     W -->|untrusted output| C
   end
-  C --> A[Operator-selected audit and project storage]
+  C --> A[SQLite and files on the same machine]
 ```
 
 | External actor / dependency | Direction | Protocol / data | Trust boundary |
 |---|---|---|---|
 | Operator / approver | Inbound | Integration identity interface unresolved; policies, consent, approval references | Authenticated caller context, never repository-supplied identity strings. |
 | Repository / pack / toolchain supplier | Inbound | Files, existing manifests, immutable identities, inventory/provenance | Treat as untrusted executable inputs even when signed. |
-| Worker languages and candidate-linked tests | Both | UD-2 IPC, bounded artifacts and diagnostics | Untrusted execution; no control-plane mutation authority. |
-| Model provider / external processor | Both, optional | Provider API not selected; approved data-class payloads only | Egress gate before any transmission; no fallback or credentials in context. |
-| Declared cloud test resources | Both, optional | Approved resource-specific operation through UD-3 authority | Resource, operation, project, lifetime and quota checks; no production migration. |
-| Host enforcement facilities | Both | UD-1 process/resource/network/filesystem controls | Trusted infrastructure prerequisite; unsupported profiles fail closed. |
-| Audit / project storage | Both | UD-4 backend and retention undefined; scoped metadata/artifacts | Integrity, durability, tenant/project checks; storage availability never bypasses acceptance gates. |
+| Worker languages and candidate-linked tests | Both | One request and one answer (UD-2) | Untrusted execution; no control-plane mutation authority. |
+| Model provider, cloud services | None in version 1 | None | Every request for one is refused (UD-3). |
+| Host enforcement facilities | Both | Docker with gVisor, cgroup v2 (UD-1) | Trusted infrastructure prerequisite; unsupported profiles fail closed. |
+| Audit / project storage | Both | SQLite and files with two retention periods (UD-4) | Integrity, durability, tenant/project checks; storage availability never bypasses acceptance gates. |
 
 **Out of scope:** Spec 1 schema redesign, transformation algorithms, production transfer/cutover/deploy/delete execution, commercial delivery, universal resistance to kernel/hardware or privileged-host compromise. Framework-owned data retention/deletion remains in scope; deleting source cloud resources does not.
 
@@ -44,11 +41,11 @@ flowchart LR
 |---|---|
 | Rust trusted core; future Python/Go/Java workers | Core-owned authority and language-independent semantics; language cannot weaken isolation. |
 | Spec 1 partially implemented; full conformance/handoff incomplete | BG-01 must deliver a qualified compatible dependency before executable integration; API presence and unit tests alone do not close the gate. |
-| Linux, macOS and CI portability must be evaluated | UD-1 must publish a supported-profile matrix; no implicit Linux-only choice or native macOS guarantee. |
+| Linux only | UD-1 needs gVisor and cgroup v2. macOS and Windows are unsupported and fail closed; no Linux host is qualified yet. |
 | Security controls outside model context | Tools and output are data; concrete operations pass external policy guards. |
 | No measured resource values or staffing/cost baseline | UD-5 reference measurements precede budgets; task estimates are planning estimates, not delivery promises. |
 | Existing licensing and document-format ownership | No dependency additions or license changes here; new dependencies require compatible-license review during implementation. |
-| Five decisions explicitly unresolved | Preserve mechanism-neutral invariants and fail-closed gates; revise affected design/tasks after approval. |
+| Five decisions made, none proved | Fail closed until a gate's evidence is accepted. If evidence contradicts a decision, revise the record first, then this design and the tasks. |
 
 ## Architecture
 
@@ -78,13 +75,13 @@ One control-plane coordinator owns the authoritative run ordering. Concurrency i
 
 ## Components and Interfaces
 
-**Notation:** these are typed internal design signatures, not compilable implementation or a wire format. `ExecError` is an execution-layer error separate from Spec 1's `ValidatorError`. Newtype names below are semantic handles defined in Data Models. Exact serialization, transport and credential bytes remain unresolved. Components can be ordinary modules in one crate; no service fan-out is required.
+**Notation:** these are typed internal design signatures, not compilable implementation or a wire format. `ExecError` is an execution-layer error separate from Spec 1's `ValidatorError`. Newtype names below are semantic handles defined in Data Models. The wire format is in [UD-2](decisions/UD-2-ipc.md). Components can be ordinary modules in one crate; no service fan-out is required.
 
 ### Component: WorkerSupervisor
 
 **DES-001** — implements REQ-001, REQ-003, REQ-010.
 
-Responsibilities (4): bind admitted execution context; supervise versioned communication; freeze produced artifact identity; terminate/reap the full execution domain on every attempt-ending path.
+Responsibilities (4): bind admitted execution context; send one request and read one answer; freeze produced artifact identity; terminate/reap the full execution domain on every attempt-ending path.
 
 Interface:
 ```rust
@@ -93,7 +90,7 @@ fn collect(worker: &WorkerHandle) -> Result<UntrustedOutput, ExecError>;
 fn stop(worker: &WorkerHandle, reason: StopReason) -> Result<CleanupReceipt, ExecError>;
 ```
 
-Depends on policy, budget, isolation, credential, audit and project ports. No launch before durable admission, configured retention, approved finite profile, and enforceable confinement. The selected adapter must prove descendant cleanup; a dropped child handle is not cleanup. Candidate output digest is computed only after production, bound to the input/attempt, and frozen before verification. IPC messages are correlated to supervisor-held context, never self-authenticated by a worker-provided project field. UD-1/2/5 block implementation activation.
+Depends on policy, budget, isolation, credential, audit and project ports. No launch before durable admission, configured retention, approved finite profile, and enforceable confinement. The selected adapter must prove descendant cleanup; a dropped child handle is not cleanup. Candidate output digest is computed only after production, bound to the input/attempt, and frozen before verification. The answer belongs to the container whose pipe it came from, not to an identity that it claims. The supervisor uses it only after confirmed cleanup ([UD-2](decisions/UD-2-ipc.md#procedure)).
 
 ### Component: IsolationPort
 
@@ -108,7 +105,7 @@ fn create(ctx: &AdmittedContext, grants: &EffectiveGrants) -> Result<DomainHandl
 fn destroy(domain: DomainHandle) -> Result<CleanupReceipt, ExecError>;
 ```
 
-Depends on UD-1 operator host facilities, not prompt instructions. Policy checks on paths alone cannot defeat link/mount races; the selected boundary must enforce at use time. Network restrictions cover destination resolution, redirects, local/metadata/proxy paths, inherited connections, and descendants. Offline also disables run-serving external core paths; a worker-only network namespace would not by itself satisfy AC-06. Missing offline audit/model inputs block instead of fetching. UD-1 qualification must test observers rather than trusting “disabled” configuration.
+Depends on UD-1 operator host facilities, not prompt instructions. Policy checks on paths alone cannot defeat link/mount races; the selected boundary must enforce at use time. Network restrictions cover destination resolution, redirects, local/metadata/proxy paths, inherited connections, and descendants. Offline also disables run-serving external core paths; a worker-only network namespace would not by itself satisfy AC-06. Missing offline audit/model inputs block instead of fetching. The settings and the order of checks are in [UD-1](decisions/UD-1-isolation.md#rules). Qualification must test observers rather than trusting “disabled” configuration.
 
 ### Component: BudgetLedger
 
@@ -123,7 +120,7 @@ fn settle(reservation: Reservation, observed: UsageReceipt) -> Result<RemainingB
 fn recover(checkpoint: &Checkpoint) -> Result<RemainingBudget, ExecError>;
 ```
 
-Depends on authoritative state and UD-5 measurement/accounting definitions. CPU usage sums across descendants; wall time uses the run's original clock basis rather than a retry reset. Memory is an aggregate live reservation/peak constraint, not a meaningless sum of historical bytes. Storage/output/process/external-use accounting must define units and reservation reconciliation in UD-5. Enforcement overshoot/sampling limits must be measured and disclosed; missing accounting blocks resumption. No numerical values are guessed.
+Depends on authoritative state and UD-5 measurement/accounting definitions. CPU usage sums across descendants; wall time uses the run's original clock basis rather than a retry reset. Memory is an aggregate live reservation/peak constraint, not a meaningless sum of historical bytes. Units, what counts and how much a limit can be overshot are defined in [UD-5](decisions/UD-5-budgets.md#accounting). Missing accounting blocks resumption.
 
 ### Component: AdmissionPolicy
 
@@ -144,47 +141,49 @@ Depends on Spec 1 validation, operator identity/policy roots, approved profile, 
 
 **DES-005** — implements REQ-005, REQ-004, REQ-010.
 
-Responsibilities (4): validate resource/operation/lifetime scope; provide the selected scoped-use facility; revoke attempt authorization; keep secret values outside control evidence/model context.
+Version 1 has no credentials ([UD-3](decisions/UD-3-credentials.md)), so this is one refusal and one allowlist, not a service.
+
+Responsibilities (2): refuse operations that need a credential or a cloud service before launch; build a container's environment from fixed, public values.
 
 Interface:
 ```rust
-fn authorize_use(ctx: &AdmittedContext, purpose: TestOperation) -> Result<CredentialUseHandle, ExecError>;
-fn revoke(handle: CredentialUseHandle) -> Result<RevocationReceipt, ExecError>;
-fn validate_use(handle: &CredentialUseHandle, action: &ConcreteAction) -> Result<(), ExecError>;
+fn refuse_external(request: &ExecutionRequest) -> Result<(), ExecError>;
+fn worker_environment(ctx: &AdmittedContext) -> Environment;
 ```
 
-`CredentialUseHandle` is an opaque reference, never a token string in a prompt, audit, or checkpoint. It does not select proxy versus file versus environment delivery. UD-3 must prove lifetime, cleanup, revocation behavior and residual authority after worker compromise. If direct credential access is selected, a worker may retain bytes or misuse already authorized operations; the threat report must state this. Revoking local authorization alone cannot be presented as proof of cloud credential invalidation. No credential fallback or replay after restart is allowed.
+The [container settings](decisions/UD-1-isolation.md#settings) enforce the rest. Credentials for a later version need a new decision and a new design of this component.
 
 ### Component: ToolEgressGuard
 
 **DES-006** — implements REQ-006, REQ-002, REQ-005.
 
-Responsibilities (4): authorize concrete tool operations; protect acceptance rules; enforce data-class routing/retention policy; constrain diagnostic/export channels.
+Nothing leaves the project in version 1, so there is no routing and no provider.
+
+Responsibilities (2): refuse everything that would leave; keep worker text out of diagnostics.
 
 Interface:
 ```rust
-fn authorize_tool(ctx: &AdmittedContext, proposal: UntrustedToolRequest) -> Result<AuthorizedAction, ExecError>;
-fn authorize_egress(ctx: &AdmittedContext, flow: DataFlow) -> Result<EgressReceipt, ExecError>;
-fn sanitize_diagnostic(input: UntrustedDiagnostic, policy: &DataPolicy) -> Result<SafeDiagnostic, ExecError>;
+fn refuse_egress(flow: &DataFlow) -> ExecError;
+fn diagnostic(reason: ReasonCode, counts: Counts) -> SafeDiagnostic;
 ```
 
-Depends on AdmissionPolicy and operator data policies. Unknown/secret-bearing diagnostics are discarded or quarantined under approved policy, not sent to a model while hoping regex redaction catches everything. `SafeDiagnostic` means an allowed data-class representation, not a guarantee of detecting all arbitrary encoded secrets. Offline forbids external processors, including “helpful” provider failover. Authorized outputs still need behavioral verification because permission is not truth.
+`SafeDiagnostic` holds a reason from a fixed list and numbers, never text from a worker. So nothing has to be searched for secrets, which no filter does reliably. Results of a worker still need behavioral verification.
 
 ### Component: ProjectStore
 
 **DES-007** — implements REQ-007, REQ-001, REQ-006, REQ-010.
 
-Responsibilities (5): enforce project scope on every operation; freeze/validate artifact identities; partition private caches/retrieval; apply retention/deletion; preserve restrictions on restore.
+Responsibilities (4): enforce project scope on every operation; freeze/validate artifact identities; apply retention/deletion; reconcile files with the database at start.
 
 Interface:
 ```rust
 fn put(ctx: &AdmittedContext, class: DataClass, content: UntrustedArtifact) -> Result<ArtifactRef, ExecError>;
 fn get(caller: AuthenticatedCaller, artifact: &ArtifactRef) -> Result<ScopedArtifact, ExecError>;
 fn expire(caller: AuthenticatedCaller, selection: ProjectDataSelection) -> Result<DeletionReceipt, ExecError>;
-fn restore(caller: AuthenticatedCaller, snapshot: SnapshotRef) -> Result<RestoreReceipt, ExecError>;
+fn reconcile() -> Result<ReconcileReport, ExecError>;
 ```
 
-Depends on authorized scope, data policies, integrity checks and selected storage behavior. Cache lookup includes trusted tenant/project context plus admitted input, toolchain and policy compatibility; identical hashes from another project do not grant access. Public immutable toolchain/catalog material is the only proposed cross-project reuse class. Missing retention policy denies persistence and any dependent launch. Deletion receipts distinguish live-access invalidation, pending backup expiry and external recipient limitations; they do not promise recall of exported data.
+What is stored, how long, and how files and database stay consistent is in [UD-4](decisions/UD-4-persistence.md). There are no caches. Identical hashes from another project do not grant access. Missing retention policy denies persistence and any dependent launch. Deletion receipts name what stays until when.
 
 ### Component: VerifierControl
 
@@ -199,7 +198,7 @@ fn evaluate(binding: &VerificationBinding, observations: AuthenticatedObservatio
 fn propose_acceptance(binding: &VerificationBinding, result: &BehavioralResult, approval: ApprovalReceipt) -> Result<AcceptanceIntent, ExecError>;
 ```
 
-Depends on contracts, isolated execution, trusted test/oracle selection, source-authenticated observations, ProjectStore and RecoveryCoordinator's final commit gate. `AuthenticatedObservations` is not created by parsing worker JSON marked “trusted.” Qualification must attack runner import shadowing, forged result files, logs and disabled instrumentation. The observation-channel mechanism must be resolved within UD-1/2's verifier-boundary evidence; if it cannot distinguish forged evidence, implementation remains blocked.
+Depends on contracts, isolated execution, trusted test/oracle selection, source-authenticated observations, ProjectStore and RecoveryCoordinator's final commit gate. `AuthenticatedObservations` is not created by parsing worker JSON marked “trusted.” Qualification must attack runner import shadowing, forged result files, logs and disabled instrumentation. How far an observation can be trusted is an [open risk of UD-1](decisions/UD-1-isolation.md#open-risks); while forged evidence can't be told apart, this component stays blocked.
 
 BehavioralResult is the upstream type, with fields/outcomes deliberately unspecified here pending BG-01. `Deferred`/`EvidenceComplete` never authorize acceptance. Missing/unknown/failed/skipped/stale obligations map to `BlockingGap` or the agreed upstream error mapping. No conversion from structural/semantic success to behavioral pass. Acceptance requires complete current evidence, fresh approval, matching hashes, cleanup confirmation, valid policy/accounting and durable commit. Positive-control acceptance tests accompany all negative suites.
 
@@ -207,16 +206,16 @@ BehavioralResult is the upstream type, with fields/outcomes deliberately unspeci
 
 **DES-009** — implements REQ-009, REQ-007, REQ-005, REQ-010.
 
-Responsibilities (4): persist attributable transitions; protect integrity and linkage; enforce audit access/retention; provide durability and restore receipts.
+Responsibilities (4): persist attributable transitions; protect integrity and linkage; enforce audit access/retention; provide durability receipts.
 
 Interface:
 ```rust
 fn append(event: AuditEvent, prior: Option<AuditRef>) -> Result<DurableAuditRef, ExecError>;
 fn inspect(caller: AuthenticatedCaller, run: RunId) -> Result<AuditView, ExecError>;
-fn verify_restore(snapshot: SnapshotRef) -> Result<AuditIntegrityReceipt, ExecError>;
+fn verify_chain(run: RunId) -> Result<AuditIntegrityReceipt, ExecError>;
 ```
 
-Depends on UD-4's chosen durability/tamper-evidence/access mechanism. No append-only filesystem or database is silently selected. Correlation references must remain meaningful when content is expired; a tombstone can identify unavailable content without exposing it or pretending it is still verifiable. If durable admission is unavailable, no launch. If later audit writes fail, stop new work and acceptance but still revoke/contain/terminate. On recovery record observable gaps; do not manufacture missing events or silently declare success.
+The chain, what it proves and what it can't are in [UD-4](decisions/UD-4-persistence.md#what-the-audit-proves). Correlation references must remain meaningful when content is expired; a tombstone can identify unavailable content without exposing it or pretending it is still verifiable. If durable admission is unavailable, no launch. If later audit writes fail, stop new work and acceptance but still revoke/contain/terminate. On recovery record observable gaps; do not manufacture missing events or silently declare success.
 
 ### Component: RecoveryCoordinator
 
@@ -232,7 +231,7 @@ fn cancel(run: RunId, caller: AuthenticatedCaller) -> Result<TerminalOrStopping,
 fn commit(intent: AcceptanceIntent) -> Result<CommittedAcceptance, ExecError>;
 ```
 
-Depends on all relevant policy, budget, cleanup and audit receipts. Exact transaction/journaling technology is UD-4; do not equate an append call returning locally with proved durability. The commit operation must establish one authoritative order with cancellation, revocation and budget exhaustion. Cannot reopen a terminal attempt. Reconciliation may authorize a new attempt within remaining budget; it never converts an unresolved external write to a retryable failure.
+Depends on all relevant policy, budget, cleanup and audit receipts. The transactions and their order are in [UD-4](decisions/UD-4-persistence.md#order-of-events). The commit operation must establish one authoritative order with cancellation, revocation and budget exhaustion. Cannot reopen a terminal attempt. Reconciliation may authorize a new attempt within remaining budget; it never converts an unresolved external write to a retryable failure.
 
 ## Data Models
 
@@ -244,11 +243,11 @@ These are **logical internal data contracts**, not selected IPC/JSON schemas. No
 | `AdmittedContext` | Scope, RunId, AttemptId, InputIdentity, pack/toolchain digests, policy revision, profile ID, mode, reservation and durable admission refs | One run has multiple distinct attempts; admission keyed by scope/run/attempt. |
 | `InputSnapshot`, `ArtifactRef` | Exact bytes/material digests; required origin input and producing attempt for outputs; no path-only identity | Immutable candidate maps to one producing context; scoped digest lookup never bypasses authorization. |
 | `ApprovedProfile`, `ResourceDemand`, `UsageReceipt` | Finite bounds with explicit units, measured workload ID, support evidence, observed consumption or unknown-accounting marker | Profile and enforcement evidence version bound to run; UD-5 supplies actual values. |
-| `EffectiveGrant`, `CredentialUseHandle` | Concrete action/resource/purpose/project, policy binding, validity; handle opaque and non-exportable | Grant does not outlive its valid policy/attempt; no credentials in persisted references. |
+| `EffectiveGrant` | Concrete action/resource/purpose/project, policy binding, validity | Grant does not outlive its valid policy/attempt. |
 | `VerificationBinding`, `AuthenticatedObservations` | Input/candidate/suite/oracle/toolchain/configuration/policy digests, obligation/test set, attempt, independently checked observation origin | Immutable binding identifies the exact verification claim; observations from another attempt cannot be relabelled. |
-| `AuditEvent`, `DurableAuditRef` | Scope/run/attempt/transition identities, timestamp/order, attributable actor, artifact/approval/decision links, budget disposition | Sequential authoritative history; missing links make decision evidence invalid. Storage/index mechanism UD-4. |
+| `AuditEvent`, `DurableAuditRef` | Scope/run/attempt/transition identities, timestamp/order, attributable actor, artifact/approval/decision links, budget disposition | Sequential authoritative history; missing links make decision evidence invalid. |
 | `Checkpoint`, `RunState` | Boundary, terminal/intermediate state, bindings, remaining/consumed budget, known effect disposition, cleanup status, audit references | Lookup scoped to run/attempt; recovery checks integrity and current authorization before use. |
-| `DeletionReceipt`, `RestoreReceipt` | Affected project/data classes, live access disposition, retained copies/conditions, authorization and integrity outcomes | Restore checks deletion restrictions before exposing data; no claim that exported copies can be recalled. |
+| `DeletionReceipt` | Affected project/data classes, live access disposition, retained audit metadata and its deadline | No claim that a user's own copies can be recalled. |
 | `ExecError` | Semantic code, safe message, affected scope/attempt, retry classification, optional consumed ValidatorError/BlockingGap references | Not an extension of Spec 1 ErrorCategory and not a chosen wire code. |
 
 **Illustrative metadata projection only** (not an IPC message or normative serialized schema):
@@ -263,7 +262,7 @@ These are **logical internal data contracts**, not selected IPC/JSON schemas. No
   "audit_ref": "durable-record-reference"
 }
 ```
-No credential-value field belongs in the record. Physical checkpoint format is gated by UD-4/BG-01.
+No credential-value field belongs in the record. The checkpoint is the run's row in the database (UD-4).
 
 ## Runtime Interactions
 
@@ -304,33 +303,10 @@ sequenceDiagram
 
 Steps: authenticate → preflight/validation → durable admission/reservation/dispatch intent → confined work → immutable output → independent confined verification → fresh approval → authoritative durable acceptance. Failure at any dependency prevents its downstream step; no partial verification is promoted. A verification-only request starts with an existing candidate identity. An approval is not a worker-supplied string or proof of deployment permission.
 
-### Flow: Untrusted tool request and credential authorization
+### Flow: Request for a tool, the network or a credential
 
-Trigger: worker/model proposes an external test operation.
-
-```mermaid
-sequenceDiagram
-  participant W as Untrusted proposal
-  participant G as ToolEgressGuard
-  participant A as AdmissionPolicy
-  participant C as CredentialAuthority
-  participant T as Declared test resource
-  W->>G: proposed concrete operation, resource, data class
-  G->>A: validate current scope, policy, quota and mode
-  alt offline, undeclared, revoked or unapproved flow
-    A-->>G: denial
-    G-->>W: safe diagnostic, no authority change
-  else authorized test purpose
-    A-->>G: bound grant
-    G->>C: scoped-use request
-    C-->>G: opaque authorized-use facility (UD-3)
-    G->>T: approved operation through chosen boundary
-    T-->>G: result, treated as untrusted data
-    G-->>W: policy-permitted result representation
-  end
-```
-
-Authentication and authorization happen outside model context at the concrete use boundary. Actual credentialed-call placement depends on UD-3; the diagram does not select a proxy. Failure before dispatch means no operation; timeout after an external mutation creates unknown effect disposition until reconciled. Caller credentials never become model-visible output.
+Version 1 has no such flow. The core refuses an operation that needs one before launch. Afterwards a
+worker has no way to ask: the protocol has no message for it, and the container has no network.
 
 ### Flow: Crash, cancellation and recovery
 
@@ -341,14 +317,12 @@ sequenceDiagram
   participant E as Failure or cancel event
   participant R as RecoveryCoordinator
   participant S as Supervisor and isolation
-  participant C as CredentialAuthority
   participant J as AuditJournal
   E->>R: order event against acceptance
   alt acceptance already durably committed
     R-->>E: read back terminal result; no replay
   else not accepted
     R->>R: prohibit dispatch and acceptance
-    R->>C: revoke attempt authorization
     R->>S: terminate and reap full domain; start cleanup deadline
     S-->>R: confirmed cleanup or quarantine
     R->>J: checkpoint/terminal evidence if storage available
@@ -379,16 +353,16 @@ Quarantine is a resource disposition independent of terminal attempt state: a bl
 | Checkpoint | Durable prerequisites / content | Crash before / after, and resume rule |
 |---|---|---|
 | CP-0 admission | Scope/input identity, valid profile/policies, run budget reservation, admission audit | Before: no execution authority. After: no replay until receipt integrity/accounting checked. |
-| CP-1 dispatch intent | Intended domain/operation/attempt identity and resource/effect intent before allocation/credential use/worker launch | Reconcile any partially allocated domain, credential authorization, or external operation; unknown effect means blocker. |
-| CP-2 worker completion | Output identity, observed execution/usage, revoked credential authorization, confirmed cleanup or explicit quarantine | Before: outputs untrusted/incomplete. After: candidates may proceed only with confirmed cleanup and same binding. |
+| CP-1 dispatch intent | Intended domain/operation/attempt identity and resource/effect intent before the container is created | Stop a left-over container by its recorded name; unknown use keeps the reservation. |
+| CP-2 worker completion | Output identity, observed execution/usage, confirmed cleanup or explicit quarantine | Before: outputs untrusted/incomplete. After: candidates may proceed only with confirmed cleanup and same binding. |
 | CP-3 verification completion | Protected binding, independently attributable results, all obligation dispositions, verifier cleanup | Before: no verification success. After: evidence may be considered only for the same attempt/binding under current policy. |
 | CP-4 acceptance commit | Fresh approval, complete matching evidence, valid policy/budget, confirmed cleanup, authoritative durable terminal record | Intent alone is not success. On timeout/crash, read/reconcile authoritative record; inability to decide blocks, never blindly replays. |
 
-Inject failures on both sides of every checkpoint and during allocation, credential authorization, audit write, external mutation, and commit. A valid checkpoint continuation keeps the same attempt only when no terminal outcome exists and all bindings remain valid. An authorized retry creates a new attempt and reruns behavioral verification; it may reuse verified immutable input artifacts but not transplant a prior attempt's pass result.
+Inject failures on both sides of every checkpoint and during allocation, audit write, file operations and commit. A valid checkpoint continuation keeps the same attempt only when no terminal outcome exists and all bindings remain valid. An authorized retry creates a new attempt and reruns behavioral verification; it may reuse verified immutable input artifacts but not transplant a prior attempt's pass result.
 
 ## Error Handling and Resilience
 
-Semantic categories here do not select UD-2 numeric wire codes. Every retry consumes run budget. Backoff/attempt/time values must be approved through UD-5; no unbounded waiting or undocumented defaults. Circuit-breaker mechanisms are not required for local ports; fail-closed dispatch gating is sufficient until evidence supports more machinery.
+These are the core's own reasons; they never cross the pipe to a worker. Every retry consumes run budget. Backoff/attempt/time values must be approved through UD-5; no unbounded waiting or undocumented defaults. Circuit-breaker mechanisms are not required for local ports; fail-closed dispatch gating is sufficient until evidence supports more machinery.
 
 | Dependency / category | Error examples | Action / recovery | Retry | Timeout | Circuit breaker / fallback |
 |---|---|---|---|---|---|
@@ -396,9 +370,9 @@ Semantic categories here do not select UD-2 numeric wire codes. Every retry cons
 | Host isolation / IPC | ISOLATION_UNAVAILABLE, PROTOCOL_VIOLATION, ISOLATION_VIOLATION | Stop, revoke, reap; quarantine unconfirmed cleanup | No automatic retry of unsupported/violating input | Startup, parse, execution, cleanup limits from approved profile | Fail closed; no unsandboxed fallback. |
 | Identity / policy / artifacts | PERMISSION_DENIED, ARTIFACT_IDENTITY_MISMATCH | Deny; fresh approved identity/policy/artifact needed | Never automatic | Approved authorization bound | No fallback grant or alternate signer. |
 | Budgets | BUDGET_UNCONFIGURED, BUDGET_EXHAUSTED, ACCOUNTING_UNKNOWN | Deny/stop; unknown consumption blocks recovery | No automatic reset/retry | Original cumulative run deadline | No replenishment on restart. |
-| Credential authority / cloud calls | CREDENTIAL_UNAVAILABLE, unresolved external effect | Stop dependent work; revoke local use; reconcile cloud effect/lifetime | Only classified transient failures with proven idempotent/reconciled outcome and fresh authorization | Per-operation/profile limit from UD-3/5 | Fail closed; no ambient credential fallback. |
-| Model / tool egress | EGRESS_DENIED, OFFLINE_DEPENDENCY, UNTRUSTED_AUTHORITY_REQUEST | Deny transmission; safe diagnostic only | Denial never retried automatically | Approved external-use bound | No provider failover. |
-| Project storage / retention | RETENTION_UNCONFIGURED, CACHE_INVALID | Deny persistence or reject cache; block launch if required; recompute only with authorized budget | Transient store failure only when no ambiguous write remains | Approved I/O bound | No private cross-project cache fallback. |
+| Credentials / cloud calls | CREDENTIAL_UNAVAILABLE | Refuse before launch | Never | None needed; nothing is called | Fail closed; no ambient credential fallback. |
+| Model / tool egress | EGRESS_DENIED, OFFLINE_DEPENDENCY, UNTRUSTED_AUTHORITY_REQUEST | Deny transmission; safe diagnostic only | Denial never retried automatically | None needed; nothing is called | No provider failover. |
+| Project storage / retention | RETENTION_UNCONFIGURED, CACHE_INVALID | Deny persistence; block launch if required. Version 1 has no cache | Transient store failure only when no ambiguous write remains | Approved I/O bound | No private cross-project cache fallback. |
 | Audit / checkpoint store | AUDIT_UNAVAILABLE, RECOVERY_BLOCKED | Stop dispatch/acceptance; allow emergency containment; reconcile durable outcome before restart | No blind append/commit replay; reconcile identity first | Approved durability/cleanup bounds | Dispatch gate closed; no success from volatile-only log. |
 | Verification | EVIDENCE_IDENTITY_MISMATCH, BlockingGap | Non-accepting result; preserve complete obligation diagnostics | Never relabel old evidence; new authorized verification only | Verification included in run budget | No worker self-attestation fallback. |
 
@@ -411,16 +385,16 @@ Semantic categories here do not select UD-2 numeric wire codes. Every retry cons
 **Decision:** Keep policy, test/oracle selection, approval and final commit in trusted control-plane modules. Execute all candidate-linked code under the selected isolation boundary. Options rejected: prompt-only permission enforcement; trusting signed packs as benign; treating a test runner's stdout as an authenticated verdict.
 **Consequences:** [+] Clear ownership of authority; [-] isolation and observation channels require real platform evidence; [!] a compromised trusted host/oracle remains outside guaranteed containment.
 
-### ADR-002: Preserve upstream ownership and open mechanisms
+### ADR-002: Preserve upstream ownership
 
-**Status:** Proposed, gated by BG-01 and UD-1 through UD-5.
-**Context:** REQ-001 through REQ-010 depend on missing upstream contracts and five deliberately unresolved choices.
-**Decision:** Specify logical ports and decision evidence, not invented backends or schema variants. Compare alternatives before accepting any choice. Use Spec 1 result/error/catalog contracts once reconciled; retain an execution-layer error wrapper rather than altering its ErrorCategory.
+**Status:** Proposed, gated by BG-01.
+**Context:** Spec 1 owns the document formats and their validation.
+**Decision:** Add no schema variant. Use Spec 1 result/error/catalog contracts once reconciled; retain an execution-layer error wrapper rather than altering its ErrorCategory.
 **Consequences:** [+] No hidden incompatible contract; [-] implementation cannot begin merely because docs validate; [!] revising approved choices requires affected requirements/design/tasks to be re-gated.
 
 ### ADR-003: One authoritative acceptance order with fail-closed recovery
 
-**Status:** Proposed, persistence mechanism unresolved under UD-4.
+**Status:** Proposed, gated by UD-4.
 **Context:** REQ-003, REQ-008, REQ-009 and REQ-010 require cancellation, durable audit and acceptance to agree.
 **Decision:** Acceptance intent and committed acceptance are distinct. Reconcile uncertain writes before replay. Keep terminal attempt outcomes immutable and require new authorization for retries. Alternatives rejected: last-writer-wins worker reports; acceptance before durable evidence; blind retry after timeout.
 **Consequences:** [+] No stale/incomplete success; [-] some failures terminate as explicit blockers instead of automatic recovery; [!] the selected backend must prove ordering/durability under failure injection.
@@ -474,11 +448,11 @@ All tests below are planned, not run. No Rust runtime worker crate exists yet. D
 |---|---|---|
 | Unit / property-based | Grant intersection, identity mismatch, budget monotonicity, state transitions, duplicate/reordered IPC events, retention absence, no accepting conversion | Generated parameter values around each approved bound; mocks test control logic only. |
 | Contract integration | Real Spec 1 validation/results, upstream outcome mapping, manifest capability semantics, catalog integrity, verified failure details/configuration | Blocked by BG-01; no invented or mock-only compatibility claim. |
-| Host integration | Actual confinement before startup, descendant kill/reap, mount/link/descriptor/socket escape, quotas and network observation | Each UD-1 supported profile; positive observer controls must detect deliberately generated traffic/forbidden-access probes in disposable fixtures. |
-| Credential / egress | Canary secrets across model/log/checkpoint/export paths, forbidden resource/operation, expiry, direct-consumer residual risk, offline core paths | Synthetic credentials/resources only until separately approved live-resource tests. No real secret material in test reports. |
+| Host integration | Actual confinement before startup, descendant kill/reap, mount/link/descriptor/socket escape, quotas and network observation | The UD-1 profile; positive observer controls must detect deliberately generated traffic/forbidden-access probes in disposable fixtures. |
+| Credential / egress | [Zero-credential cases](qualification/credential-cases.md): canaries in environment, files, descriptors, input, logs and checkpoints; refused cloud operations; offline core paths | Synthetic canaries only. No real secret material in test reports. |
 | Behavioral / AC-05 | Valid positive candidate; every seeded critical defect; assertion removal, import shadowing, forged/stale/missing/partial/skip results and candidate/rule swaps | Independently controlled fixtures and observation provenance; no self-reported pass. |
-| Interruption / AC-08 | Before/after CP-0 through CP-4, partial allocation, credential authorization, store outage, unknown cloud effect, cancellation versus commit, late messages | Safe validated continuation or explicit terminal blocker; old pass cannot become a new attempt's evidence. |
-| Isolation / AC-06 | T-01 through T-06, same-tenant different-project and different-tenant access, private cache poisoning, retention/deletion/restore | Zero forbidden access and zero run-attributable outbound traffic offline within measured suite; report observer limitations. |
+| Interruption / AC-08 | Before/after CP-0 through CP-4, partial allocation, store outage, cancellation versus commit, late messages | Safe validated continuation or explicit terminal blocker; old pass cannot become a new attempt's evidence. |
+| Isolation / AC-06 | T-01 through T-06, same-tenant different-project and different-tenant access, absence of caches, retention/deletion | Zero forbidden access and zero run-attributable outbound traffic offline within measured suite; report observer limitations. |
 | Performance / resource | Reference workload plus saturation/fork/output/storage attacks; limit enforcement lag and accounting behavior | UD-5 must produce measured budgets before acceptance thresholds; no current SLA claim. |
 | Operational / release | Signed executable inventory and provenance, malicious signed pack, audit restore/tamper detection, quarantine runbook drill, compatibility matrix | Actual qualification reports per environment; inventory is not proof of harmlessness. |
 
@@ -488,7 +462,7 @@ Every numbered criterion appears below; test families refer to the table above a
 
 | Requirement | Criteria | Design owner | Test family |
 |---|---|---|---|
-| REQ-001 | 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11 | DES-001, DES-002 | Host/IPC lifecycle; T-01; malformed 1.4/1.5 handshakes and late messages. |
+| REQ-001 | 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11 | DES-001, DES-002 | Host/IPC lifecycle; T-01; unsupported version, malformed and late messages (1.4, 1.5). |
 | REQ-002 | 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9 | DES-002, DES-006 | Host containment/network; T-01/T-05/T-06. |
 | REQ-003 | 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10 | DES-003, DES-010 | Unit/property, reference measurements, interruption. |
 | REQ-004 | 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10 | DES-004 | Admission/provenance; T-02/T-03; release inventory. |
@@ -501,16 +475,9 @@ Every numbered criterion appears below; test families refer to the table above a
 
 ## Decision Gates and Upstream Handoff
 
-| Gate | What must be approved before activation | Evidence that closes it |
-|---|---|---|
-| UD-1 | Host isolation/observation mechanism and supported Linux/macOS/CI profiles | Portability/maintenance/security comparison plus real malicious-script, descendant, forged-observation and escape qualification. |
-| UD-2 | Exact versioned IPC framing, messages, compatibility, limits and errors | Language-neutral protocol specification and malformed/replay/backpressure/cancellation tests. JSON-RPC-over-stdio remains recommendation only. |
-| UD-3 | Credential delivery and effective expiry/revocation | Scope/secret-exposure comparison, lifecycle and canary leak tests, residual authority documented. |
-| UD-4 | Audit/project persistence, ordering/durability and retention/deletion classes | Failure/restore tests, access and tamper evidence, explicit retention values/policies, offline compatibility. |
-| UD-5 | Units, values, enforcement/accounting semantics for every finite limit | Reproducible reference workload and saturation results, measured enforcement overshoot, approved profile. |
-| BG-01 | Real upstream types/schema contract and capability representation | Spec 1 owner resolves `test_results`/outcomes, configuration/failure detail, optional-extension authority and catalog override; delivered compile-tested crate version. |
-
-The decision phase may propose amendments; only owners can approve them. No task can claim these gates closed solely by adding this table. Integration tasks stop on unreconciled APIs rather than creating competing formats.
+The [decision register](decisions/README.md#when-a-gate-closes) lists the six gates, what enforces
+each decision, and the evidence that closes it. Only the owner can accept that evidence. Integration
+stops on an API that doesn't fit instead of creating a competing format.
 
 ## Documentation Evidence
 
@@ -518,6 +485,6 @@ Fetched on 2026-10-22 through Context7 (resolve then query), corroborated agains
 
 - Selected `/rust-lang/rust` for standard-library source coverage. `Command` inherits environment by default; `env_clear` removes inherited variables. Explicit environment/stdio policy is therefore necessary but not sufficient isolation. [Rust Command](https://doc.rust-lang.org/std/process/struct.Command.html)
 - `Child` is not automatically killed or waited on when dropped. Lifecycle cleanup must be explicit. The inference that an entire descendant domain needs separately qualified cleanup is a design requirement, not a documented whole-tree guarantee of `Child::kill`. [Rust Child](https://doc.rust-lang.org/std/process/struct.Child.html)
-- Selected `/websites/jsonrpc` because it indexes the primary JSON-RPC specification. JSON-RPC defines transport-agnostic message semantics; it does not settle this application's stdio framing or authorization. UD-2 remains open. [JSON-RPC 2.0 specification](https://www.jsonrpc.org/specification)
+- Selected `/websites/jsonrpc` because it indexes the primary JSON-RPC specification. JSON-RPC defines transport-agnostic message semantics; it does not settle this application's stdio framing or authorization, which [UD-2](decisions/UD-2-ipc.md) defines. [JSON-RPC 2.0 specification](https://www.jsonrpc.org/specification)
 
 Repository facts were read directly at the baseline: Spec 1 `design.md` result definitions and loader; `tasks.md` tasks 8–15 and manifest work; actual `src/lib.rs` and stub modules. The code-review graph advertised a different branch/commit, so it was not used as current evidence.

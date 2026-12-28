@@ -18,6 +18,7 @@ scripts/
     execution-isolation/
       check_spec.py
       test_check_spec.py
+      test_offline_proposals.py
       reproduce-document-checks.sh
     python-oss-to-s3-pack/
       check_docs.py

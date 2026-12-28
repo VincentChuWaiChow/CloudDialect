@@ -1,55 +1,58 @@
 {
   "artifact_kind": "measurement-plan-not-runtime-configuration",
   "status": "MISSING",
-  "measured": false,
-  "environment_approval": null,
-  "profile_identity": null,
-  "workload": {
-    "description": "Proposed synthetic admission-build-candidate-verification-cleanup with retry/restart and concurrent-capacity variants",
-    "source_digest": null,
-    "fixture_digest": null,
-    "commands": [],
-    "toolchain_digest": null
+  "experimental_ceilings": {
+    "purpose": "protect the machine during qualification experiments; never a runtime profile",
+    "accepted_by_owner_on": "2026-12-28",
+    "cpu_bandwidth_cpus": 1,
+    "memory_bytes": 1073741824,
+    "swap_bytes": 0,
+    "host_tasks": 256,
+    "wall_clock_seconds": 30,
+    "workspace_bytes": 67108864,
+    "output_bytes": 1048576,
+    "attempts": 1,
+    "cleanup_seconds": 15
   },
-  "environment": {
-    "os_kernel": null,
-    "cpu_memory": null,
-    "storage_filesystem_vfs": null,
-    "isolation_configuration": null
+  "proposed_for_owner_approval": {
+    "cpu_time_seconds": 20
   },
-  "method": {
-    "collector_digest": null,
-    "clock_basis": null,
-    "counter_scope": null,
-    "sampling_interval": null,
-    "counter_precision": null,
-    "cache_plan": null,
-    "concurrency": null,
-    "repetitions": null,
-    "observer_positive_controls": [],
-    "known_blind_spots": []
-  },
-  "required_metrics": [
-    "cpu_microseconds",
-    "wall_nanoseconds",
-    "aggregate_live_memory_bytes_and_peak",
-    "concurrent_kernel_tasks_including_threads",
-    "cumulative_raw_output_bytes",
-    "live_allocated_workspace_storage_bytes_and_peak",
-    "admitted_attempt_count",
-    "cleanup_nanoseconds",
-    "enabled_external_attempted_calls_by_class",
-    "enabled_model_usage_by_unit"
-  ],
-  "measurements": [],
-  "proposed_limits": null,
   "approved_limits": null,
-  "owner_approvals": [],
-  "blockers": [
-    "UD-1 selected and approved execution profile missing",
-    "Disposable measurement environment approval missing",
-    "Immutable reference workload, collector and method missing",
-    "Reference and saturation observations missing",
-    "Finite values, accounting semantics and overshoot tolerances not approved"
-  ]
+  "environment": {
+    "host": null,
+    "kernel": null,
+    "docker": null,
+    "runsc_version": null,
+    "runsc_sha512": null,
+    "image_digest": null
+  },
+  "workloads": [
+    {
+      "id": "W0",
+      "source_digest": null,
+      "repetitions": null
+    },
+    {
+      "id": "W1",
+      "source_digest": null,
+      "repetitions": null
+    },
+    {
+      "id": "W2",
+      "source_digest": null,
+      "repetitions": null
+    }
+  ],
+  "metrics": {
+    "cpu_time": "microseconds, cpu.stat usage_usec",
+    "memory_peak": "bytes, memory.peak",
+    "host_tasks_peak": "tasks, pids.peak",
+    "wall_clock": "nanoseconds, monotonic clock",
+    "workspace_peak": "bytes",
+    "output": "bytes, stdout and stderr before dropping any",
+    "stop_delay": "nanoseconds from crossing a limit to the order to stop",
+    "overshoot": "unit of the limit",
+    "cleanup": "nanoseconds from the order to stop to populated 0 and container removed"
+  },
+  "measurements": []
 }

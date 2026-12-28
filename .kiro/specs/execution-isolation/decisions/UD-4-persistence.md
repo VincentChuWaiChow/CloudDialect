@@ -1,62 +1,107 @@
-# UD-4 — persistence, ordering and retention proposal
+# UD-4: SQLite and files on one machine
 
-Status: **OPEN — the owner [chose SQLite and two retention periods](README.md) on 2026-12-28. Test evidence MISSING**. TASK-004, original 2026-10-22; draft expanded 2026-10-30. Operations/security approvers not supplied. REQ-007/009/010; DES-007/009/010. Durability, restore and enforcement qualification: **NOT RUN**; task 1.4 remains incomplete.
+Status: **OPEN**. The owner [decided](README.md) on 2026-12-28; test evidence is MISSING. TASK-004.
+REQ-007, REQ-009, REQ-010; DES-007, DES-009, DES-010.
 
-## Alternatives and smallest proposal
-| Option | Benefit | Limitation |
+One coordinator process owns one SQLite database and one directory of files, on a local file system.
+It holds a lock file as long as it lives; a second coordinator doesn't start.
+
+## What is stored, and for how long
+
+"The run ends" is the moment its terminal state is committed. The database holds no content, only
+identities, digests, states, numbers and reasons from a fixed list.
+
+| Data | Where | Kept |
 |---|---|---|
-| Local SQLite + immutable scoped artifact storage | Offline, small operational surface, one metadata transaction | Storage/VFS durability must be qualified; no intrinsic project authorization or authenticated history. |
-| Remote PostgreSQL | Central transaction ordering for multiple coordinators | Network/credential/outage/operations surface; cannot serve a strict offline request remotely. |
-| Object storage alone | Immutable copies and backups | Strong consistency does not supply a multi-key state/audit/budget transaction. |
-| Custom append log | Offline | Bespoke torn-write recovery, conditional ordering, indexing and restore add correctness burden. |
+| Admitted input | File | 30 days after the run ends |
+| Candidate | File | 30 days after the run ends |
+| Observations, evidence and verification documents (Spec 1 formats) | File | 30 days after the run ends |
+| Run and attempt with state, bindings and policy revision; this is also the checkpoint | Database | 180 days after the run ends |
+| Budget reservations and use | Database | 180 days after the run ends |
+| Audit events, approvals, deletions | Database | 180 days after the run ends |
+| Raw stdout and stderr, `error.message`, crash dumps | Never stored | |
+| Workspace of a container | Never stored; it is memory | |
+| Credentials, prompts, model answers | Never stored; there are none | |
+| Caches, retrieval indexes, exports, backups | Never stored; version 1 doesn't create any | |
 
-Recommendation (inference, not selection): evaluate one trusted coordinator and one local SQLite metadata database with separately scoped immutable artifacts. Start by comparing rollback journal with `synchronous=EXTRA`; do not add distributed coordination or WAL until a demonstrated requirement warrants it. Exact SQLite version, Rust binding/dependency/license, filesystem/VFS and journal configuration remain unselected.
+Anything not in this table can't be stored: `[RETENTION_UNCONFIGURED]`. A copy that a user makes of
+data they may read is outside this policy. A new kind of data needs a new row and the owner's yes.
 
-Context7 resolve/query of SQLite plus official docs reviewed 2026-10-22: synchronization guarantees depend on journal mode and storage behavior; WAL adds same-host/network-filesystem and backup/checkpoint considerations. Current WAL docs flag a version-specific reset corruption fix: any selected engine must be verified against current advisories, not inferred from a wrapper name. [Synchronization](https://www.sqlite.org/pragma.html#pragma_synchronous), [WAL](https://www.sqlite.org/wal.html). PostgreSQL asynchronous commit may lose acknowledged transactions on crash. [PostgreSQL](https://www.postgresql.org/docs/current/wal-async-commit.html). S3 lacks atomic cross-key updates. [S3 consistency](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html#ConsistencyModel).
+**Runs that don't end by themselves.** At its start the coordinator ends every run whose container
+was working or verifying as `blocked`. A run that waits for approval may go on, but ends as `blocked`
+30 days after admission. So no content is older than 60 days, plus the time the program was off.
 
-## Proposed authoritative ordering
-These are backend-independent review rules, not a selected schema or implemented transaction protocol.
+**Deletion.** From the deadline on, access is refused. The files go at the next daily pass or the next
+start, whichever comes first. The audit then says that the content is gone and still names its digest.
+If a user deletes a project's data earlier, the same happens at once.
+The answer names what stays: the audit metadata, who may read it, and until when (REQ-007.8).
+"Deleted" means unlinked, and for the database `secure_delete=ON`. It doesn't mean that a disk can't be
+read with special tools.
 
-| Boundary | Proposed durable rule / resulting authority |
+## Scope
+
+Every key starts with tenant and project, taken from the authenticated caller and never from an ID in
+the request. Each run has its own directory, with names chosen by the core. Equal content isn't
+shared, not even between projects of one tenant. The only part of the store that a container sees is
+the input of its own run, read-only.
+
+## Order of events
+
+Every step below is one transaction with `BEGIN IMMEDIATE`. It names the state it expects; if the
+state differs, nothing is written. State, audit event and budget always change together.
+
+| Step | In one transaction | Only afterwards |
+|---|---|---|
+| Admission (CP-0) | Run, attempt, bindings, the whole budget reserved, audit event | |
+| Dispatch (CP-1) | The intent, with the name that the container will have | The container is created |
+| Work done (CP-2) | Digest of the candidate, use of the budget, cleanup confirmed | Verification may start; it has its own dispatch step |
+| Verified (CP-3) | Digest of the observations, result per obligation, use, cleanup confirmed | Approval may be asked for |
+| Accepted (CP-4) | Approval, all bindings, policy, budget and cleanup checked again, `accepted` | The caller is told |
+| Cancelled, revoked, exhausted | `stopping`; from now on acceptance fails, because it expects another state | The container is stopped, then the terminal state is written |
+
+Whichever is committed first wins. After an unclear error the core reads the row back and never
+simply repeats the write.
+
+## Files
+
+- **Write:** temporary file in the run's directory, `fsync`, rename to the final name, `fsync` the
+  directory, then commit the row with the digest. A row never points to a file that isn't complete.
+- **Read:** check the digest every time. Missing or different content is `[ARTIFACT_IDENTITY_MISMATCH]`
+  and can't support a decision.
+- **Expire:** commit "expired", delete the files, `fsync` the directory, commit "deleted".
+- **Start:** with the lock held and before any run: check the database, stop left-over containers, end
+  interrupted runs, delete files without a row, finish begun deletions.
+
+## Failures
+
+| Event | Behavior |
 |---|---|
-| Identity and ordering | Trusted coordinator binds `(tenant, project, run, attempt, transition-id)` plus operation digest and expected state/version. A successful conditional transition increments the authoritative per-attempt version; cancellation/revocation/exhaustion and acceptance compete in this same order. Wall timestamps are descriptive, not the tie-breaker. Same ID/different digest is rejected; stale versions require readback, not overwrite. |
-| CP-0 / CP-1 | Admission state, attributable audit, cumulative run-budget reservation and checkpoint commit atomically before dispatch. Persist dispatch intent before allocation, credential use or launch. An intent is not evidence that an effect happened. |
-| CP-2 / CP-3 | Freeze scoped artifacts and verify their digests/durability before committing references. Commit state/version, linked audit event, observed budget disposition and checkpoint as one unit. Require current policy and confirmed relevant cleanup; staged/orphan bytes never imply completed verification or acceptance. |
-| CP-4 acceptance | Recheck current scope, policy/retention, fresh bound approval, complete same-binding evidence, budget and cleanup inside the authoritative ordering boundary. State `accepted`, its audit link, final budget disposition and CP-4 become visible atomically, or none do. No partial record is an acceptance receipt. |
-| Cancellation / revocation / exhaustion | If ordered first, commit `stopping` and prohibit acceptance/dispatch; reconcile effects, revoke and clean up before a terminal `cancelled`/`blocked` disposition. If CP-4 committed first, read back `accepted`; never reopen or relabel that terminal attempt. Withdrawal still removes future authority and affected live-content access. |
-| Lost acknowledgement / partial writes | Outcome is unknown until the same transition ID, digest, version and complete linked record are reconciled. One complete committed transition is read back once; absent/uncommitted work conveys no success. Contradictory partial records, unknown effects/accounting or missing blobs block recovery; do not blind-append, re-dispatch or release/reset reservations. |
-| Outage / trusted head | Required-store failure denies dispatch and acceptance, never emergency containment, revocation or termination. Recovery records only observable gaps. A hash chain alone cannot establish freshness: restore requires an independently trusted authenticated head/checkpoint and current deletion-state authority, available without run-serving outbound traffic in offline mode. Missing head blocks recovery/acceptance; do not claim rollback protection from an old valid prefix. Mechanism and coverage remain MISSING. |
+| Disk full, or any error while writing | `ROLLBACK`, no new container and no acceptance: `[AUDIT_UNAVAILABLE]`. Stopping containers never waits for the disk. SQLite may already have rolled back by itself, so nothing is written until the state has been read back. |
+| Crash of the core or the machine | SQLite rolls back at the next start. Nobody touches the `-journal` file. An interrupted run ends as `blocked`; if its use is unknown, its whole reservation stays charged. |
+| Database damaged (`integrity_check`, `foreign_key_check` or `SQLITE_CORRUPT`) | `[RECOVERY_BLOCKED]`. The core doesn't repair and doesn't start with an empty database by itself. |
+| Disk lost | The history is lost. Nothing brings it back, because there are no backups. |
 
-Every read/write/list/cache/export/delete/restore rechecks trusted tenant **and project** authorization, current policy and deletion state. Equal hashes, database file permissions, a historical approval or a parsed declaration grant no authority. Terminal outcomes remain immutable; retries require a separately authorized attempt within remaining cumulative budget and fresh verification/credential authorization.
+**Settings:** `journal_mode=DELETE`, `synchronous=EXTRA`, `foreign_keys=ON`, `STRICT` tables. With
+`FULL` instead of `EXTRA`, the last transaction can be lost after a power failure
+([source](https://www.sqlite.org/pragma.html#pragma_synchronous)). No WAL: one process gains nothing
+from it.
 
-## Retention decision table — concrete PROPOSED values, APPROVAL MISSING
+## What the audit proves
 
-All numbers below are **DRAFT owner-review proposals**, not legal/compliance defaults, approved retention policy, production configuration or measured UD-5 runtime budgets. No production activation follows from this document. A policy revision and named operations/security approvals for every applicable class are required before persistence or dependent launch; otherwise `[RETENTION_UNCONFIGURED]`. Do not implement a custom retention engine from this table.
-
-**Clock convention:** `created` is first trusted ingestion/creation, `terminal` is the originating run's terminal transition, `last use` is an authorized use. At creation assign the absolute cap; reaching it expires content even if the run is nonterminal (dependent work then blocks). Expiry `E` is the earliest applicable row deadline, current-policy narrowing, project deletion or approval-withdrawal restriction. Access ceases at `E`; erase managed active bytes by `E + 24 hours` and record failure explicitly. Copies, access, retries, exports and restores never restart the original class clock or extend its cap. Backup rules below bound residual copies separately.
-
-Responsibilities are proposed functions, **not named/approved owners**: **P** = trusted project-storage owner (scope, deletion/tombstone); **C** = coordinator/audit owner (state, metadata and verification availability); **O** = operations backup owner (copy inventory, expiry, quarantine and restore checks); **X** = export authorizer (recipient terms and receipts). Operations/security must approve the policy; only authenticated authorized deletion actors or approved expiry policy may request deletion. Workers cannot author trusted deletion/audit records.
-
-| Data class | PROPOSED duration / trigger / absolute cap | Deletion, tombstone, retained-copy and verification responsibility | Approval |
-|---|---|---|---|
-| Inputs and private workspaces | 7 days after terminal; cap 30 days from created. | P deletes snapshots/workspaces; C keeps only authorized unavailable-content references. O filters backup copies before restore; expired inputs cannot support new acceptance. | APPROVAL MISSING |
-| Candidates, patches, produced artifacts | 30 days after terminal; cap 90 days from created. | P deletes payload/patches and invalidates references; C records digest/reference as unavailable, not retrievable evidence. O applies backup limits; new verification needs present, authorized artifacts. | APPROVAL MISSING |
-| Private dependency/build caches | 7 days after last use; cap 30 days from created. | P evicts blobs and lookup/provenance entries; no cross-project private reuse, including same tenant/equal hash. C rejects expired cache identity. O excludes caches from backup; admitted immutable public toolchains/catalogs are a separate reviewed exception, never project-derived. | APPROVAL MISSING |
-| Retrieval examples and indexes | 7 days from created, including derived indexes (no refresh extension). | P removes source/example plus index/vector/derived lookup entries and invalidates retrieval; O excludes these from backup. C verifies no expired or other-project retrieval is used. | APPROVAL MISSING |
-| Prompts/responses and safe diagnostics | Permitted prompt/response content: 24 hours from created; bounded sanitized diagnostics: 7 days from created. | P deletes permitted payload; C allows only explicitly approved, bounded sanitized diagnostic fields and verifies synthetic leak rejection. No credential values or raw untrusted diagnostics are retained, backed up or exported; no claim of universal secret detection. O excludes these payloads from backup. | APPROVAL MISSING |
-| Verification observations/reports | 30 days after verification completion; cap 90 days from created. | C/P delete observations/reports and retain only authorized tombstone/link metadata. O filters backups; historical acceptance may be read back as historical, but expired evidence is unavailable and cannot be reused or claimed freshly verified. | APPROVAL MISSING |
-| Audit/approvals/checkpoints/budget metadata | 90 days after terminal; cap 180 days from created. Minimal deletion ledger/tombstones: 180 days from deletion becoming effective. | C retains only scoped attributable metadata, never payload/credentials; purges at deadline and does not reset budgets on recovery. O maintains the independently current deletion ledger outside historical snapshots. If history/head/accounting expires or is missing, block recovery, not fabricate it. | APPROVAL MISSING |
-| Exports and recipient limitations | Managed export bytes/link: 24 hours from created, no later than source expiry. PROPOSED recipient deletion deadline: 7 days from receipt, no later than source expiry. | X requires explicit class/destination/purpose/recipient terms and deletion receipt; P revokes managed links at E. No automatic export authorization or offline transmission. Recipient recall/erasure is not guaranteed: report outstanding receipts/copies; incompatible recipient terms deny export. O excludes managed exports from backup. | APPROVAL MISSING |
-| Backups/replicas/journals/temporary/quarantine copies | Consistent backup snapshots: 35 days from snapshot creation, no refresh of old content. Replicas/journals: source deadline, active purge by E + 24 hours. Temporary staging: 24 hours from created. Restore quarantine: 7 days from creation, no later than original snapshot expiry. | O inventories all copies, restricts them to recovery operators (no application/worker/model access), expires backup bytes by snapshot + 35 days and quarantine by its deadline. P/C apply the current deletion ledger, original expiry, scope, head/integrity/accounting before any promotion. No backup includes a class excluded above or content already expired/deleted at snapshot creation. | APPROVAL MISSING |
-
-### Withdrawal, deletion, holds and restore review rules
-
-- **Approval withdrawal:** immediately revoke future operation/acceptance authority and affected content access; stop affected active work without waiting for audit availability. As proposed, affected content enters expiry/purge at withdrawal under the E + 24-hour rule; minimal scoped audit/deletion metadata follows its separate row. An already accepted attempt remains historically accepted, not usable as new authorization. Project deletion invalidates all project-content access immediately, including cache/index/export links; only explicitly authorized deletion/retention administration can see minimal retained metadata.
-- **Maximum retention and holds:** no longest-row-wins policy. Derived data uses its own deadline **and** source restrictions; source deletion invalidates derived access. A hold is possible only through a separately approved, explicitly authorized control naming scope/classes, reason, approver, finite expiry and restricted custodians, with a recorded superseding deletion schedule. A hold grants no worker/application access and is not created by this draft, a backup, an active run or missing policy. Hold support/approval is MISSING; do not silently extend retention.
-- **Retained copies:** immediate logical invalidation is not physical erasure. A deleted object in an older backup remains restricted until at most snapshot + 35 days; receipts report class, copy inventory, expiry and physical-erasure limitations, including storage remnants and external recipients. A missed purge deadline is a failure/incident, not permission to retain indefinitely or claim erasure.
-- **Restore:** restore only into inaccessible quarantine. Apply an independently current deletion ledger and policy revision, original class clocks, scope and authenticated-head checks **before** any exposure. Never replace that ledger with the snapshot's historical ledger. The proposed 180-day ledger window exceeds the 35-day operator-backup window; after ledger expiry, unknown or out-of-window snapshots remain denied, not assumed undeleted. Restores missing current restrictions stay inaccessible and expire under quarantine limits. No resurrection of previously deleted bytes or acceptance based on expired evidence.
-
-Use a consistent approved backup mechanism, not an unqualified copy of live database files. SQLite `secure_delete` is not whole-system/backup erasure evidence. [Backup API](https://www.sqlite.org/backup.html), [secure deletion limits](https://www.sqlite.org/pragma.html#pragma_secure_delete).
+Each run has its own chain of events, each with the hash of the one before. The row of the run holds
+their number and the last hash. This finds missing, changed or cut-off events within a run (REQ-009.4).
+It doesn't find an older copy of the whole database, or a rewrite by somebody who controls the host.
+Workers can't reach the store at all.
 
 ## Closure
-[`../qualification/restore-cases.md`](../qualification/restore-cases.md) is NOT RUN. Need backend/profile/version selection and approval, durability/tamper scope, approval of every proposed per-class policy (or explicit revisions), tested transaction/restore/ordering/enforcement reports, independently current deletion-state/head authority, compatibility owner, approver identities and bound decision revision/hash. Those approvals and runtime evidence remain MISSING; **UD-4 OPEN; TASK-004 / task 1.4 incomplete**.
+
+The gate closes when a throwaway prototype has passed all [cases](../qualification/restore-cases.md)
+and the owner has accepted the report. The Rust code has to pass them again in TASK-014, TASK-016 and
+TASK-017.
+
+**Not part of this gate:** a release needs tested restore procedures (REQ-009.9). Without backups that
+criterion can't be met, so it stays MISSING and blocks TASK-021 and every release until the owner
+decides about backups.
+
+Superseded: the [draft](https://github.com/VincentChuWaiChow/CloudDialect/blob/460f317735aadec4dad9e5922ba094c0b6c20ce2/.kiro/specs/execution-isolation/decisions/UD-4-persistence.md)
+with nine retention classes, backups and a separate deletion ledger.
