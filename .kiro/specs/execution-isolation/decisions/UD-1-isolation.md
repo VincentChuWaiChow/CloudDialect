@@ -1,6 +1,6 @@
 # UD-1 — isolation and verifier observation
 
-Status: **OPEN — owner decision and native evidence MISSING**. TASK-001, 2026-10-22. Security/operations approvers not supplied. REQ-001/002/003/005/008; DES-001/002/008.
+Status: **OPEN — the owner [chose Docker with gVisor](README.md) on 2026-12-28, not Firecracker. Native evidence MISSING**. TASK-001, 2026-10-22. Security/operations approvers not supplied. REQ-001/002/003/005/008; DES-001/002/008.
 
 ## Comparison and proposed initial scope
 | Candidate | Benefit | Cost / limitation |

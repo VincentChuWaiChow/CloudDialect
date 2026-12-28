@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Conditional, decision-gated plan.** Strategy: risk-first decisions and upstream compatibility, then foundation-first independent modules, then integrated qualification. Checked supporting deliverables below record completed preparation or separately authorized Spec 1 work, not completion of their numbered task or approval of a gate. UD-1 through UD-5 and BG-01 must close with owner-approved evidence before implementation task 1.7 or any runtime work starts.
+**Conditional, decision-gated plan.** Strategy: risk-first decisions and upstream compatibility, then foundation-first independent modules, then integrated qualification. Checked supporting deliverables below record completed preparation or separately authorized Spec 1 work, not completion of their numbered task or approval of a gate. The owner [made](decisions/README.md) the five UD decisions on 2026-12-28. UD-1 through UD-5 and BG-01 must still close with owner-approved evidence before implementation task 1.7 or any runtime work starts.
 
 Proposed implementation home: `crates/clouddialect-execution/` (abbreviated `EXEC/` below); it is not present today and this plan does not create it. Spec 1 owns `clouddialect-contracts`; its corrections are upstream prerequisites under separate approval, not permission to implement Spec 1 in these tasks. Paths and module interfaces are conditional on approved decision records; re-gate affected design/tasks if they change.
 

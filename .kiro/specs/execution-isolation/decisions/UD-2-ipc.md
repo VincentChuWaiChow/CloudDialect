@@ -1,6 +1,6 @@
 # UD-2 — bounded worker IPC proposal
 
-Status: **OPEN — OFFLINE DRAFT, not an approved wire contract**. Prepared 2026-10-22; detailed 2026-10-30 for TASK-002. Owners: core/worker owners, identities and approvals not supplied. REQ-001/003/006/010; DES-001/006/010.
+Status: **OPEN — the owner [chose a shorter protocol](README.md) on 2026-12-28. Test evidence MISSING**. Prepared 2026-10-22; detailed 2026-10-30 for TASK-002. Owners: core/worker owners, identities and approvals not supplied. REQ-001/003/006/010; DES-001/006/010.
 
 ## Facts and alternatives
 Context7 resolved then queried `/websites/jsonrpc` (primary specification coverage, rather than a language-specific implementation). JSON-RPC 2.0 defines messages, correlation and standard errors, but is transport agnostic. It does not provide this application's framing, worker authentication, cancellation, backpressure or acceptance authority. [Primary specification](https://www.jsonrpc.org/specification), fetched 2026-10-22; response/error semantics refreshed through Context7 resolve/query on 2026-10-30.

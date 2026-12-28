@@ -1,6 +1,6 @@
 # UD-5 — finite resource measurement proposal
 
-Status: **OPEN — no measurements or approved values**. TASK-005, 2026-10-22. Core/operations approvers not supplied. REQ-001/003/010; DES-003/001/010.
+Status: **OPEN — the owner [set limits for the first tests](README.md) on 2026-12-28. Measurements MISSING**. TASK-005, 2026-10-22. Core/operations approvers not supplied. REQ-001/003/010; DES-003/001/010.
 
 ## Proposed accounting semantics — not an activated profile
 | Resource | Unit / accounting proposal |

@@ -1,6 +1,6 @@
 # Isolation qualification plan — TASK-001
 
-Status: **NOT RUN** for native qualification. No disposable environment authorized. T-01/T-04; AC-05/06/08 planning only. The limited metadata and Docker preflights below are not ISO-case passes.
+Status: **NOT RUN** for native qualification. This plan is for Firecracker; since 2026-12-28 the [decision](../decisions/README.md) is Docker with gVisor. No disposable environment authorized. T-01/T-04; AC-05/06/08 planning only. The limited metadata and Docker preflights below are not ISO-case passes.
 
 ## Environment admission
 Owner must identify disposable host/VM/runner, permitted actions, finite test ceilings and emergency cleanup, trusted control-plane/image/runtime identities, synthetic tenant/project resources, forbidden-file/credential/network sentinels, independent observers and compatibility owner. No repository session or agent sandbox is assumed approved. Never probe actual host credentials, metadata or production endpoints; emulate forbidden targets inside disposable test infrastructure.

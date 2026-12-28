@@ -1,6 +1,6 @@
 # UD-4 — persistence, ordering and retention proposal
 
-Status: **OPEN — OFFLINE DRAFT; backend selection, retention approval and restore evidence MISSING**. TASK-004, original 2026-10-22; draft expanded 2026-10-30. Operations/security approvers not supplied. REQ-007/009/010; DES-007/009/010. Durability, restore and enforcement qualification: **NOT RUN**; task 1.4 remains incomplete.
+Status: **OPEN — the owner [chose SQLite and two retention periods](README.md) on 2026-12-28. Test evidence MISSING**. TASK-004, original 2026-10-22; draft expanded 2026-10-30. Operations/security approvers not supplied. REQ-007/009/010; DES-007/009/010. Durability, restore and enforcement qualification: **NOT RUN**; task 1.4 remains incomplete.
 
 ## Alternatives and smallest proposal
 | Option | Benefit | Limitation |

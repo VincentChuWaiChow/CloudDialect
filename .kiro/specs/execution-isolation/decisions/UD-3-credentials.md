@@ -1,6 +1,6 @@
 # UD-3 — scoped credential-use proposal
 
-Status: **OPEN — no delivery mechanism/provider approved or tested**. TASK-003, 2026-10-22. Security/operations approvers not supplied. REQ-004/005/006/010; DES-005/006/010.
+Status: **OPEN — the owner [chose no credentials for workers](README.md) on 2026-12-28. Test evidence MISSING**. TASK-003, 2026-10-22. Security/operations approvers not supplied. REQ-004/005/006/010; DES-005/006/010.
 
 ## Comparison
 | Option | Benefit | Exfiltration/revocation limitation |
