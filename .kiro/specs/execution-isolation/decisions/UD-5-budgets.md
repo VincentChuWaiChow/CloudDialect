@@ -13,11 +13,11 @@ refuses to run anything until measured limits are approved (REQ-003.1).
 | CPU time | 20 s, **proposed, not approved** | The same, added up over the whole run | Core reads the counter and stops the run | `cpu.stat`, `usage_usec` |
 | Memory | 1 GiB, no swap | The same, plus files in the workspace, which is a tmpfs | Kernel, `memory.max` and `memory.swap.max` | `memory.peak`, `memory.events` |
 | Host tasks | 256 | Host threads and processes in the run's cgroup, gVisor's own included | Kernel, `pids.max` | `pids.peak`, `pids.events` |
-| Wall clock | 30 s | From the first `docker create` of the run to the last end of a container | Core's monotonic clock | Core |
+| Wall clock | 30 s | From the first `docker create` of the run to the last end of a container or validator | Core's monotonic clock | Core |
 | Workspace | 64 MiB | Bytes in the tmpfs at `/tmp`, the only writable place | Size of the tmpfs | Fill test |
 | Output | 1 MiB | Every byte of stdout and stderr together, counted before anything is cut or dropped | Core counts and stops the run | Core |
 | Attempts | 1 | Admitted attempts of the run | Core, in the database | Database |
-| Cleanup | 15 s | From the order to kill until the cgroup is gone and the container removed | Core's monotonic clock | Core |
+| Cleanup | 15 s | From the order to kill until the container is removed and the cgroup empty | Core's monotonic clock | Core |
 
 ## Accounting
 
@@ -31,8 +31,12 @@ refuses to run anything until measured limits are approved (REQ-003.1).
   All limits sit on the run's cgroup, and its counters survive the containers.
 - **Validating counts too.** Spec 1's validator can need gigabytes for a small hostile document
   ([known limits](../../../../docs/compatibility-policy.md#documents-from-outside)). So the core never
-  runs it on a worker's documents in its own process, but in a child process inside the run's cgroup.
-  If that is killed, the document counts as rejected.
+  runs it on documents from outside in its own process, but in a child process below the run's cgroup. The
+  child gets a systemd scope of its own there, because a slice holds no processes, and enters it before
+  it reads the document.
+  If that is killed, the document counts as rejected. At admission there is no run yet; then the child
+  gets a slice of its own with the same ceilings.
+- **One run at a time.** All ceilings are per run, so version 1 never executes two runs at once.
 - **Not in the run's cgroup:** Docker, its shim and the core, which carry the output. The output limit
   bounds that work; the experiment reports it separately.
 - **Input and results on disk** aren't part of the workspace. A result can't be larger than the
@@ -56,14 +60,19 @@ It runs in the experiment for [UD-1](../qualification/isolation-plan.md) and fil
   workload on each of three different runners; fewer are reported as too few, not filled up.
 - Units: microseconds of CPU, nanoseconds of the monotonic clock, bytes, host tasks.
 - Kernel limits (memory, tasks, CPU speed) pass if no sample shows more than the limit and the
-  event counters show that the limit was hit.
+  event counters show that the limit was hit. The kernel itself promises a little less for two of
+  them, so memory may be 1 % above, and CPU speed is judged by the 100 ms periods that a window
+  touches, plus 1 ms per CPU ([memory.max](https://docs.kernel.org/admin-guide/cgroup-v2.html),
+  [bandwidth](https://docs.kernel.org/scheduler/sched-bwc.html)).
 - Limits enforced by the core (CPU time, wall clock, output) will be overshot. Report the time
-  between crossing and the order to kill, and the amount used beyond the limit. They pass if every
-  attempt was stopped and cleaned up within 15 s.
-- A missing counter or a sample that is too coarse makes the result invalid, never zero.
+  between crossing and the order to kill, and the amount used beyond the limit. They pass if the
+  order to kill came within 500 ms of crossing and the cleanup was finished 15 s after the order. The
+  core reads the counters at least every 100 ms.
+- The 1 %, 500 ms and 100 ms are **proposed**, like the CPU time.
+- A missing counter, or samples more than 100 ms apart, makes the result invalid, never zero.
 
 ## Closure
 
-The owner approves the CPU time now, for the experiment. The gate closes when the measurements exist
-and the owner has approved real limits with a stated margin above the W1 maximum. A different
-supported host needs its own measurement.
+The owner approves the CPU time and the tolerances now, for the experiment. The gate closes when the
+measurements exist and the owner has approved real limits with a stated margin above the W1 maximum. A
+different supported host needs its own measurement.

@@ -8,11 +8,11 @@ for that there is only SQLite's documentation and the honesty of the disk.
 
 | Case | What happens | Expected |
 |---|---|---|
-| STORE-01 | A run goes through all steps | Every step is there once; the chain is valid; `accepted` can be read back |
+| STORE-01 | A run goes through all steps | Every step is there once; the chain is valid; `accepted` can be read back; SQLite reports the settings of UD-4 |
 | STORE-02 | Kill the process before, during and after every transaction and every file operation of UD-4 | Each step is there completely or not at all; no `accepted` without its approval and audit event |
-| STORE-03 | Kill it between creating the container and CP-2 | The next start stops the container by its name; the run is `blocked` and its whole reservation charged |
+| STORE-03 | Kill it right after CP-0, between creating the container and CP-2, and in `stopping` | The next start stops a container by its name; the run is `blocked`, and if a container may have run, its whole reservation is charged with `[ACCOUNTING_UNKNOWN]` |
 | STORE-04 | Cancel, revoke or exhaust just before acceptance, and just after | The first commit wins; the other one finds a different state |
-| STORE-05 | Remove or change an event, remove the last one, change the number in the run's row | Found; the run can't support a decision |
+| STORE-05 | Remove or change an event, remove the last one, change the number, state, budget or approval in the run's rows | Found; the run can't support a decision |
 | STORE-06 | Replace the whole database by an older one | **Not found.** The case documents the limit |
 | STORE-07 | Disk full in every step, also with a statement after SQLite's own rollback | Nothing half written, no new container; stopping still works |
 | STORE-08 | A marker in the worker's stdout, stderr, `error.message` and in a file name | The marker isn't in the database, the audit or a log; a candidate containing it is only in its run's directory |
@@ -20,11 +20,12 @@ for that there is only SQLite's documentation and the honesty of the disk.
 | STORE-10 | Equal content in two projects; one expires | Two files; the other one stays |
 | STORE-11 | Clock at 30 and 180 days, just before and after; program off during the deadline | Access refused from the deadline on; files and rows gone after the next start |
 | STORE-12 | Kill it between "expired", deletion and "deleted" | The next start finishes the deletion |
-| STORE-13 | Files without a row; a row whose file is missing or changed | Deleted; reported as an integrity error |
+| STORE-13 | Files without a row, at the start and while the program runs; a row whose file is missing or changed | Deleted by the start or the daily pass; `[EVIDENCE_IDENTITY_MISMATCH]` |
 | STORE-14 | Store a kind of data that isn't in UD-4's table | `[RETENTION_UNCONFIGURED]` |
 | STORE-15 | Start a second coordinator | It stops at once and changes nothing |
 | STORE-16 | Damaged database, and a hot journal | `[RECOVERY_BLOCKED]` without a repair; the journal is rolled back |
 | STORE-17 | A run waits for approval for 30 days | It ends as `blocked` |
-| STORE-18 | Two reservations at once for the last part of a budget; restart in between | Only one succeeds, and the restart gives nothing back |
+| STORE-18 | The same run is admitted twice at the same time; restart in between | Only one reservation exists, and the restart gives nothing back |
+| STORE-19 | A user deletes a project's data before the deadline, also during a run | The run is cancelled first; files gone and access refused at once; the answer names the audit metadata that stays, who may read it, and until when |
 
-Restoring from a backup isn't tested, because there are no backups. REQ-009.9 stays MISSING.
+Restoring from a backup isn't tested, because there are no backups. REQ-007.9 and REQ-009.9 stay MISSING.

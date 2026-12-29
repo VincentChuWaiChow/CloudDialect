@@ -38,7 +38,7 @@ At commit `460f317735aadec4dad9e5922ba094c0b6c20ce2`; digests are in
 | | Open point | Who |
 |---|---|---|
 | 1 | **A circle.** Fixture 3.2.46 needs a real project store. That store is TASK-014, which waits for this gate. Proposal: check it in TASK-014, as ruling D1 did for the projection of results. The criterion stays and just moves. | Owner decides |
-| 2 | 3.2.41 with the network off. It can run inside the [isolation experiment](../qualification/isolation-plan.md). | Owner approves the run |
+| 2 | 3.2.41 with the network off. It runs inside the [isolation experiment](../qualification/isolation-plan.md). | Owner approves the run |
 | 3 | Requirement 11.3 of Spec 1 (operations that a manifest doesn't cover) waits for BG-02, a gate of Spec 3. Proposal: it isn't part of BG-01, because Spec 2 doesn't use it. | Owner decides |
 | 4 | Validation can need gigabytes for a small hostile document. Spec 2 contains that with a [limited process](UD-5-budgets.md#accounting); LIM-08 has to prove it. Repairing Spec 1 as well is an older open decision. | LIM-08; owner |
 | 5 | The license scan rejected 20 dependencies in October and wasn't repeated in December, because the tool isn't installed here. | Owner reviews |

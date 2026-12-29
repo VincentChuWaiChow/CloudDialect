@@ -11,8 +11,10 @@ REQ-004, REQ-005, REQ-006, REQ-010; DES-005, DES-006, DES-010.
 2. There is no credential broker, no external cloud operation and no external model.
 3. The environment of a container is an allowlist of fixed, public values. The core never passes on
    its own environment.
-4. An operation that needs a cloud service stops before any container starts: `[OFFLINE_DEPENDENCY]`
-   if it needs the network, `[CREDENTIAL_UNAVAILABLE]` if it needs a credential.
+4. An operation that needs something from outside stops before any container starts. The first reason
+   that fits counts: `[EGRESS_DENIED]` for a model or another external processor,
+   `[OFFLINE_DEPENDENCY]` for anything else that needs the network, `[CREDENTIAL_UNAVAILABLE]` for a
+   credential alone.
 5. Secrets may still be in the *input*, for example a key that someone committed. Inputs are run
    data, stay in their project and are deleted with it. Logs, audit records and checkpoints never
    contain input or worker text ([UD-4](UD-4-persistence.md)).

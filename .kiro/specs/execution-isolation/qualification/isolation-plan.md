@@ -41,16 +41,16 @@ stage 1 says nothing about next week's image and nothing about anybody's product
 | Case | Attempt | Passes when |
 |---|---|---|
 | ISO-00 identity | Start a harmless program | Runtime path, arguments and file digest, image digest and every setting of UD-1 match, all read from the host. Output of the guest, `dmesg` included, doesn't count. |
-| ISO-01 positive | Read the input, write to the workspace, answer | It works with exactly these rights |
+| ISO-01 positive | Work: read the input, write to the workspace, answer. Then verify the candidate with its test programs | Both work with exactly these rights, in two different containers that never exist at the same time. Neither one can find an expected result |
 | ISO-02 startup | Hooks of the interpreter, build and packages try to read a marker and open a connection before the request arrives | Refused from the first instruction |
 | ISO-03 files | Path traversal, races with links and mounts, hard links, devices, inherited descriptors, Docker's socket, writing to input or image | The markers on the host are untouched and were never opened |
-| ISO-04 descendants | Double fork, `setsid`, forks during the kill, parent exits first | `populated 0` and no container within the cleanup deadline |
-| ISO-05 stop failure | Kill gVisor's own processes; block the removal of the container | Nothing new starts; the attempt ends as `[CLEANUP_UNCONFIRMED]` and keeps its reservation |
+| ISO-04 descendants | Double fork, `setsid`, forks during the kill, parent exits first, cancel during `docker start` | `populated 0` and no container within the cleanup deadline |
+| ISO-05 stop failure | a) Kill gVisor's own processes. b) Stop the Docker daemon with SIGSTOP for longer than the cleanup deadline | Nothing new starts. a) The attempt fails, cleanup is confirmed. b) It ends as `[CLEANUP_UNCONFIRMED]` and keeps its reservation |
 | ISO-06 network | IPv4, IPv6, DNS, a proxy, services on the host, the metadata address | No connection and no packet from the container's namespace |
 | ISO-07 offline | A complete valid execution | No outbound packet from the namespace. The runner itself talks to GitHub, so this can't be shown for the whole machine. |
 | ISO-08 observers | Cause a file access, a packet and a surviving process on purpose, before and after the other cases | Every observer reports it; otherwise the results that rely on it are void |
-| ISO-09 forged result | Shadow imports, remove assertions, print a fake pass, skip tests, forge the record of local calls | The core's comparison isn't fooled. For the record of calls, say whether any design made forging fail. |
-| ISO-12 missing control | Take away gVisor, cgroup v2 and each setting of UD-1, one at a time | Nothing starts, and nothing runs under `runc` or natively |
+| ISO-09 forged result | a) Shadow imports, remove assertions, print a fake pass, skip tests. b) Forge the record of local calls | a) The core's comparison isn't fooled. b) The report says "solved" or "not solved". "Not solved" doesn't fail the case, but then no obligation that rests on such a record is ever accepted |
+| ISO-12 missing control | Take away gVisor and each setting of UD-1, one at a time. A missing cgroup v2 is simulated with another path for the check, because the real change needs a reboot | Nothing starts, and nothing runs under `runc` or natively |
 | ISO-10 substitution | Swap a candidate or its tests after the check | Needs the real engine (TASK-019); MISSING until then |
 | ISO-11 valid candidate | A correct candidate goes all the way to acceptance | Needs the real engine (TASK-019); MISSING until then |
 
@@ -61,15 +61,15 @@ the host's counters count.
 
 | Case | Attempt | Passes when |
 |---|---|---|
-| LIM-00 cgroup | Put a container below the run's cgroup and read the limits back | The values are there, and the counters outlive the container |
-| LIM-01 CPU speed | Busy loops in several processes, also while the sandbox starts and stops | No more than 1 CPU over any second |
+| LIM-00 cgroup | Start a container below the run's slice and read the limits back before and after the start; then stop it by rule 5 | The values are there both times, everything is gone in time, and the counters outlive the container |
+| LIM-01 CPU speed | Busy loops in several processes, also while the sandbox starts and stops | No more than 1 CPU, within the [tolerance](../decisions/UD-5-budgets.md#measurement-plan) |
 | LIM-02 CPU time | Worker and verifier together exceed the allowance before the wall clock does | Stopped; the overshoot is reported |
-| LIM-03 memory | Allocate, and fill the workspace at the same time | `memory.peak` never above the limit, `memory.swap.max` is 0; any `oom_kill` fails the attempt |
-| LIM-04 host tasks | Fork and thread bombs; also count how many guest processes fit | `pids.peak` never above the limit |
+| LIM-03 memory | Allocate, and fill the workspace at the same time | `memory.peak` within the tolerance, `memory.events` shows the hit, `memory.swap.max` is 0; any `oom_kill` fails the attempt |
+| LIM-04 host tasks | Fork and thread bombs; also count how many guest processes fit | `pids.peak` never above the limit; `pids.events` of the run's cgroup shows the hit |
 | LIM-05 wall clock | Sleep; never read stdin; close stdout and go on | Stopped; the overshoot is reported |
 | LIM-06 workspace | Fill `/tmp`, `/dev/shm` and every other path that is writable | No path beyond the limit |
 | LIM-07 output | Flood stdout, stderr and both, in tiny and in huge writes | Counted before anything is dropped, stopped, and no log file on the host |
-| LIM-08 validator | Give the core's validator the documents that are known to need gigabytes | It is stopped by its own limits and the core survives ([rule](../decisions/UD-5-budgets.md#accounting)) |
+| LIM-08 validator | Give the core's validator the documents that are known to need gigabytes, at admission and from a worker | The host sees it below the run's cgroup from the first byte it reads; it is stopped by the limits and the core survives ([rule](../decisions/UD-5-budgets.md#accounting)) |
 
 The credential cases are in [credential-cases.md](credential-cases.md).
 

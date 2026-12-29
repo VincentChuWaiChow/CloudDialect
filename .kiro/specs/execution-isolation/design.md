@@ -71,7 +71,7 @@ flowchart TB
 
 Arrows denote logical calls/data dependencies, not unrestricted worker access. Every worker artifact is quarantined until identity, scope, size, structural and semantic checks pass. Acceptance-control assets live outside every candidate-writable domain; candidate-linked tests are still untrusted execution.
 
-One control-plane coordinator owns the authoritative run ordering. Concurrency is allowed only with distinct attempts and reserved shared-run budgets. No worker/model can self-issue a capability, choose an acceptance rule, submit a trusted approval, or write a successful terminal record. A cached artifact may be reusable data; it is never implicitly fresh verification.
+One control-plane coordinator owns the authoritative run ordering. Version 1 executes one run at a time ([UD-5](decisions/UD-5-budgets.md#accounting)). No worker/model can self-issue a capability, choose an acceptance rule, submit a trusted approval, or write a successful terminal record. A cached artifact may be reusable data; it is never implicitly fresh verification.
 
 ## Components and Interfaces
 
@@ -85,7 +85,7 @@ Responsibilities (4): bind admitted execution context; send one request and read
 
 Interface:
 ```rust
-fn launch(ctx: AdmittedContext, input: InputSnapshot) -> Result<WorkerHandle, ExecError>;
+fn launch(ctx: AdmittedContext, input: InputSnapshot, verify: Option<VerificationBinding>) -> Result<WorkerHandle, ExecError>;
 fn collect(worker: &WorkerHandle) -> Result<UntrustedOutput, ExecError>;
 fn stop(worker: &WorkerHandle, reason: StopReason) -> Result<CleanupReceipt, ExecError>;
 ```
@@ -198,7 +198,7 @@ fn evaluate(binding: &VerificationBinding, observations: AuthenticatedObservatio
 fn propose_acceptance(binding: &VerificationBinding, result: &BehavioralResult, approval: ApprovalReceipt) -> Result<AcceptanceIntent, ExecError>;
 ```
 
-Depends on contracts, isolated execution, trusted test/oracle selection, source-authenticated observations, ProjectStore and RecoveryCoordinator's final commit gate. `AuthenticatedObservations` is not created by parsing worker JSON marked “trusted.” Qualification must attack runner import shadowing, forged result files, logs and disabled instrumentation. How far an observation can be trusted is an [open risk of UD-1](decisions/UD-1-isolation.md#open-risks); while forged evidence can't be told apart, this component stays blocked.
+Depends on contracts, isolated execution, trusted test/oracle selection, source-authenticated observations, ProjectStore and RecoveryCoordinator's final commit gate. `AuthenticatedObservations` is not created by parsing worker JSON marked “trusted.” Qualification must attack runner import shadowing, forged result files, logs and disabled instrumentation. How far an observation can be trusted is an [open risk of UD-1](decisions/UD-1-isolation.md#open-risks); while forged evidence can't be told apart, no obligation that rests on it is accepted.
 
 BehavioralResult is the upstream type, with fields/outcomes deliberately unspecified here pending BG-01. `Deferred`/`EvidenceComplete` never authorize acceptance. Missing/unknown/failed/skipped/stale obligations map to `BlockingGap` or the agreed upstream error mapping. No conversion from structural/semantic success to behavioral pass. Acceptance requires complete current evidence, fresh approval, matching hashes, cleanup confirmation, valid policy/accounting and durable commit. Positive-control acceptance tests accompany all negative suites.
 
@@ -329,7 +329,7 @@ sequenceDiagram
     alt unknown effects, accounting, integrity or cleanup
       R-->>E: terminal blocker; preserve reservations/quarantine
     else recoverable and explicitly authorized
-      R->>R: new attempt or validated checkpoint continuation
+      R->>R: continue a run that waits for approval; end every other one
       R-->>E: remaining-budget, current-policy disposition
     end
   end
@@ -358,7 +358,7 @@ Quarantine is a resource disposition independent of terminal attempt state: a bl
 | CP-3 verification completion | Protected binding, independently attributable results, all obligation dispositions, verifier cleanup | Before: no verification success. After: evidence may be considered only for the same attempt/binding under current policy. |
 | CP-4 acceptance commit | Fresh approval, complete matching evidence, valid policy/budget, confirmed cleanup, authoritative durable terminal record | Intent alone is not success. On timeout/crash, read/reconcile authoritative record; inability to decide blocks, never blindly replays. |
 
-Inject failures on both sides of every checkpoint and during allocation, audit write, file operations and commit. A valid checkpoint continuation keeps the same attempt only when no terminal outcome exists and all bindings remain valid. An authorized retry creates a new attempt and reruns behavioral verification; it may reuse verified immutable input artifacts but not transplant a prior attempt's pass result.
+Inject failures on both sides of every checkpoint and during allocation, audit write, file operations and commit. In version 1 only a run that waits for approval continues after a restart ([UD-4](decisions/UD-4-persistence.md#what-is-stored-and-for-how-long)). A valid checkpoint continuation keeps the same attempt only when no terminal outcome exists and all bindings remain valid. An authorized retry creates a new attempt and reruns behavioral verification; it may reuse verified immutable input artifacts but not transplant a prior attempt's pass result.
 
 ## Error Handling and Resilience
 
@@ -367,12 +367,12 @@ These are the core's own reasons; they never cross the pipe to a worker. Every r
 | Dependency / category | Error examples | Action / recovery | Retry | Timeout | Circuit breaker / fallback |
 |---|---|---|---|---|---|
 | Spec 1 validation / API | ValidatorError, UPSTREAM_CONTRACT_UNRESOLVED | Deny dependent operation; correct upstream/document, then explicitly authorize new attempt | Never automatic | Profile parsing/validation bound | Not applicable; no alternate validator/network loader. |
-| Host isolation / IPC | ISOLATION_UNAVAILABLE, PROTOCOL_VIOLATION, ISOLATION_VIOLATION | Stop, revoke, reap; quarantine unconfirmed cleanup | No automatic retry of unsupported/violating input | Startup, parse, execution, cleanup limits from approved profile | Fail closed; no unsandboxed fallback. |
-| Identity / policy / artifacts | PERMISSION_DENIED, ARTIFACT_IDENTITY_MISMATCH | Deny; fresh approved identity/policy/artifact needed | Never automatic | Approved authorization bound | No fallback grant or alternate signer. |
+| Host isolation / IPC | ISOLATION_UNAVAILABLE, PROTOCOL_VIOLATION, ISOLATION_VIOLATION | Stop, revoke, reap; quarantine unconfirmed cleanup | No automatic retry of unsupported/violating input | Wall clock and cleanup limits of the run | Fail closed; no unsandboxed fallback. |
+| Identity / policy / artifacts | PERMISSION_DENIED, ARTIFACT_IDENTITY_MISMATCH | Deny; fresh approved identity/policy/artifact needed | Never automatic | Wall clock of the run | No fallback grant or alternate signer. |
 | Budgets | BUDGET_UNCONFIGURED, BUDGET_EXHAUSTED, ACCOUNTING_UNKNOWN | Deny/stop; unknown consumption blocks recovery | No automatic reset/retry | Original cumulative run deadline | No replenishment on restart. |
 | Credentials / cloud calls | CREDENTIAL_UNAVAILABLE | Refuse before launch | Never | None needed; nothing is called | Fail closed; no ambient credential fallback. |
 | Model / tool egress | EGRESS_DENIED, OFFLINE_DEPENDENCY, UNTRUSTED_AUTHORITY_REQUEST | Deny transmission; safe diagnostic only | Denial never retried automatically | None needed; nothing is called | No provider failover. |
-| Project storage / retention | RETENTION_UNCONFIGURED, CACHE_INVALID | Deny persistence; block launch if required. Version 1 has no cache | Transient store failure only when no ambiguous write remains | Approved I/O bound | No private cross-project cache fallback. |
+| Project storage / retention | RETENTION_UNCONFIGURED, CACHE_INVALID | Deny persistence; block launch if required. Version 1 has no cache | Transient store failure only when no ambiguous write remains | Wall clock of the run | No private cross-project cache fallback. |
 | Audit / checkpoint store | AUDIT_UNAVAILABLE, RECOVERY_BLOCKED | Stop dispatch/acceptance; allow emergency containment; reconcile durable outcome before restart | No blind append/commit replay; reconcile identity first | Approved durability/cleanup bounds | Dispatch gate closed; no success from volatile-only log. |
 | Verification | EVIDENCE_IDENTITY_MISMATCH, BlockingGap | Non-accepting result; preserve complete obligation diagnostics | Never relabel old evidence; new authorized verification only | Verification included in run budget | No worker self-attestation fallback. |
 
@@ -449,7 +449,7 @@ All tests below are planned, not run. No Rust runtime worker crate exists yet. D
 | Unit / property-based | Grant intersection, identity mismatch, budget monotonicity, state transitions, duplicate/reordered IPC events, retention absence, no accepting conversion | Generated parameter values around each approved bound; mocks test control logic only. |
 | Contract integration | Real Spec 1 validation/results, upstream outcome mapping, manifest capability semantics, catalog integrity, verified failure details/configuration | Blocked by BG-01; no invented or mock-only compatibility claim. |
 | Host integration | Actual confinement before startup, descendant kill/reap, mount/link/descriptor/socket escape, quotas and network observation | The UD-1 profile; positive observer controls must detect deliberately generated traffic/forbidden-access probes in disposable fixtures. |
-| Credential / egress | [Zero-credential cases](qualification/credential-cases.md): canaries in environment, files, descriptors, input, logs and checkpoints; refused cloud operations; offline core paths | Synthetic canaries only. No real secret material in test reports. |
+| Credential / egress | [Zero-credential cases](qualification/credential-cases.md): canaries in environment, files, descriptors, input, logs and checkpoints; refused cloud operations | Synthetic canaries only. No real secret material in test reports. |
 | Behavioral / AC-05 | Valid positive candidate; every seeded critical defect; assertion removal, import shadowing, forged/stale/missing/partial/skip results and candidate/rule swaps | Independently controlled fixtures and observation provenance; no self-reported pass. |
 | Interruption / AC-08 | Before/after CP-0 through CP-4, partial allocation, store outage, cancellation versus commit, late messages | Safe validated continuation or explicit terminal blocker; old pass cannot become a new attempt's evidence. |
 | Isolation / AC-06 | T-01 through T-06, same-tenant different-project and different-tenant access, absence of caches, retention/deletion | Zero forbidden access and zero run-attributable outbound traffic offline within measured suite; report observer limitations. |
@@ -467,7 +467,7 @@ Every numbered criterion appears below; test families refer to the table above a
 | REQ-003 | 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10 | DES-003, DES-010 | Unit/property, reference measurements, interruption. |
 | REQ-004 | 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10 | DES-004 | Admission/provenance; T-02/T-03; release inventory. |
 | REQ-005 | 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9 | DES-005, DES-006 | Credential/egress; T-05. |
-| REQ-006 | 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8 | DES-006 | Prompt injection/egress; T-02/T-06, audit routing receipts. |
+| REQ-006 | 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8 | DES-006 | Prompt injection/egress; T-02/T-06, recorded policy revision. |
 | REQ-007 | 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12 | DES-007 | Partition/retention/restore; T-06, missing-policy negative test. |
 | REQ-008 | 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 8.11, 8.12, 8.13 | DES-008 | Contract/AC-05; T-04 plus valid positive control. |
 | REQ-009 | 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9 | DES-009 | Audit/restore/outage, release qualification and runbook review. |

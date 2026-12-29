@@ -5,6 +5,7 @@ installed or fetched. This is not a production parser, broker or qualification.
 """
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -100,7 +101,7 @@ class OfflineProposalTests(unittest.TestCase):
                     extra = copy.deepcopy(case["message"])
                     extra["id"] = None
                     self.assertFalse(validator.is_valid(extra), "null request ID")
-        self.assertEqual(methods, {"worker.execute"})
+        self.assertEqual(methods, {"worker.execute", "worker.verify"})
 
     def test_numbered_tasks_and_gates_stay_open(self):
         tasks = (SPEC / "tasks.md").read_text()
@@ -108,7 +109,8 @@ class OfflineProposalTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^  - \[ \] \d+\.\d+ TASK-\d+", tasks, re.MULTILINE)), 21)
         for gate in GATES:
             with self.subTest(gate=gate):
-                self.assertIn("OPEN", (SPEC / "decisions" / f"{gate}.md").read_text().split("\n\n", 2)[1])
+                self.assertRegex(read(f"decisions/{gate}.md").split("\n\n", 2)[1], r"^Status: \*\*OPEN\*\*\.")
+        self.assertEqual(re.findall(r"^\*\*Evidence status:\*\* (.*)$", read("requirements.md"), re.MULTILINE), ["`MISSING`"] * 10)
 
     def test_replaced_designs_only_appear_as_history(self):
         for path in sorted(SPEC.rglob("*.md")):
@@ -147,6 +149,19 @@ class OfflineProposalTests(unittest.TestCase):
         proposed = record["proposed_for_owner_approval"]["cpu_time_seconds"]
         self.assertLess(proposed, ceilings["cpu_bandwidth_cpus"] * ceilings["wall_clock_seconds"])
         self.assertEqual(rows["CPU time"], f"{proposed} s, **proposed, not approved**")
+        self.assertIn(f"{proposed} seconds of CPU time", read("decisions/README.md"))
+
+    def test_numbers_stated_twice_agree(self):
+        register = read("decisions/README.md")
+        self.assertIn("deleted 30 days after it ends, its audit log after 180", register)
+        stored = read("decisions/UD-4-persistence.md").split("## What is stored", 1)[1].split("\n## ", 1)[0]
+        kept = re.findall(r"^\| [^|]+ \| (File|Database) \| (\d+) days after the run ends \|$", stored, re.MULTILINE)
+        self.assertEqual(set(kept), {("File", "30"), ("Database", "180")})
+        limits = dict(re.findall(r"^\| `([\w.]+)` \| (\d+) characters \|$", read("decisions/UD-2-ipc.md"), re.MULTILINE))
+        messages = proposal("decisions/UD-2-ipc.md", "ipc-schema")["$defs"]
+        operation = messages["request"]["properties"]["params"]["properties"]["operation"]
+        message = messages["failure"]["properties"]["error"]["properties"]["message"]
+        self.assertEqual(limits, {"operation": str(operation["maxLength"]), "error.message": str(message["maxLength"])})
 
     def test_every_gate_names_existing_cases(self):
         defined = set()
@@ -159,7 +174,22 @@ class OfflineProposalTests(unittest.TestCase):
             row = [line for line in matrix.splitlines() if re.match(rf"\| \[?{gate[:5].rstrip('-')}\b", line)]
             with self.subTest(gate=gate):
                 self.assertEqual(len(row), 1)
-                self.assertIn("OPEN", row[0])
+                self.assertRegex(row[0], r"\| OPEN[^|]*\|$")
+                if gate == "BG-01-upstream":
+                    continue
+                # Register, record and task must name the same requirements and cases.
+                task = re.search(rf"^  - \[ \] 1\.{gate[3]} (.*?)(?=^  - \[)", read("tasks.md"), re.DOTALL | re.MULTILINE).group(1)
+                wanted = re.findall(r"REQ-\d+", row[0])
+                self.assertEqual(re.findall(r"REQ-\d+", read(f"decisions/{gate}.md").split("\n\n", 2)[1]), wanted)
+                self.assertEqual(re.findall(r"REQ-\d+", task), wanted)
+                self.assertEqual(cases(task.split("- Tests:", 1)[1].split("\n", 1)[0]), cases(row[0]))
+                if gate == "UD-1-isolation":
+                    closure = read(f"decisions/{gate}.md").split("## Closure", 1)[1].split("\n2. ", 1)[0]
+                    self.assertEqual(cases(closure), cases(row[0]))
+        # The engine has to pass every case again, and each one belongs to exactly one task.
+        engine = read("tasks.md").split("- [ ] 2. ", 1)[1].split("## Notes", 1)[0]
+        named = [case for line in re.findall(r"^    - Tests: (.*)$", engine, re.MULTILINE) for case in cases(line)]
+        self.assertEqual(sorted(named), sorted(defined))
         for path in SPEC.rglob("*.md"):
             with self.subTest(file=path.name):
                 self.assertLessEqual(cases(path.read_text()), defined)
@@ -167,17 +197,23 @@ class OfflineProposalTests(unittest.TestCase):
     def test_criteria_are_unambiguous_and_covered_by_the_design(self):
         coverage = read("design.md").split("### Criterion-to-design coverage", 1)[1].split("\n## ", 1)[0]
         covered = re.findall(r"\b\d+\.\d+\b", "".join(re.findall(r"^\| REQ-\d+ \|([^|]+)\|", coverage, re.MULTILINE)))
-        criteria = []
+        criteria, texts = [], []
         for number, body in re.findall(
             r"^### Requirement (\d+):.*?#### Acceptance Criteria\n(.*?)(?=^##)", read("requirements.md"), re.DOTALL | re.MULTILINE
         ):
             for item, text in re.findall(r"^(\d+)\. (.+)$", body, re.MULTILINE):
                 criteria.append(f"{number}.{item}")
+                texts.append(text)
                 with self.subTest(criterion=criteria[-1]):
                     self.assertRegex(text, r"^(WHEN|IF|WHILE|WHERE|THE) ")
                     self.assertEqual(len(re.findall(r"\bSHALL\b", text)), 1)
         self.assertEqual(len(criteria), 104)
         self.assertEqual(sorted(covered), sorted(criteria))
+        # A criterion changes only on purpose: whoever edits one has to renew this digest too.
+        self.assertEqual(
+            hashlib.sha256("\n".join(texts).encode()).hexdigest(),
+            "845fe7fea2195f2fcc108232fc2783820d378dbed884c2e10b44c936ef7d48be",
+        )
 
     def test_declared_task_dependencies_match_the_graph(self):
         tasks = read("tasks.md")

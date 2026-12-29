@@ -14,6 +14,10 @@ That shows that the draft is consistent, not that a parser or a container behave
   {"id": "success", "valid": true, "message": {"jsonrpc": "2.0", "id": "00000000-0000-4000-8000-000000000001", "result": {"protocol": "clouddialect-worker/1", "output": "e30="}}},
   {"id": "success-empty-output", "valid": true, "message": {"jsonrpc": "2.0", "id": "00000000-0000-4000-8000-000000000001", "result": {"protocol": "clouddialect-worker/1", "output": ""}}},
   {"id": "error", "valid": true, "message": {"jsonrpc": "2.0", "id": "00000000-0000-4000-8000-000000000001", "error": {"code": 1, "message": "failed", "data": {"protocol": "clouddialect-worker/1"}}}},
+  {"id": "request-verify", "valid": true, "message": {"jsonrpc": "2.0", "id": "00000000-0000-4000-8000-000000000001", "method": "worker.verify", "params": {"protocol": "clouddialect-worker/1", "operation": "oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"}}},
+  {"id": "request-long-operation", "valid": false, "message": {"jsonrpc": "2.0", "id": "00000000-0000-4000-8000-000000000001", "method": "worker.execute", "params": {"protocol": "clouddialect-worker/1", "operation": "ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"}}},
+  {"id": "error-longest-message", "valid": true, "message": {"jsonrpc": "2.0", "id": "00000000-0000-4000-8000-000000000001", "error": {"code": 1, "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm", "data": {"protocol": "clouddialect-worker/1"}}}},
+  {"id": "error-long-message", "valid": false, "message": {"jsonrpc": "2.0", "id": "00000000-0000-4000-8000-000000000001", "error": {"code": 1, "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm", "data": {"protocol": "clouddialect-worker/1"}}}},
   {"id": "request-other-version", "valid": false, "message": {"jsonrpc": "2.0", "id": "00000000-0000-4000-8000-000000000001", "method": "worker.execute", "params": {"protocol": "clouddialect-worker/2", "operation": "replace-client"}}},
   {"id": "request-other-method", "valid": false, "message": {"jsonrpc": "2.0", "id": "00000000-0000-4000-8000-000000000001", "method": "core.tool", "params": {"protocol": "clouddialect-worker/1", "operation": "replace-client"}}},
   {"id": "request-without-id", "valid": false, "message": {"jsonrpc": "2.0", "method": "worker.execute", "params": {"protocol": "clouddialect-worker/1", "operation": "replace-client"}}},
@@ -46,15 +50,15 @@ stored.
 | IPC-03 | Broken UTF-8, a byte order mark, `NaN`, half a message | Rejected |
 | IPC-04 | Two answers, or an answer and one more byte that isn't JSON whitespace | Rejected |
 | IPC-05 | Nothing on stdout | Rejected |
-| IPC-06 | Correct answer with another `id`, for example from an earlier container | Rejected |
-| IPC-07 | Unsupported version together with other errors | Rejected because of the version |
-| IPC-08 | Image without a supported version in the operator's list | No container starts |
+| IPC-06 | Correct answer with another `id`, for example from an earlier container | Rejected; two containers never get the same `id` |
+| IPC-07 | Unsupported version together with another `id` and an unknown member | Rejected; the core's internal reason names the version |
+| IPC-08 | Image without a supported version in the operator's list; a request over 4 KiB | No container starts |
 | IPC-09 | Correct answer, status other than 0, or killed by a signal | Attempt failed |
-| IPC-10 | 100,000 nested arrays, or a member name of 1 MB | Rejected without deep recursion or extra memory |
-| IPC-11 | Stdout, stderr and both together at the output limit, and one byte beyond | At the limit: goes on. Beyond: `[BUDGET_EXHAUSTED]` |
+| IPC-10 | 100,000 nested arrays, or a member name of 1 MB | Rejected without deep recursion, and with at most 16 MiB more memory than IPC-01 |
+| IPC-11 | Stdout, stderr and both together at the output limit, and one byte beyond; the same divided over worker and verifier | At the limit: goes on. Beyond: `[BUDGET_EXHAUSTED]` |
 | IPC-12 | Never reads stdin, or closes it early | No deadlock; ends by the wall clock, or is rejected if the request couldn't be written completely |
 | IPC-13 | Fills stderr before it reads stdin | No deadlock |
-| IPC-14 | A child keeps stdout open after the parent has ended | The core stops the container and then decides |
+| IPC-14 | A child keeps stdout open after the parent has ended | The core stops the rest at once and reads to the end of file; a correct answer counts as in IPC-01 |
 | IPC-15 | Correct answer, but the run was cancelled first | No result; `cancelled` |
 | IPC-16 | Correct answer, but cleanup isn't confirmed | `[CLEANUP_UNCONFIRMED]`, no result |
 | IPC-17 | Writes a log line to stdout before the answer | Rejected |

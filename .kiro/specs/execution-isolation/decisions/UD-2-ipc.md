@@ -10,7 +10,8 @@ progress message and no cancel message.
 ## Procedure
 
 1. The core starts the container ([UD-1](UD-1-isolation.md)), writes one request to stdin and closes
-   stdin. The input itself is the read-only mount.
+   stdin. The `method` says whether the container works (`worker.execute`) or verifies
+   (`worker.verify`). Files come only through the mounts.
 2. At the same time it reads stdout and stderr. Doing these one after the other can deadlock, because
    a full pipe blocks the writer.
 3. The answer is everything on stdout until end of file. That is the whole framing: no length, no
@@ -35,7 +36,9 @@ progress message and no cancel message.
   batch, no notification, no `null` or numeric `id`. JSON-RPC demands a `null` id if the request
   can't be read; the core rejects that too, so this is a subset and not full JSON-RPC.
 - **Output.** `result.output` holds the candidate or the observations, as base64. No file leaves the
-  container in another way, so a candidate has to fit into the output limit: about 780 KB.
+  container in another way. Everything that worker and verifier print shares one output limit, so a
+  candidate has to be smaller than about 780 KB. If too little is left for the verifier, the run ends
+  as `[BUDGET_EXHAUSTED]`.
 - **Meaning.** `result` says that the worker finished, not that its work is right. Every `error` is a
   failed attempt. `error.message` is never stored or shown.
 
@@ -55,8 +58,9 @@ when this gate closes.
 
 ## Messages
 
-`operation` is the ID of an operation in the admitted manifest. Error codes: the four of JSON-RPC,
-and 1 for "operation failed". What the core refuses by itself never crosses the pipe.
+`operation` is the ID of an operation in the admitted manifest. Error codes: four of the five of
+JSON-RPC, and 1 for "operation failed". The fifth, -32700, would need a `null` id; a worker that can't
+read the request ends with a status other than 0. What the core refuses by itself never crosses the pipe.
 
 <!-- offline-proposal: ipc-schema -->
 ```json
@@ -78,7 +82,7 @@ and 1 for "operation failed". What the core refuses by itself never crosses the 
       "properties": {
         "jsonrpc": {"const": "2.0"},
         "id": {"$ref": "#/$defs/id"},
-        "method": {"const": "worker.execute"},
+        "method": {"enum": ["worker.execute", "worker.verify"]},
         "params": {
           "type": "object",
           "additionalProperties": false,
@@ -151,7 +155,7 @@ the contracts crate has in `src/documents/raw_objects.rs`.
 
 The gate closes when a throwaway prototype has passed all [cases](../qualification/ipc-cases.md), IPC-20
 through Docker with gVisor included, and the owner has accepted the report and the limits above. The
-Rust code has to pass them again in TASK-008.
+Rust code has to pass them again.
 
 Superseded: the [draft](https://github.com/VincentChuWaiChow/CloudDialect/blob/460f317735aadec4dad9e5922ba094c0b6c20ce2/.kiro/specs/execution-isolation/decisions/UD-2-ipc.md)
 with a handshake, tool calls and a cancel message.
