@@ -4,7 +4,8 @@ Status: **OPEN**. The owner [decided](README.md) on 2026-12-28; test evidence is
 REQ-007, REQ-009, REQ-010; DES-007, DES-009, DES-010.
 
 One coordinator process owns one SQLite database and one directory of files, on a local file system.
-It holds a lock file as long as it lives; a second coordinator doesn't start.
+It holds a lock file as long as it lives; a second coordinator doesn't start. Only its user may open the
+directory (mode 0700). The operator creates the store once; the core never creates a database by itself.
 
 ## What is stored, and for how long
 
@@ -34,7 +35,8 @@ as `blocked`, whatever its state. Only a run that waits for approval may go on; 
 **Deletion.** From the deadline on, access is refused. The files go at the next daily pass or the next
 start, whichever comes first. The audit then says that the content is gone and still names its digest.
 If a user deletes a project's data earlier, its active runs are cancelled first; then the same happens
-at once. The answer names what stays: the audit metadata, who may read it, and until when (REQ-007.8).
+at once. No approval can come in between. The answer names what stays: the audit metadata, who may read
+it, and until when (REQ-007.8).
 "Deleted" means unlinked, and for the database `secure_delete=ON`. It doesn't mean that a disk can't be
 read with special tools.
 
@@ -62,15 +64,26 @@ state differs, nothing is written. State, audit event and budget always change t
 Whichever is committed first wins. After an unclear error the core reads the row back and never
 simply repeats the write.
 
+- **Waiting for approval** is the state `verifying` with recorded results. `committing` is never stored,
+  because CP-4 is one transaction.
+- **Dispatch and stop exclude each other.** One lock covers the intent and the creation of the container.
+  Otherwise a stop in between finds no container, and then one starts for a run that has ended.
+- **Stopping doesn't need the database.** Container names follow from tenant, project, run and role, and
+  start with `clouddialect-`. An order to stop always stops both containers of the run, whatever its row
+  says. So a damaged or changed database never keeps a container alive.
+- **If `stopping` can't be written,** the container is stopped anyway, the caller gets an error, and the
+  core refuses every further step of this run except stopping it. After a
+  restart it no longer knows that, so the caller has to repeat the order.
+
 ## Files
 
-- **Write:** temporary file in the run's directory, `fsync`, rename to the final name, `fsync` the
-  directory, then commit the row with the digest. A new directory needs an `fsync` of its parent too. A
-  row never points to a file that isn't complete.
+- **Write:** a new file in the run's directory, with a random name that is never used again; `fsync` the
+  file, its directory and the parent; then commit the row with name and digest. So a row never points to
+  a file that isn't complete, and two steps at once can't replace each other's file.
 - **Read:** check the digest every time. Missing or different content is `[EVIDENCE_IDENTITY_MISMATCH]`
   and can't support a decision.
 - **Expire:** commit "expired", delete the files, `fsync` the directory, commit "deleted".
-- **Start:** with the lock held and before any run: check the database, stop left-over containers, end
+- **Start:** with the lock held and before any run: stop left-over containers, check the database, end
   runs as described above, finish begun deletions. Files without a row are deleted at the start and by
   the daily pass, unless a step that is still going on writes them.
 
@@ -93,9 +106,11 @@ from it.
 Each run has its own chain of events, each with the hash of the one before. The row of the run holds
 their number and the last hash. Each event also holds the state, bindings, budget and approval that its
 step leaves behind; at the start and before acceptance the core compares them with the rows. This finds
-missing, changed or cut-off events and changed rows within a run (REQ-009.4). After 180 days all rows of
-a run go in one transaction, so no chain is ever cut. It doesn't find an older copy of the whole
-database, or a rewrite by somebody who controls the host. Workers can't reach the store at all.
+missing, changed or cut-off events and changed rows within a run (REQ-009.4). Such a run ends as `blocked`
+with `[RECOVERY_BLOCKED]`, and its whole reservation stays charged. Its chain is never continued, so no
+later event can make the changed rows look valid; its stored state means nothing any more. After 180
+days all rows of a run go in one transaction, so no chain is ever cut. It doesn't find an older copy of the whole database, or a
+rewrite by somebody who controls the host. Workers can't reach the store at all.
 
 ## Closure
 

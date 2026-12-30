@@ -21,6 +21,8 @@ scripts/
       test_offline_proposals.py
       ipc_prototype.py
       test_ipc_prototype.py
+      storage_prototype.py
+      test_storage_prototype.py
       reproduce-document-checks.sh
     python-oss-to-s3-pack/
       check_docs.py
