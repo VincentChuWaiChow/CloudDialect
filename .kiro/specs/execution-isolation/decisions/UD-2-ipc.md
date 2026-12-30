@@ -19,7 +19,7 @@ progress message and no cancel message.
 4. Bytes of stderr are counted and thrown away. Logs belong there; nobody stores or shows them.
 5. When the program ends, breaks a rule, reaches a limit or is cancelled, the core stops the whole
    container. Only after confirmed cleanup, with exit status 0 and before any earlier stop order,
-   does it look at the answer.
+   does it look at the answer. A cancellation during the cleanup counts too.
 6. The core checks the answer in this order: size, UTF-8, strict JSON, **`protocol`**, `id`, the rest.
    Any failure is `[PROTOCOL_VIOLATION]`, and nothing of the answer is used.
 
@@ -46,15 +46,14 @@ progress message and no cancel message.
 
 | What | Limit |
 |---|---|
-| Request | 4 KiB |
 | Answer and stderr together | The output limit in [UD-5](UD-5-budgets.md) |
 | Nesting | 3 objects; the schema has no arrays and nothing deeper |
 | `operation` | 128 characters |
 | `error.message` | 64 characters |
 | Time | The wall clock in UD-5; there is no other timeout |
 
-4 KiB, 128 and 64 are proposed here. They only bound parsing and are part of what the owner accepts
-when this gate closes.
+128 and 64 are proposed here. They only bound parsing and are part of what the owner accepts when this
+gate closes. The request needs no limit of its own: with 128 characters it stays below 2 KiB.
 
 ## Messages
 
@@ -144,8 +143,8 @@ read the request ends with a status other than 0. What the core refuses by itsel
 }
 ```
 
-The schema can't see duplicate members, broken UTF-8, trailing data, or whether the version is
-checked first. The cases of the second table in [ipc-cases.md](../qualification/ipc-cases.md) cover those.
+The schema can't see duplicate members, broken UTF-8, trailing data, half a surrogate pair, `1.0` in
+place of `1`, or whether the version is checked first. The cases of the second table in [ipc-cases.md](../qualification/ipc-cases.md) cover those.
 
 For the later Rust code: a derived serde struct also accepts an array in place of an object, and
 `serde_json::Value` keeps the last of two duplicate members. Both need the kind of strict reader that
