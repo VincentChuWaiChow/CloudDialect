@@ -77,15 +77,20 @@ rtk proxy python3 scripts/verification/execution-isolation/test_ipc_prototype.py
 ```
 
 **Result:** the messages above and IPC-01 to IPC-19 pass, also with twelve runs at the same time. To see
-whether the tests notice a mistake, 28 defects were put into the prototype one at a time. They noticed 27;
-the missing check, for a wrong `jsonrpc`, was added.
+whether the tests notice a mistake, 31 defects were put into the prototype one at a time. With each one
+the tests fail or hang.
 
 **What it changed in UD-2:** the limit of 4 KiB for a request is gone, because no valid request can reach
-it.
+it. A cancellation during the cleanup now counts explicitly.
 
-**For the Rust code:** a search for the end of a string that starts again at every quote takes quadratic
-time on hostile input. Each byte may be looked at only once. One of the 28 defects was exactly this.
+**For the Rust code**, from mistakes made here:
+
+- Check for a cancellation once more after the cleanup.
+- If a stream has no end of file after the stop, a process survived: `[CLEANUP_UNCONFIRMED]`.
+- Reap orphans. A zombie keeps its process group alive, and process 1 of a container may not reap it.
+- Look at each byte only once. A search for the end of a string that starts again at every quote takes
+  quadratic time on hostile input.
 
 **What it doesn't show:** the workers are ordinary processes, stopped as a process group. A process that
-leaves the group escapes from that; only the cgroup of UD-1 can catch it (ISO-04). Docker's own handling of
-the streams is IPC-20.
+leaves the group escapes, and is noticed only if it keeps a stream open; the cgroup of UD-1 has to catch it
+(ISO-04). Docker's own handling of the streams is IPC-20.

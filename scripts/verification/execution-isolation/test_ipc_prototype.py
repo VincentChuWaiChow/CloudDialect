@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 import ipc_prototype as ipc
 
@@ -203,12 +204,29 @@ class Cases(unittest.TestCase):
         outcome = self.run_worker("sys.stdout.write(answer())", cancelled=cancelled)
         self.assertEqual((outcome.state, outcome.output), ("cancelled", None))
 
+        # Cancelled while the core cleans up, with nothing left to read.
+        cancelled = threading.Event()
+
+        def stop(process, deadline):
+            cancelled.set()
+            return ipc.stop_group(process, deadline)
+
+        code = "sys.stdout.write(answer()); sys.stdout.flush(); os.close(1); os.close(2); time.sleep(0.3); os._exit(0)"
+        self.assertEqual(self.run_worker(code).state, "result")
+        outcome = self.run_worker(code, cancelled=cancelled, stop=stop)
+        self.assertEqual((outcome.state, outcome.output), ("cancelled", None))
+
     def test_ipc_16_cleanup_not_confirmed(self):
         def stop(process, deadline):
             ipc.stop_group(process, deadline)
             return False
 
         outcome = self.run_worker("sys.stdout.write(answer())", stop=stop)
+        self.assertEqual((outcome.state, outcome.output), ("[CLEANUP_UNCONFIRMED]", None))
+        # A process that left the group still holds stdout: something survived, so there is no result.
+        with mock.patch.object(ipc, "CLEANUP_SECONDS", 0.5):
+            code = "subprocess.Popen(['sleep', '2'], start_new_session=True); sys.stdout.write(answer())"
+            outcome = self.run_worker(code)
         self.assertEqual((outcome.state, outcome.output), ("[CLEANUP_UNCONFIRMED]", None))
 
     def test_ipc_17_log_line_on_stdout(self):

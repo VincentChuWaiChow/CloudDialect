@@ -19,7 +19,7 @@ progress message and no cancel message.
 4. Bytes of stderr are counted and thrown away. Logs belong there; nobody stores or shows them.
 5. When the program ends, breaks a rule, reaches a limit or is cancelled, the core stops the whole
    container. Only after confirmed cleanup, with exit status 0 and before any earlier stop order,
-   does it look at the answer.
+   does it look at the answer. A cancellation during the cleanup counts too.
 6. The core checks the answer in this order: size, UTF-8, strict JSON, **`protocol`**, `id`, the rest.
    Any failure is `[PROTOCOL_VIOLATION]`, and nothing of the answer is used.
 

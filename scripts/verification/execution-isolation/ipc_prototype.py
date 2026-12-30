@@ -5,6 +5,7 @@ YOUR rights: run only the harmless programs of test_ipc_prototype.py. Linux only
 """
 
 import binascii
+import ctypes
 from dataclasses import dataclass, field
 import json
 import os
@@ -21,6 +22,7 @@ PROTOCOL = "clouddialect-worker/1"
 METHODS = ("worker.execute", "worker.verify")
 ERROR_CODES = (-32600, -32601, -32602, -32603, 1)
 CLEANUP_SECONDS = 15
+PR_SET_CHILD_SUBREAPER = 36
 # A whole string, also one that never ends, or a bracket outside of strings. Reading each character
 # once is what keeps the time linear.
 TOKENS = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+(?:"|\\?\Z)|[\[{}]', re.DOTALL)
@@ -118,18 +120,25 @@ def stop_group(process, deadline):
         except ProcessLookupError:
             return True
         process.poll()
+        try:
+            while os.waitpid(-process.pid, os.WNOHANG)[0]:
+                pass
+        except ChildProcessError:
+            pass
         time.sleep(0.002)
     return False
 
 
 def exchange(command, request, request_id, budget, cancelled=None, stop=stop_group):
     cancelled = cancelled or threading.Event()
+    # Orphans of the worker come to this process, which reaps them; process 1 of a container may not.
+    ctypes.CDLL(None).prctl(PR_SET_CHILD_SUBREAPER, 1)
     pipe = subprocess.PIPE
     process = subprocess.Popen(command, stdin=pipe, stdout=pipe, stderr=pipe, env={}, bufsize=0, start_new_session=True)
     ended = os.pidfd_open(process.pid)
     for stream in (process.stdin, process.stdout, process.stderr):
         os.set_blocking(stream.fileno(), False)
-    answer, order, status, clean = bytearray(), None, None, None
+    answer, order, status, clean, deadline = bytearray(), None, None, None, budget.deadline
 
     with selectors.DefaultSelector() as waiting, process.stdin, process.stdout, process.stderr:
         waiting.register(process.stdin, selectors.EVENT_WRITE)
@@ -139,14 +148,17 @@ def exchange(command, request, request_id, budget, cancelled=None, stop=stop_gro
         while waiting.get_map() and order is None:
             if cancelled.is_set():
                 order = Outcome("cancelled")
-            elif time.monotonic() >= budget.deadline:
+            elif time.monotonic() >= deadline:
+                # After the end of the program, only a process that survived the stop keeps a stream open.
+                clean = None if status is None else False
                 order = Outcome("[BUDGET_EXHAUSTED]", "wall clock")
             for key, _ in waiting.select(0.05) if order is None else ():
                 if key.fileobj == ended:
                     status = process.wait()
                     waiting.unregister(ended)
                     # The answer may still be in the pipe; end of file comes when all writers are gone.
-                    clean = stop(process, time.monotonic() + CLEANUP_SECONDS)
+                    deadline = time.monotonic() + CLEANUP_SECONDS
+                    clean = stop(process, deadline)
                 elif key.fileobj is process.stdin:
                     try:
                         request = request[os.write(key.fd, request) :]
@@ -172,8 +184,8 @@ def exchange(command, request, request_id, budget, cancelled=None, stop=stop_gro
 
     if not clean:
         return Outcome("[CLEANUP_UNCONFIRMED]")
-    if order:
-        return order
+    if order or cancelled.is_set():
+        return order or Outcome("cancelled")
     if status != 0:
         return Outcome("failed", "exit status")
     try:
