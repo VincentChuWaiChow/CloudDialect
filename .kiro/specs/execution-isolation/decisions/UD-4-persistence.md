@@ -105,8 +105,9 @@ Each run has its own chain of events, each with the hash of the one before. The 
 their number and the last hash. Each event also holds the state, bindings, budget and approval that its
 step leaves behind; at the start and before acceptance the core compares them with the rows. This finds
 missing, changed or cut-off events and changed rows within a run (REQ-009.4). Such a run ends as `blocked`
-with `[RECOVERY_BLOCKED]`, and its whole reservation stays charged. After 180 days all rows of a run go
-in one transaction, so no chain is ever cut. It doesn't find an older copy of the whole database, or a
+with `[RECOVERY_BLOCKED]`, and its whole reservation stays charged. Its chain is never continued, so no
+later event can make the changed rows look valid. After 180 days all rows of a run go in one
+transaction, so no chain is ever cut. It doesn't find an older copy of the whole database, or a
 rewrite by somebody who controls the host. Workers can't reach the store at all.
 
 ## Closure

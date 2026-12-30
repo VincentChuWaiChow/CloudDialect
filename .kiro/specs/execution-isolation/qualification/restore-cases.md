@@ -46,8 +46,8 @@ rtk proxy python3 scripts/verification/execution-isolation/test_storage_prototyp
   deadlines. It was killed at each of its roughly 1,750 system calls, about 200 times in the
   middle of a commit. Every time the next start brought the store into a permitted state.
 - **Disk full:** the kernel refused the writes, in every step and at six different positions.
-- **Do the tests notice a mistake?** 81 defects were put into the prototype one at a time. The
-  tests found 79. The other two change nothing that can be observed: `BEGIN` without `IMMEDIATE`, because
+- **Do the tests notice a mistake?** 83 defects were put into the prototype one at a time. The
+  tests found 81. The other two change nothing that can be observed: `BEGIN` without `IMMEDIATE`, because
   there is only one connection, and one check that repeats another.
 
 **What it changed in UD-4:** no temporary name for files, because a random name does the same with one step
@@ -56,6 +56,9 @@ order to stop that can't be written, for the first creation of the store, and fo
 
 **For the Rust code**, from mistakes made or nearly made here:
 
+- An event that is written for a changed run, such as its end or its expiry, must not repair its chain.
+- The daily pass has to know the files that are being written before it lists the directory, and may list
+  it only once.
 - `INSERT OR REPLACE` on a run deletes its row first, and with it all its events and files.
 - Another thread on the same connection sees a step before it is committed. Reading needs the lock too.
 - SQLite notices a damaged page only when it reads it again. So reading can fail at any time.

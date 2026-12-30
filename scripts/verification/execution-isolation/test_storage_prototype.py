@@ -458,7 +458,21 @@ class Cases(unittest.TestCase):
                     last = self.stores[0].audit(ANN, "r1")[0][-1]["run"]
                     self.assertEqual((last["state"], last["reason"]), ("blocked", "RECOVERY_BLOCKED"))
                     self.assertEqual(last["used"], last["reserved"])
-                self.assertRaises(Refused, self.stores[0].accept, ANN, "r1", binding)
+                self.refused("RECOVERY_BLOCKED", self.stores[0].accept, ANN, "r1", binding)
+                self.refused("RECOVERY_BLOCKED", self.stores[0].status, ANN, "r1")
+
+    def test_store_05_no_later_step_repairs_a_changed_run(self):
+        for statement in ("UPDATE run SET approver = 'eve'", "UPDATE run SET used = 0"):
+            self.clock.now, run = START, statement
+            self.until("accepted", self.open(), run)
+            self.edit(statement + " WHERE run = ?", run)
+            for days in (0, 30, 31, 179):
+                self.clock.now = START + days * DAY
+                store = self.open()
+                store.tidy()
+                self.refused("RECOVERY_BLOCKED", store.status, ANN, run)
+                self.assertFalse(store.audit(ANN, run)[1])
+            self.assertEqual(self.files(), [])
 
     def test_store_06_older_database_is_not_found(self):
         self.until("verified", self.open())
@@ -647,6 +661,48 @@ class Cases(unittest.TestCase):
         with mock.patch.object(store, "step", tidy_first):
             steps(store, "r2")["admitted"]()
         self.assertEqual(store.read(ANN, "r2", "input"), b"input r2")
+
+    def test_store_13_file_that_appears_during_the_daily_pass(self):
+        store, late, iterdir = self.open(), [], Path.iterdir
+        self.until("worker", store)
+
+        def listing(path):
+            found = list(iterdir(path))
+            if path.name == storage.folder(ANN, "r1") and not late:
+                late.append(store.file(ANN, "r1", "candidate", b"late"))
+                late[0].__enter__()
+            return iter(found)
+
+        with mock.patch.object(Path, "iterdir", listing):
+            store.tidy()
+        self.assertIn(b"late", [path.read_bytes() for path in self.files()])
+        late[0].__exit__(None, None, None)
+        self.assertEqual(len(self.files()), 1)
+
+    def test_store_13_daily_pass_all_the_time(self):
+        store, done, problems = self.open(), threading.Event(), []
+
+        def tidy():
+            while not done.wait(0.001):
+                try:
+                    store.tidy()
+                except Exception as error:
+                    problems.append(repr(error))
+
+        def admit(name):
+            for number in range(10):
+                store.admit(ANN, f"{name} {number}", name.encode(), obligations=1, reserved=1)
+
+        cleaner = threading.Thread(target=tidy)
+        writers = [threading.Thread(target=admit, args=(name,)) for name in ("a", "b", "c")]
+        [thread.start() for thread in (cleaner, *writers)]
+        [thread.join() for thread in writers]
+        done.set()
+        cleaner.join()
+        self.assertEqual(problems, [])
+        self.assertEqual(len(store.list(ANN)), 30)
+        for run in store.list(ANN):
+            self.assertEqual(store.read(ANN, run, "input").decode(), run[0])
 
     def test_store_13_file_changed(self):
         for damage in (lambda path: path.write_bytes(b"candidatE"), Path.unlink):

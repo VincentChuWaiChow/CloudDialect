@@ -213,7 +213,7 @@ class Store:
         ending = name in ("stopping", "ended", "expired", "deleted")
         try:
             with self.transaction():
-                row = self.row(who, run)
+                row, broken = self.row(who, run), False
                 if name == "admitted" and row is None:
                     row = dict(zip(("tenant", "project", "run"), key), state=None, reason=None, container=None,
                                results=None, approver=None, ended=None, content="kept", events=0, head="")
@@ -222,21 +222,23 @@ class Store:
                 elif not self.sound(who, run, row):
                     if not ending:
                         raise Refused("RECOVERY_BLOCKED")
-                    row["broken"] = True
+                    broken = True
                 if row["state"] not in expects:
                     raise Refused("state")
                 if key in self.doomed and not ending:
                     raise Refused("AUDIT_UNAVAILABLE")
                 change(row)
-                if row.pop("broken", False) and name in ("stopping", "ended"):
+                if broken and name in ("stopping", "ended"):
                     row.update(reason="RECOVERY_BLOCKED", used=row["reserved"])
                     row["state"] = "blocked" if name == "ended" else row["state"]
                 if row["state"] in TERMINAL and row["ended"] is None:
                     row["ended"] = int(self.clock())
                 files = sorted(self.file_rows(who, run) + ([list(file)] if file else []))
                 last = max([event["number"] for event in self.rows("event", who, run)], default=0)
-                body = text(self.snapshot(row, files) | {"number": last + 1, "previous": row["head"], "step": name,
-                                                         "actor": who.name, "time": int(self.clock())})
+                # A broken chain is never continued. Otherwise this event would make the changed rows valid.
+                body = text(self.snapshot(row, files) | {
+                    "number": last + 1, "previous": "broken" if broken else row["head"], "step": name,
+                    "actor": who.name, "time": int(self.clock())})
                 head = sha256(body.encode())
                 row.update(events=last + 1, head=head)
                 # Not "INSERT OR REPLACE": that deletes the row first, and with it all events and files.
@@ -260,7 +262,8 @@ class Store:
             raise Refused("RETENTION_UNCONFIGURED")
         # The name is new each time, so two steps at once can't overwrite or delete each other's file.
         path = self.place / "files" / folder(who, run) / secrets.token_hex(16)
-        self.writing.add(path)
+        with self.guard:
+            self.writing.add(path)
         try:
             try:
                 path.parent.mkdir(exist_ok=True)
@@ -274,19 +277,20 @@ class Store:
                 raise Refused("AUDIT_UNAVAILABLE") from None
             yield kind, path.name, sha256(content)
         finally:
-            self.writing.discard(path)
             with self.guard, contextlib.suppress(OSError, Refused):
+                self.writing.discard(path)
                 self.sweep(path.parent)
 
     def sweep(self, directory):
         """Delete every file that no row names, or whose run has expired."""
         named = {row["name"] for row in self.query(
             "SELECT name FROM file JOIN run USING (tenant, project, run) WHERE content = 'kept'")}
-        kept = [path for path in directory.iterdir() if path.name in named or path in self.writing]
-        for path in set(directory.iterdir()) - set(kept):
-            path.unlink()
+        # List the directory only once: a step may create its file at any moment.
+        for path in list(directory.iterdir()):
+            if path.name not in named and path not in self.writing:
+                path.unlink()
         sync(directory)
-        if not kept and not any(path.parent == directory for path in self.writing):
+        if not any(directory.iterdir()) and not any(path.parent == directory for path in self.writing):
             directory.rmdir()
             sync(directory.parent)
 
