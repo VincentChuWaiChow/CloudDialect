@@ -5,6 +5,7 @@ installed or fetched. This is not a production parser, broker or qualification.
 """
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -14,6 +15,39 @@ from jsonschema import Draft202012Validator
 
 
 SPEC = Path(__file__).resolve().parents[3] / ".kiro/specs/execution-isolation"
+GATES = ("UD-1-isolation", "UD-2-ipc", "UD-3-credentials", "UD-4-persistence", "UD-5-budgets", "BG-01-upstream")
+# Parts of designs that were replaced on 2026-12-28.
+REPLACED = re.compile(
+    r"firecracker|worker\.hello|core\.tool|worker\.cancel|CredentialUseHandle|authorize_use"
+    r"|technology unresolved|mechanism not selected|backend and retention undefined",
+    re.IGNORECASE,
+)
+
+
+def read(path):
+    return (SPEC / path).read_text()
+
+
+def active(text):
+    """Text without what is marked as history."""
+    text = re.split(r"^(?:Superseded:|## History$)", text, maxsplit=1, flags=re.MULTILINE)[0]
+    return "\n".join(line for line in text.splitlines() if "/blob/" not in line)
+
+
+def anchors(text):
+    found = set(re.findall(r'<a id="([^"]+)">', text))
+    for heading in re.findall(r"^#{1,6} (.+)$", re.sub(r"```.*?```", "", text, flags=re.DOTALL), re.MULTILINE):
+        heading = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading).lower()
+        found.add(re.sub(r"[^\w\- ]", "", heading).replace(" ", "-"))
+    return found
+
+
+def cases(text):
+    """Case IDs in a text; "ISO-00 to ISO-09" stands for all ten."""
+    found = set(re.findall(r"\b(?:ISO|LIM|IPC|CRED|STORE)-\d\d\b", text))
+    for name, first, last in re.findall(r"\b([A-Z]+)-(\d\d) to \1-(\d\d)\b", text):
+        found |= {f"{name}-{number:02}" for number in range(int(first), int(last) + 1)}
+    return found
 
 
 def proposal(path, name):
@@ -67,15 +101,144 @@ class OfflineProposalTests(unittest.TestCase):
                     extra = copy.deepcopy(case["message"])
                     extra["id"] = None
                     self.assertFalse(validator.is_valid(extra), "null request ID")
-        self.assertEqual(methods, {"worker.hello", "worker.execute", "core.tool", "worker.cancel"})
+        self.assertEqual(methods, {"worker.execute", "worker.verify"})
 
     def test_numbered_tasks_and_gates_stay_open(self):
         tasks = (SPEC / "tasks.md").read_text()
         self.assertFalse(re.search(r"^\s*- \[[xX]\] \d+\.", tasks, re.MULTILINE))
         self.assertEqual(len(re.findall(r"^  - \[ \] \d+\.\d+ TASK-\d+", tasks, re.MULTILINE)), 21)
-        for gate in ("UD-1-isolation", "UD-2-ipc", "UD-3-credentials", "UD-4-persistence", "UD-5-budgets", "BG-01-upstream"):
+        for gate in GATES:
             with self.subTest(gate=gate):
-                self.assertIn("OPEN", (SPEC / "decisions" / f"{gate}.md").read_text().split("\n\n", 2)[1])
+                self.assertRegex(read(f"decisions/{gate}.md").split("\n\n", 2)[1], r"^Status: \*\*OPEN\*\*\.")
+        self.assertEqual(re.findall(r"^\*\*Evidence status:\*\* (.*)$", read("requirements.md"), re.MULTILINE), ["`MISSING`"] * 10)
+
+    def test_replaced_designs_only_appear_as_history(self):
+        for path in sorted(SPEC.rglob("*.md")):
+            name = path.relative_to(SPEC).as_posix()
+            if name in ("decisions/README.md", "analysis.md"):
+                continue  # The register names what was not chosen; the analysis is history.
+            text = active(path.read_text())
+            text = re.sub(r"<!-- offline-proposal: ipc-vectors -->.*?```\n", "", text, flags=re.DOTALL)
+            with self.subTest(file=name):
+                self.assertEqual(REPLACED.findall(text), [])
+
+    def test_ceilings_agree_and_are_not_approved_limits(self):
+        record = json.loads(read("qualification/budget-measurements.json"))
+        ceilings = record["experimental_ceilings"]
+        self.assertIsNone(record["approved_limits"])
+        self.assertEqual(record["measurements"], [])
+        rows = dict(re.findall(r"^\| ([\w ]+?) \| ([^|]+?) \|", read("decisions/UD-5-budgets.md"), re.MULTILINE))
+        mib = 1024 * 1024
+        self.assertEqual(ceilings["swap_bytes"], 0)
+        self.assertEqual(rows["CPU speed"], f"{ceilings['cpu_bandwidth_cpus']} CPU")
+        self.assertEqual(rows["Memory"], f"{ceilings['memory_bytes'] // (1024 * mib)} GiB, no swap")
+        self.assertEqual(rows["Host tasks"], str(ceilings["host_tasks"]))
+        self.assertEqual(rows["Wall clock"], f"{ceilings['wall_clock_seconds']} s")
+        self.assertEqual(rows["Workspace"], f"{ceilings['workspace_bytes'] // mib} MiB")
+        self.assertEqual(rows["Output"], f"{ceilings['output_bytes'] // mib} MiB")
+        self.assertEqual(rows["Attempts"], str(ceilings["attempts"]))
+        self.assertEqual(rows["Cleanup"], f"{ceilings['cleanup_seconds']} s")
+        self.assertIn(
+            f"{ceilings['cpu_bandwidth_cpus']} CPU, {ceilings['memory_bytes'] // (1024 * mib)} GiB memory, "
+            f"{ceilings['host_tasks']} host tasks (gVisor's own count too), {ceilings['wall_clock_seconds']} seconds, "
+            f"{ceilings['workspace_bytes'] // mib} MiB workspace, {ceilings['output_bytes'] // mib} MiB output, "
+            f"{ceilings['attempts']} attempt, {ceilings['cleanup_seconds']} seconds to clean up",
+            read("decisions/README.md"),
+        )
+        # CPU time must be able to run out before the wall clock does.
+        proposed = record["proposed_for_owner_approval"]["cpu_time_seconds"]
+        self.assertLess(proposed, ceilings["cpu_bandwidth_cpus"] * ceilings["wall_clock_seconds"])
+        self.assertEqual(rows["CPU time"], f"{proposed} s, **proposed, not approved**")
+        self.assertIn(f"{proposed} seconds of CPU time", read("decisions/README.md"))
+
+    def test_numbers_stated_twice_agree(self):
+        register = read("decisions/README.md")
+        self.assertIn("deleted 30 days after it ends, its audit log after 180", register)
+        stored = read("decisions/UD-4-persistence.md").split("## What is stored", 1)[1].split("\n## ", 1)[0]
+        kept = re.findall(r"^\| [^|]+ \| (File|Database) \| (\d+) days after the run ends \|$", stored, re.MULTILINE)
+        self.assertEqual(set(kept), {("File", "30"), ("Database", "180")})
+        limits = dict(re.findall(r"^\| `([\w.]+)` \| (\d+) characters \|$", read("decisions/UD-2-ipc.md"), re.MULTILINE))
+        messages = proposal("decisions/UD-2-ipc.md", "ipc-schema")["$defs"]
+        operation = messages["request"]["properties"]["params"]["properties"]["operation"]
+        message = messages["failure"]["properties"]["error"]["properties"]["message"]
+        self.assertEqual(limits, {"operation": str(operation["maxLength"]), "error.message": str(message["maxLength"])})
+
+    def test_every_gate_names_existing_cases(self):
+        defined = set()
+        for path in (SPEC / "qualification").glob("*.md"):
+            defined |= set(re.findall(r"^\| ((?:ISO|LIM|IPC|CRED|STORE)-\d\d)\b", path.read_text(), re.MULTILINE))
+        register = read("decisions/README.md")
+        matrix = register.split("## When a gate closes", 1)[1].split("\n## ", 1)[0]
+        self.assertEqual(cases(matrix), defined)
+        for gate in GATES:
+            row = [line for line in matrix.splitlines() if re.match(rf"\| \[?{gate[:5].rstrip('-')}\b", line)]
+            with self.subTest(gate=gate):
+                self.assertEqual(len(row), 1)
+                self.assertRegex(row[0], r"\| OPEN[^|]*\|$")
+                if gate == "BG-01-upstream":
+                    continue
+                # Register, record and task must name the same requirements and cases.
+                task = re.search(rf"^  - \[ \] 1\.{gate[3]} (.*?)(?=^  - \[)", read("tasks.md"), re.DOTALL | re.MULTILINE).group(1)
+                wanted = re.findall(r"REQ-\d+", row[0])
+                self.assertEqual(re.findall(r"REQ-\d+", read(f"decisions/{gate}.md").split("\n\n", 2)[1]), wanted)
+                self.assertEqual(re.findall(r"REQ-\d+", task), wanted)
+                self.assertEqual(cases(task.split("- Tests:", 1)[1].split("\n", 1)[0]), cases(row[0]))
+                if gate == "UD-1-isolation":
+                    closure = read(f"decisions/{gate}.md").split("## Closure", 1)[1].split("\n2. ", 1)[0]
+                    self.assertEqual(cases(closure), cases(row[0]))
+        # The engine has to pass every case again, and each one belongs to exactly one task.
+        engine = read("tasks.md").split("- [ ] 2. ", 1)[1].split("## Notes", 1)[0]
+        named = [case for line in re.findall(r"^    - Tests: (.*)$", engine, re.MULTILINE) for case in cases(line)]
+        self.assertEqual(sorted(named), sorted(defined))
+        for path in SPEC.rglob("*.md"):
+            with self.subTest(file=path.name):
+                self.assertLessEqual(cases(path.read_text()), defined)
+
+    def test_criteria_are_unambiguous_and_covered_by_the_design(self):
+        coverage = read("design.md").split("### Criterion-to-design coverage", 1)[1].split("\n## ", 1)[0]
+        covered = re.findall(r"\b\d+\.\d+\b", "".join(re.findall(r"^\| REQ-\d+ \|([^|]+)\|", coverage, re.MULTILINE)))
+        criteria, texts = [], []
+        for number, body in re.findall(
+            r"^### Requirement (\d+):.*?#### Acceptance Criteria\n(.*?)(?=^##)", read("requirements.md"), re.DOTALL | re.MULTILINE
+        ):
+            for item, text in re.findall(r"^(\d+)\. (.+)$", body, re.MULTILINE):
+                criteria.append(f"{number}.{item}")
+                texts.append(text)
+                with self.subTest(criterion=criteria[-1]):
+                    self.assertRegex(text, r"^(WHEN|IF|WHILE|WHERE|THE) ")
+                    self.assertEqual(len(re.findall(r"\bSHALL\b", text)), 1)
+        self.assertEqual(len(criteria), 104)
+        self.assertEqual(sorted(covered), sorted(criteria))
+        # A criterion changes only on purpose: whoever edits one has to renew this digest too.
+        self.assertEqual(
+            hashlib.sha256("\n".join(texts).encode()).hexdigest(),
+            "845fe7fea2195f2fcc108232fc2783820d378dbed884c2e10b44c936ef7d48be",
+        )
+
+    def test_declared_task_dependencies_match_the_graph(self):
+        tasks = read("tasks.md")
+        graph = tasks.split("Explicit leaf prerequisites", 1)[1].split("```", 2)[1]
+        edges = set(re.findall(r"^([\d.]+) → ([\d.]+)$", graph, re.MULTILINE))
+        declared, order = set(), []
+        for task, body in re.findall(r"^  - \[ \] (\d+\.\d+) TASK(.*?)(?=^  - \[|^- \[|^## )", tasks, re.DOTALL | re.MULTILINE):
+            order.append(task)
+            line = re.search(r"Dependencies: (.*)$", body, re.MULTILINE).group(1)
+            declared |= {(needed, task) for needed in re.findall(r"\b\d+\.\d+\b", line)}
+        self.assertEqual(declared, edges)
+        # Every edge points forward in the document, so there is no cycle.
+        self.assertTrue(all(order.index(needed) < order.index(task) for needed, task in edges))
+
+    def test_relative_links_lead_somewhere(self):
+        for path in SPEC.rglob("*.md"):
+            for target in re.findall(r"\]\(([^)\s]+)\)", path.read_text()):
+                if re.match(r"[a-z]+:", target):
+                    continue
+                name, _, anchor = target.partition("#")
+                full = path.parent / name if name else path
+                with self.subTest(file=path.name, link=target):
+                    self.assertTrue(full.exists())
+                    if anchor and full.suffix == ".md":
+                        self.assertIn(anchor, anchors(full.read_text()))
 
 
 if __name__ == "__main__":

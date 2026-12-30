@@ -1,10 +1,14 @@
 # Requirements Analysis: execution-isolation
 
+> **Historical, superseded.** This is the review of the requirements from October 2026. It explains why
+> some criteria exist. What counts today is in [requirements.md](requirements.md) and the
+> [decision register](decisions/README.md).
+
 ## Method and Gate Status
 
 Manual adversarial analysis using the analyze-requirements checklist and three bounded native read-only reviews: upstream compatibility, threat coverage, then requirements QA. **Native Kiro Analyze Requirements / neurosymbolic SMT execution: UNVERIFIED, not invoked.** This report makes no solver-completeness claim.
 
-**Gate result: suitable for user-authorized conditional design and decision-gated tasks only.** Requirements are not implementation-ready: UD-1 through UD-5 and BG-01 remain open. The user explicitly approved preserving these choices on 2026-10-22. An unconditional requirements-to-design approval would be false; downstream artifacts must carry these blockers.
+**Gate result then:** suitable for conditional design and decision-gated tasks only, not for implementation.
 
 ## Pre-Analysis Audit
 
@@ -35,15 +39,6 @@ Manual adversarial analysis using the analyze-requirements checklist and three b
 ## Convergence and Open Gates
 
 Parent reviewed and integrated all three requirements-QA corrections before writing design. The fourth reviewer supplied F-12, then its runtime handle was absent on continuation; no final independent verdict was available. The parent completed the integrated audit and reran deterministic checks after the scoped correction. No known unresolved logical contradiction is accepted as implementation-ready. The deliberately unresolved mechanisms and upstream contracts are blockers, not implicit defaults or guesses.
-
-| Gate | Owner decision needed | Allowed next work |
-|---|---|---|
-| UD-1 | Security/operations: supported environment and isolation mechanism | Comparative decision packet and qualification design only. |
-| UD-2 | Core/worker maintainers: exact IPC/version/framing/errors | Protocol decision packet only, no invented wire schema. |
-| UD-3 | Security/operations: scoped credential delivery | Threat comparison and synthetic leak-test plan only. |
-| UD-4 | Operations/security: persistence and data-class retention | Durability/restore/deletion decision packet only. |
-| UD-5 | Core/operations: measured budget values/accounting | Reference measurement plan; no invented defaults. |
-| BG-01 | Spec 1 owner: delivered compatible contracts and schemas | Upstream reconciliation proposal; no modifications in this run. |
 
 ## Evidence Limits
 

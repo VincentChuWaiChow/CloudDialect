@@ -1,33 +1,78 @@
-# UD-5 — finite resource measurement proposal
+# UD-5: what a run may use
 
-Status: **OPEN — no measurements or approved values**. TASK-005, 2026-10-22. Core/operations approvers not supplied. REQ-001/003/010; DES-003/001/010.
+Status: **OPEN**. The owner [decided](README.md) on 2026-12-28 on ceilings for the experiments;
+measurements and real limits are MISSING. TASK-005. REQ-001, REQ-003, REQ-010; DES-001, DES-003,
+DES-010.
 
-## Proposed accounting semantics — not an activated profile
-| Resource | Unit / accounting proposal |
+These numbers protect the machine during experiments. **They are not production limits.** The core
+refuses to run anything until measured limits are approved (REQ-003.1).
+
+| Resource | Ceiling | What counts | How it is enforced | Read from |
+|---|---|---|---|---|
+| CPU speed | 1 CPU | Everything in the run's cgroup, gVisor included | Kernel, `cpu.max` | `cpu.stat`, throttling |
+| CPU time | 20 s, **proposed, not approved** | The same, added up over the whole run | Core reads the counter and stops the run | `cpu.stat`, `usage_usec` |
+| Memory | 1 GiB, no swap | The same, plus files in the workspace, which is a tmpfs | Kernel, `memory.max` and `memory.swap.max` | `memory.peak`, `memory.events` |
+| Host tasks | 256 | Host threads and processes in the run's cgroup, gVisor's own included | Kernel, `pids.max` | `pids.peak`, `pids.events` |
+| Wall clock | 30 s | From the first `docker create` of the run to the last end of a container or validator | Core's monotonic clock | Core |
+| Workspace | 64 MiB | Bytes in the tmpfs at `/tmp`, the only writable place | Size of the tmpfs | Fill test |
+| Output | 1 MiB | Every byte of stdout and stderr together, counted before anything is cut or dropped | Core counts and stops the run | Core |
+| Attempts | 1 | Admitted attempts of the run | Core, in the database | Database |
+| Cleanup | 15 s | From the order to kill until the container is removed and the cgroup empty | Core's monotonic clock | Core |
+
+## Accounting
+
+- **CPU speed isn't CPU time.** `cpu.max` limits how much is used per period, not the total. One CPU
+  for 30 s allows about 30 CPU-seconds, so a time limit of 30 s or more would never be reached
+  before the deadline and couldn't be tested. 20 s is a proposal by that reasoning, not a measurement.
+- **Host tasks aren't guest processes.** The kernel counts threads, and gVisor adds its own: extra
+  processes for each address space, and the threads of its kernel. A reviewer estimates from the
+  source that 256 host tasks are roughly 80 busy guest processes. LIM-04 measures it.
+- **A run is the worker plus the verifier.** Both draw on the same CPU time, wall clock and output.
+  All limits sit on the run's cgroup, and its counters survive the containers.
+- **Validating counts too.** Spec 1's validator can need gigabytes for a small hostile document
+  ([known limits](../../../../docs/compatibility-policy.md#documents-from-outside)). So the core never
+  runs it on documents from outside in its own process, but in a child process below the run's cgroup. The
+  child gets a systemd scope of its own there, because a slice holds no processes, and enters it before
+  it reads the document.
+  If that is killed, the document counts as rejected. At admission there is no run yet; then the child
+  gets a slice of its own with the same ceilings.
+- **One run at a time.** All ceilings are per run, so version 1 never executes two runs at once.
+- **Not in the run's cgroup:** Docker, its shim and the core, which carry the output. The output limit
+  bounds that work; the experiment reports it separately.
+- **Input and results on disk** aren't part of the workspace. A result can't be larger than the
+  output limit, because it only leaves through stdout. The size of the input is recorded before
+  launch, but **has no ceiling yet**; the owner sets one together with the real limits.
+- **After an interruption** the ledger in the database counts. If the use of an interrupted attempt
+  is unknown, the whole reservation stays charged and the run ends as `[ACCOUNTING_UNKNOWN]`.
+
+## Measurement plan
+
+It runs in the experiment for [UD-1](../qualification/isolation-plan.md) and fills
+[budget-measurements.json](../qualification/budget-measurements.json).
+
+| Workload | Purpose |
 |---|---|
-| CPU | Integer microseconds, non-overlapping descendant/verifier domain deltas summed across all attempts. |
-| Wall | Integer nanoseconds from original run clock basis; no retry reset; unresolved clock mapping after restart blocks recovery. |
-| Memory | Bytes, aggregate live usage/reservation and peak across active domains; not sum of historical attempt peaks. Specify swap separately. |
-| Processes | Concurrent kernel tasks including threads across the full active run domain. |
-| Output | Cumulative raw bytes observed before truncation/discard, including stdout/stderr/IPC; separately define artifact treatment to avoid double counting. |
-| Workspace/storage | Live allocated bytes and peak across scoped workspaces/artifacts; define sparse/link/snapshot/retained-copy accounting. |
-| Attempts | Integer admitted attempts charged before dispatch, never replenished by retry/restart. |
-| Cleanup | Nanoseconds from stop condition to independently confirmed domain termination and required reaping. |
-| External operations | Attempted calls per authorized operation class, including failed and retried calls. |
-| Model usage | Separate typed provider input/output/cache units; unknown usage reconciled conservatively, never reset. |
+| W0: worker that answers at once | Fixed cost of gVisor and Docker |
+| W1: read, change and test the repository's own [example application](../../../../examples/python-oss-document-store/) | Representative use |
+| W2: one program per limit that stays below it, reaches it or goes far beyond it | Does the limit hold, and how late |
 
-Reserve before dispatch. Release concurrent capacity only after confirmed cleanup; never refund historical CPU/output/attempt/external consumption when a capacity reservation is released. Aggregate parallel work without double counting nested counters. Counter corruption/reset/overflow/unrecoverable accounting blocks further dispatch/resumption.
+- Report every sample, and median, 95th percentile and maximum. At least 30 repetitions per
+  workload on each of three different runners; fewer are reported as too few, not filled up.
+- Units: microseconds of CPU, nanoseconds of the monotonic clock, bytes, host tasks.
+- Kernel limits (memory, tasks, CPU speed) pass if no sample shows more than the limit and the
+  event counters show that the limit was hit. The kernel itself promises a little less for two of
+  them, so memory may be 1 % above, and CPU speed is judged by the 100 ms periods that a window
+  touches, plus 1 ms per CPU ([memory.max](https://docs.kernel.org/admin-guide/cgroup-v2.html),
+  [bandwidth](https://docs.kernel.org/scheduler/sched-bwc.html)).
+- Limits enforced by the core (CPU time, wall clock, output) will be overshot. Report the time
+  between crossing and the order to kill, and the amount used beyond the limit. They pass if the
+  order to kill came within 500 ms of crossing and the cleanup was finished 15 s after the order. The
+  core reads the counters at least every 100 ms.
+- The 1 %, 500 ms and 100 ms are **proposed**, like the CPU time.
+- A missing counter, or samples more than 100 ms apart, makes the result invalid, never zero.
 
-Primary-source fact: Linux cgroup v2 `cpu.max` is bandwidth control, not a cumulative CPU-time limit; descendant CPU counters, byte-based memory and thread-inclusive PID accounting have different semantics. Enforcement overshoot and sampling blind spots must be measured. [Kernel cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html), reviewed 2026-10-22. These facts do not select cgroups or prove enforcement for the UD-1 profile.
+## Closure
 
-## Reference workload and measurement plan
-Propose a versioned synthetic admitted-input → analysis/build → produced/frozen candidate → independent verification → cleanup workload, plus controlled retry/restart and parallel-capacity variants. Include the sandbox/VM overhead and run-serving core operations; declare which host/image resources are reserved versus charged. Separate warm/cold-cache trials. No actual fixture/toolchain/collector version or repetitions are selected yet, so this is not an executable benchmark or a completed reproducibility claim.
-
-Before execution owners must approve immutable workload/fixture/toolchain commands, disposable environment, finite safety ceilings, collector/clock/counter scope, sample resolution, trial/concurrency/cache plan, observer positive controls and overshoot/cleanup tolerances. Do not run saturation/fork/storage/network probes in this repository session.
-
-For each approved finite bound test below/equal/above the smallest supported increment, including simultaneous reservations, descendants/verifier, cancellation, cleanup timeout, retries, restart/counter reset, output/storage flooding and unknown usage. Exact-bound admission semantics must be approved: reservations exceeding remaining discrete allowance deny before dispatch; runtime threshold and overshoot handling must match measured enforcement granularity. UD-2 parser/queue/time bounds reconcile here before TASK-007.
-
-## Measurement artifact and closure
-[`../qualification/budget-measurements.json`](../qualification/budget-measurements.json) has empty observations and null limits **by design**. Null values are missing evidence, not unlimited/default values. Future trials need metric/unit/aggregation, configured bound, raw safe samples, crossing/detection/stop/cleanup timestamps, overshoot, uncertainty, fixture/profile/collector identities and verdict.
-
-Closure requires actual reproducible reference and saturation reports, approved positive finite values for every mandatory and enabled external allowance, defined restart/cumulative/capacity semantics, measured enforcement lag and owner identities bound to profile/decision hashes. All MISSING; TASK-005 remains incomplete and execution must return BUDGET_UNCONFIGURED until resolved.
+The owner approves the CPU time and the tolerances now, for the experiment. The gate closes when the
+measurements exist and the owner has approved real limits with a stated margin above the W1 maximum. A
+different supported host needs its own measurement.

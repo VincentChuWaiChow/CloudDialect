@@ -6,7 +6,7 @@
 
 CloudDialect is source-available under CloudDialect Community License 1.0. Commercial use requires a separate executed license. This specification does not change the licensing model.
 
-**Status: conditional specification, not implementation-ready.** All requirement evidence is `MISSING`. Documentation validation is not implementation or security evidence. The five mandated architecture decisions remain unresolved. The user authorized conditional design and decision-gated tasks on 2026-10-22; this is not approval of any mechanism.
+**Status: conditional specification, not implementation-ready.** All requirement evidence is `MISSING`. Documentation validation is not implementation or security evidence. The owner made the five mandated architecture [decisions](decisions/README.md) on 2026-12-28; their evidence is missing.
 
 **Source hierarchy:** the supplied execution-isolation brief defines intent and includes research pages 12–13 excerpts; checked-in Spec 1 documents define the intended dependency; current source defines what exists. The full research PDF was not independently extracted in this run. The source snapshot is `ad2b4bd0823c1a092e9a331c69a600ecad96bb6c`.
 
@@ -18,7 +18,7 @@ CloudDialect is source-available under CloudDialect Community License 1.0. Comme
 - **Tenant:** an operator-authenticated administrative owner; **project** is the separate data-isolation domain within that owner. Every access is scoped to both, including projects belonging to one tenant.
 - **Run / attempt:** a logical execution and one of its bounded tries. Each retry has a distinct attempt identity; a new attempt does not reset the run's cumulative budget.
 - **Capability:** an explicitly authorized operation on a bounded resource, data class, and destination for a specific identity, project, and execution purpose.
-- **Execution profile:** approved, measured configuration specifying finite limits and tested environment support. Values and enforcement technology are unresolved, not default-unlimited.
+- **Execution profile:** approved, measured configuration specifying finite limits and tested environment support. The mechanism is [chosen](decisions/README.md), the values are not measured yet; a missing value blocks and never means unlimited.
 - **Execution budget:** remaining cumulative run allowances, including CPU time, wall time, memory accounting, process/output/storage bounds, attempts, and authorized external operation/model-use quotas where enabled.
 - **Admitted input identity:** immutable digest of the input artifact set known before launch, including dependencies and configuration relevant to the requested operation.
 - **Candidate identity:** immutable identity plus content digest of the resulting artifact set, bound to its originating input and attempt after production and frozen before verification. A preexisting candidate used for verification already has this identity; a new transformation output does not have a knowable digest before launch.
@@ -27,6 +27,7 @@ CloudDialect is source-available under CloudDialect Community License 1.0. Comme
 - **Audit record:** attributable metadata linking inputs, plans, patches, tests, reviewers, execution identities, policy decisions, and outcomes without embedding secrets.
 - **Terminal blocker:** a terminal attempt outcome with an explicit reason and recovery instructions; no promotion to accepted or automatic continuation in that attempt.
 - **Offline mode:** no outbound network traffic from the run's workers or run-serving model, credential, telemetry, resolver, and audit paths; unrelated host traffic is outside the measurement scope.
+- **Qualification experiment:** throwaway code outside the production crate that produces evidence for a gate with synthetic input ([definition](qualification/isolation-plan.md#what-the-experiment-is)). It admits no execution profile and accepts nothing, so REQ-003.1 binds the Core and not the experiment.
 - **Qualification suite:** versioned, independently maintained adversarial fixtures and observation procedures executed on declared deployment profiles. Passing is scoped evidence, not proof against all attacks.
 
 ## User Roles
@@ -69,7 +70,7 @@ Criterion `N.M` means criterion M under Requirement N. Stable aliases `REQ-001` 
 
 **User Story:** As the framework core, I want a language-independent supervised worker lifecycle so that untrusted analysis and transformation cannot become uncontrolled host execution.
 
-**Verification method:** integration test and adversarial test (handshake, malformed output, inherited handles, forked descendants, crash, and host capability probes); review of supported environment matrix.
+**Verification method:** integration test and adversarial test (protocol version, malformed output, inherited handles, forked descendants, crash, and host capability probes); review of supported environment matrix.
 
 **Evidence status:** `MISSING`
 
@@ -299,29 +300,22 @@ Criterion `N.M` means criterion M under Requirement N. Stable aliases `REQ-001` 
 
 ## Unresolved Decisions
 
-All five items below are **UNRESOLVED**, not implied defaults. Decision records need evidence, owner approval, affected-criterion review, and downstream revalidation before implementation activation.
-
-| ID | Unresolved decision | Required decision evidence / owner | Gate |
-|---|---|---|---|
-| UD-1 | Isolation mechanism: namespaces, seccomp-bpf, containers, WebAssembly, or combination not selected. | Security/operations owners compare boundary strength, Linux/macOS/CI portability and support, maintenance cost, failure modes, adversarial results. Unsupported environments must fail closed. | REQ-001, REQ-002, REQ-003, REQ-005, REQ-008 |
-| UD-2 | Worker IPC: versioned JSON-RPC over stdio is a research recommendation only; message schema, framing, compatibility rules, and wire error codes not defined. | Core/worker owners specify bounded parsing, correlation, startup negotiation, cancellation, backpressure, and security tests. | REQ-001, REQ-003, REQ-006, REQ-010 |
-| UD-3 | Credential injection/delivery mechanism not selected. | Security/operations owners evaluate environment, mounted files, proxy, or alternatives against least privilege, expiry/revocation, observability and leak tests. | REQ-005, REQ-006, REQ-010 |
-| UD-4 | Audit persistence backend and initial retention policy not selected. | Operations/security owners define durability, tamper evidence, project authorization, outage behavior, restore, deletion, and external/offline compatibility. Related persisted-data retention classes need explicit policy too. | REQ-007, REQ-009, REQ-010 |
-| UD-5 | Resource-limit values not established. | Core/operations owners measure a reference workload and adversarial saturation before approving CPU, memory, wall, process, storage, output, attempt, cleanup, and enabled external-use budgets; units and accounting semantics must be explicit. | REQ-001, REQ-003, REQ-010 |
-
-No numerical production defaults, security-strength claims for unselected technology, or invented public API outcomes are introduced. Configured-boundary tests are specified now; numerical qualification and platform claims remain gated. BG-01 is an additional upstream readiness blocker, not a resolved architecture choice.
+None of the five questions is open any more: the owner decided them on 2026-12-28. Their **gates** are
+open until the evidence exists. The [decision register](decisions/README.md) says what was decided,
+which requirements each gate covers, how it closes, and how version 1 meets criteria about features
+that it doesn't have. It also lists what still waits for the owner. BG-01 is a sixth gate. No numbers for production exist yet.
 
 ## Threat Model
 
 Trust assumptions: operator-authorized control-plane code, identity source, policy/signing roots, acceptance-control assets, and host enforcement are trusted. A malicious tenant, pack, dependency, repository, model response, or worker may control all candidate input and execution inside its domain. Compromise of trusted roots requires a different incident response; signatures do not make a pack trusted code.
 
-| Surface | Asset | Attacker capability / entry point | Trust boundary | Required enforcement (technology unresolved) | Adversarial test requirement | Residual risk |
+| Surface | Asset | Attacker capability / entry point | Trust boundary | Required enforcement | Adversarial test requirement | Residual risk |
 |---|---|---|---|---|---|---|
 | Repository, dependency and build execution | Host files, core integrity, compute | Malicious build scripts, dependencies and forks executed during analysis/build/startup | Worker descendants → host/core/other execution domains | Launch-before-code confinement; restricted mounts/handles/network; cumulative budgets; confirmed cleanup (1.1–1.8, 2.1–2.9, 3.1–3.10) | T-01: traversal/link races, host sockets, fork bombs, resource/log flooding, startup scripts, descendants surviving parent exit | Kernel/runtime vulnerabilities and privileged-host compromise remain; only qualified profiles supported. |
 | Prompt injection through code, docs, retrieval and tool output | Secrets, permissions, acceptance rules | Arbitrary instruction text or encoded payload entering model/tool context | Untrusted data → external policy and acceptance control | Concrete tool authorization, protected rules, route/egress policy (4.1–4.6, 5.1, 6.1–6.8) | T-02: request secrets, widen policy, weaken oracle, redirect a valid tool to unauthorized destinations, encode exfiltration in output | Semantic attacks within already-authorized data flows remain possible; prompt filters alone are not a boundary. |
 | Transformation packs and toolchains | Executable identity, permission policy, release trust | Tampered or malicious correctly signed pack; poisoned dependency/version resolution | Distribution/input → admitted executable set | Immutable identities, authorized provenance/signing/version checks, same confinement for signed packs (4.7–4.10, 2.8) | T-03: digest tamper, disallowed signer/version, dependency substitution, malicious signed pack seeking escalation | Compromised signing roots or approved toolchain vulnerabilities remain; provenance is not correctness. |
 | Verifier, test oracle and evidence | Acceptance integrity | Remove assertions, forge output, substitute candidate or stale results | Candidate/test execution → protected selection/oracle/results/approval | Independent acceptance control, identity binding, trusted observations, fresh approval, atomic decision ordering (8.1–8.11, 10.8–10.12) | T-04: assertion removal, fabricated pass, zero/partial test run, stale replay, mutation between check and acceptance; all seeded critical defects blocked/rejected | Incomplete oracle coverage can miss unseeded defects; passing does not prove universal equivalence. |
-| Credentials and cloud access | Test credentials and cloud resources | Credential harvesting, unauthorized API use, cross-project access from worker/tool/model | Credential authority → scoped operation and project | No ambient credentials; purpose/resource/lifetime scope; egress limits; fresh retry authorization (5.1–5.9, 4.1–4.6) | T-05: host environment/metadata/agent probes, forbidden read/write, cross-project resource, expiry/revocation, model/log/checkpoint leak canaries | An authorized credential-bearing worker may misuse its granted operations; cloud policy and chosen mechanism must bound damage. |
+| Credentials and cloud access | Test credentials and cloud resources | Credential harvesting, unauthorized API use, cross-project access from worker/tool/model | Credential authority → scoped operation and project | No ambient credentials; purpose/resource/lifetime scope; egress limits; fresh retry authorization (5.1–5.9, 4.1–4.6) | T-05: host environment/metadata/agent probes, forbidden read/write, cross-project resource, expiry/revocation, model/log/checkpoint leak canaries | Version 1 has no credential-bearing worker (UD-3). A later one could misuse its granted operations; that needs a new decision. |
 | Source, artifacts, caches and model egress | Confidential project data and evidence | Guess IDs, poison cache/retrieval, export another project's data, leak via prompts/logs | Project A → project B, provider or export recipient | Authenticated project partitioning, cache provenance, explicit egress/retention, deletion-aware restore (6.5–6.8, 7.1–7.10, 9.7) | T-06: same-tenant/different-project and cross-tenant cache/index contamination; log/prompt/export leakage; stale restore after deletion | Approved recipients may retain data under their terms; backup erasure and side-channel limits remain explicit. |
 
 ## Acceptance Gate Traceability
