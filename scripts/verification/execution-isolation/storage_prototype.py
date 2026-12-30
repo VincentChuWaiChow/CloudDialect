@@ -223,7 +223,8 @@ class Store:
                     if not ending:
                         raise Refused("RECOVERY_BLOCKED")
                     broken = True
-                if row["state"] not in expects:
+                # The state of a broken run means nothing. If it hasn't ended, it ends now.
+                if row["state"] not in expects and not (broken and row["ended"] is None):
                     raise Refused("state")
                 if key in self.doomed and not ending:
                     raise Refused("AUDIT_UNAVAILABLE")
@@ -231,7 +232,7 @@ class Store:
                 if broken and name in ("stopping", "ended"):
                     row.update(reason="RECOVERY_BLOCKED", used=row["reserved"])
                     row["state"] = "blocked" if name == "ended" else row["state"]
-                if row["state"] in TERMINAL and row["ended"] is None:
+                if name in ("accepted", "ended"):
                     row["ended"] = int(self.clock())
                 files = sorted(self.file_rows(who, run) + ([list(file)] if file else []))
                 last = max([event["number"] for event in self.rows("event", who, run)], default=0)
@@ -368,7 +369,7 @@ class Store:
         self.step(who, run, "accepted", ("verifying",), change)
 
     def stop(self, who, run, reason, spent=None):
-        """Cancel, revoke, reject or exhaust. The container is stopped even without the database."""
+        """Cancel, revoke, reject or exhaust. The containers are stopped whatever the database says."""
         if reason not in REASONS:
             raise Refused("reason")
         problem = None
@@ -376,10 +377,9 @@ class Store:
             try:
                 self.step(who, run, "stopping", ACTIVE, lambda row: row.update(state="stopping", reason=reason))
             except Refused as refusal:
-                if refusal.code not in ("AUDIT_UNAVAILABLE", "RECOVERY_BLOCKED"):
-                    raise
-                self.doomed.add((who.tenant, who.project, run))
                 problem = refusal
+                if refusal.code in ("AUDIT_UNAVAILABLE", "RECOVERY_BLOCKED"):
+                    self.doomed.add((who.tenant, who.project, run))
             clean = all([self.containers.stop(container(who, run, role)) for role in ("worker", "verifier")])
             if problem:
                 raise problem
@@ -436,10 +436,11 @@ class Store:
         """A user deletes the content of the project. The answer names what stays."""
         receipt = {}
         for run in self.list(who):
-            if self.row(who, run)["state"] in ACTIVE:
-                self.stop(who, run, "CANCELLED")
-            self.expire(who, run)
-            row = self.row(who, run)
+            with self.guard:  # Otherwise the run can be accepted between the check and the stop.
+                if self.row(who, run)["ended"] is None:
+                    self.stop(who, run, "CANCELLED")
+                self.expire(who, run)
+                row = self.row(who, run)
             receipt[run] = {"content": row["content"], "stays": "audit metadata",
                             "readers": "members of the project", "until": row["ended"] + AUDIT_DAYS * DAY}
         return receipt
@@ -477,7 +478,7 @@ class Store:
         """End what was interrupted. "left" names the containers that couldn't be stopped."""
         for who, run, row in self.everything():
             clean = row["container"] not in left
-            if row["state"] not in ACTIVE:
+            if row["ended"] is not None:
                 continue
             waiting = row["state"] == "verifying" and row["results"] and "fail" not in row["results"]
             if not waiting or not self.sound(who, run, row):

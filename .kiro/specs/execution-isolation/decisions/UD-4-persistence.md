@@ -35,7 +35,8 @@ as `blocked`, whatever its state. Only a run that waits for approval may go on; 
 **Deletion.** From the deadline on, access is refused. The files go at the next daily pass or the next
 start, whichever comes first. The audit then says that the content is gone and still names its digest.
 If a user deletes a project's data earlier, its active runs are cancelled first; then the same happens
-at once. The answer names what stays: the audit metadata, who may read it, and until when (REQ-007.8).
+at once. No approval can come in between. The answer names what stays: the audit metadata, who may read
+it, and until when (REQ-007.8).
 "Deleted" means unlinked, and for the database `secure_delete=ON`. It doesn't mean that a disk can't be
 read with special tools.
 
@@ -68,9 +69,10 @@ simply repeats the write.
 - **Dispatch and stop exclude each other.** One lock covers the intent and the creation of the container.
   Otherwise a stop in between finds no container, and then one starts for a run that has ended.
 - **Stopping doesn't need the database.** Container names follow from tenant, project, run and role, and
-  start with `clouddialect-`. So a damaged database never keeps a container alive.
-- **If `stopping` can't be written,** the container is stopped anyway, the caller gets
-  `[AUDIT_UNAVAILABLE]`, and the core refuses every further step of this run except stopping it. After a
+  start with `clouddialect-`. An order to stop always stops both containers of the run, whatever its row
+  says. So a damaged or changed database never keeps a container alive.
+- **If `stopping` can't be written,** the container is stopped anyway, the caller gets an error, and the
+  core refuses every further step of this run except stopping it. After a
   restart it no longer knows that, so the caller has to repeat the order.
 
 ## Files
@@ -106,8 +108,8 @@ their number and the last hash. Each event also holds the state, bindings, budge
 step leaves behind; at the start and before acceptance the core compares them with the rows. This finds
 missing, changed or cut-off events and changed rows within a run (REQ-009.4). Such a run ends as `blocked`
 with `[RECOVERY_BLOCKED]`, and its whole reservation stays charged. Its chain is never continued, so no
-later event can make the changed rows look valid. After 180 days all rows of a run go in one
-transaction, so no chain is ever cut. It doesn't find an older copy of the whole database, or a
+later event can make the changed rows look valid; its stored state means nothing any more. After 180
+days all rows of a run go in one transaction, so no chain is ever cut. It doesn't find an older copy of the whole database, or a
 rewrite by somebody who controls the host. Workers can't reach the store at all.
 
 ## Closure

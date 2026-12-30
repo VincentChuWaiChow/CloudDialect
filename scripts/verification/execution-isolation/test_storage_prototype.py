@@ -454,12 +454,56 @@ class Cases(unittest.TestCase):
                 self.refused("RECOVERY_BLOCKED", store.accept, ANN, "r1", binding)
                 # The next start finds it too, and says so.
                 self.open()
-                if name != "state":
-                    last = self.stores[0].audit(ANN, "r1")[0][-1]["run"]
-                    self.assertEqual((last["state"], last["reason"]), ("blocked", "RECOVERY_BLOCKED"))
-                    self.assertEqual(last["used"], last["reserved"])
+                last = self.stores[0].audit(ANN, "r1")[0][-1]["run"]
+                self.assertEqual((last["state"], last["reason"]), ("blocked", "RECOVERY_BLOCKED"))
+                self.assertEqual(last["used"], last["reserved"])
                 self.refused("RECOVERY_BLOCKED", self.stores[0].accept, ANN, "r1", binding)
                 self.refused("RECOVERY_BLOCKED", self.stores[0].status, ANN, "r1")
+
+    def test_store_05_any_column_changed_while_a_container_runs(self):
+        self.until("worker", self.open())
+        self.stores.pop().close()
+        clean, container = self.root / "clean", self.containers.running()[0]
+        shutil.copytree(self.place, clean)
+        with contextlib.closing(sqlite3.connect(self.place / "db")) as db:
+            columns = [row[1] for row in db.execute("PRAGMA table_info(run)")]
+        for column in columns:
+            for value in ("accepted", "x", 0, 10**12, None):
+                for finish in ("stop", "start"):
+                    with self.subTest(column=column, value=value, finish=finish):
+                        self.clock.now = START
+                        for store in self.stores:
+                            store.close()
+                        self.stores.clear()
+                        shutil.rmtree(self.place)
+                        shutil.copytree(clean, self.place)
+                        (self.containers.place / container).touch()
+                        # The start would stop the container before anything has been changed.
+                        with mock.patch.object(self.containers, "running", return_value=[]):
+                            with mock.patch.object(Store, "recover"):
+                                store = self.open()
+                        if store.row(ANN, "r1")[column] == value:
+                            continue
+                        try:
+                            self.edit(f"UPDATE run SET {column} = ?", value)
+                        except sqlite3.IntegrityError:
+                            continue  # The database itself refuses this value.
+                        if finish == "stop":
+                            with contextlib.suppress(Refused):
+                                store.stop(ANN, "r1", "CANCELLED")
+                        else:
+                            with contextlib.suppress(Refused):
+                                self.open()
+                        self.assertEqual(self.containers.running(), [])
+                        self.assertRaises(Refused, store.accept, ANN, "r1", "")
+                        if column in columns[:3]:
+                            self.refused("RECOVERY_BLOCKED", self.open)
+                            continue
+                        store = self.open()
+                        self.assertFalse(store.is_visible(store.row(ANN, "r1")) and store.audit(ANN, "r1")[1])
+                        if column != "ended":  # Nothing else says when the run ended.
+                            self.clock.now += 365 * DAY
+                            self.assertEqual((self.open().list(ANN), self.files()), ([], []))
 
     def test_store_05_no_later_step_repairs_a_changed_run(self):
         for statement in ("UPDATE run SET approver = 'eve'", "UPDATE run SET used = 0"):
@@ -777,6 +821,9 @@ class Cases(unittest.TestCase):
                 self.refused("RECOVERY_BLOCKED", self.open)
             self.assertEqual(self.containers.running(), [])
             path.write_bytes(good)
+            if name == "while running":  # The order still counts when the database can be read again.
+                store.db.execute("PRAGMA shrink_memory")
+                self.refused("AUDIT_UNAVAILABLE", store.worked, ANN, name, b"late", 1)
             self.stores.clear()
             store.close()
 
@@ -833,6 +880,29 @@ class Cases(unittest.TestCase):
         self.assertEqual(len(self.files()), 3)  # Those of the other project.
         self.assertTrue(all(store.audit(ANN, run)[1] for run in ("active", "done")))
         self.assertEqual(store.delete(ANN), receipt)
+
+    def test_store_19_approved_while_the_user_deletes(self):
+        store = self.open()
+        self.until("verified", store)
+        binding, row, threads = store.status(ANN, "r1")["binding"], store.row, []
+
+        def approve():
+            with contextlib.suppress(Refused):
+                store.accept(ANN, "r1", binding)
+
+        def slow(*arguments):
+            found = row(*arguments)
+            if not threads:
+                threads.append(threading.Thread(target=approve))
+                threads[0].start()
+                threads[0].join(0.2)
+            return found
+
+        with mock.patch.object(store, "row", slow):
+            receipt = store.delete(ANN)
+            threads[0].join()
+        self.assertEqual((receipt["r1"]["content"], self.files()), ("deleted", []))
+        self.assertEqual(store.status(ANN, "r1")["state"], "cancelled")
 
     def test_store_19_user_deletes_while_a_step_writes(self):
         store = self.open()

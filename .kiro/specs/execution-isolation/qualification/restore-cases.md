@@ -46,8 +46,8 @@ rtk proxy python3 scripts/verification/execution-isolation/test_storage_prototyp
   deadlines. It was killed at each of its roughly 1,750 system calls, about 200 times in the
   middle of a commit. Every time the next start brought the store into a permitted state.
 - **Disk full:** the kernel refused the writes, in every step and at six different positions.
-- **Do the tests notice a mistake?** 83 defects were put into the prototype one at a time. The
-  tests found 81. The other two change nothing that can be observed: `BEGIN` without `IMMEDIATE`, because
+- **Do the tests notice a mistake?** 87 defects were put into the prototype one at a time. The
+  tests found 85. The other two change nothing that can be observed: `BEGIN` without `IMMEDIATE`, because
   there is only one connection, and one check that repeats another.
 
 **What it changed in UD-4:** no temporary name for files, because a random name does the same with one step
@@ -56,6 +56,8 @@ order to stop that can't be written, for the first creation of the store, and fo
 
 **For the Rust code**, from mistakes made or nearly made here:
 
+- Once a run is known to have been changed, its stored state may not decide anything. Here it kept a
+  container alive and the content undeleted.
 - An event that is written for a changed run, such as its end or its expiry, must not repair its chain.
 - The daily pass has to know the files that are being written before it lists the directory, and may list
   it only once.
@@ -68,4 +70,6 @@ order to stop that can't be written, for the first creation of the store, and fo
 - A power failure. The tests only check that each `fsync` is there, and in which order.
 - An older database is accepted (STORE-06). The next start even deletes the newer files, because no row
   names them.
+- If somebody changes the date on which a run ended, its content is deleted at the wrong time. The change is
+  found, but nothing else says when the run ended.
 - Containers are files here, the budget is a single number, and nobody checks who the caller is.
