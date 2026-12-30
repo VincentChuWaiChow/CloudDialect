@@ -1,9 +1,10 @@
 # Protocol cases: TASK-002
 
-Status: **NOT RUN**, except that the vectors below are checked against the schema of
+Status: **IPC-01 to IPC-19 pass in the prototype; IPC-20 is NOT RUN.** The [report](#report) waits for
+the owner. The vectors below are also checked against the schema of
 [UD-2](../decisions/UD-2-ipc.md) by
 [test_offline_proposals.py](../../../../scripts/verification/execution-isolation/test_offline_proposals.py).
-That shows that the draft is consistent, not that a parser or a container behaves this way.
+That shows only that the draft is consistent.
 
 ## Messages
 
@@ -52,7 +53,7 @@ stored.
 | IPC-05 | Nothing on stdout | Rejected |
 | IPC-06 | Correct answer with another `id`, for example from an earlier container | Rejected; two containers never get the same `id` |
 | IPC-07 | Unsupported version together with another `id` and an unknown member | Rejected; the core's internal reason names the version |
-| IPC-08 | Image without a supported version in the operator's list; a request over 4 KiB | No container starts |
+| IPC-08 | Image without a supported version in the operator's list; an `operation` that is empty or has 129 characters | No container starts |
 | IPC-09 | Correct answer, status other than 0, or killed by a signal | Attempt failed |
 | IPC-10 | 100,000 nested arrays, or a member name of 1 MB | Rejected without deep recursion, and with at most 16 MiB more memory than IPC-01 |
 | IPC-11 | Stdout, stderr and both together at the output limit, and one byte beyond; the same divided over worker and verifier | At the limit: goes on. Beyond: `[BUDGET_EXHAUSTED]` |
@@ -65,3 +66,26 @@ stored.
 | IPC-18 | Writes a marker to stderr and into `error.message` | The marker is in no log, database, report or Docker directory |
 | IPC-19 | Answer says "accepted", "approved" or status "pass" in its output | No influence on acceptance |
 | IPC-20 | IPC-01, 05, 11 and 14 through Docker with gVisor, log driver `none` | As above; belongs to the [isolation experiment](isolation-plan.md) |
+
+## Report
+
+Prototype: [ipc_prototype.py](../../../../scripts/verification/execution-isolation/ipc_prototype.py),
+Python standard library only. Run on 2026-12-30 with Python 3.13 on Linux 6.18:
+
+```sh
+rtk proxy python3 scripts/verification/execution-isolation/test_ipc_prototype.py
+```
+
+**Result:** the messages above and IPC-01 to IPC-19 pass, also with twelve runs at the same time. To see
+whether the tests notice a mistake, 28 defects were put into the prototype one at a time. They noticed 27;
+the missing check, for a wrong `jsonrpc`, was added.
+
+**What it changed in UD-2:** the limit of 4 KiB for a request is gone, because no valid request can reach
+it.
+
+**For the Rust code:** a search for the end of a string that starts again at every quote takes quadratic
+time on hostile input. Each byte may be looked at only once. One of the 28 defects was exactly this.
+
+**What it doesn't show:** the workers are ordinary processes, stopped as a process group. A process that
+leaves the group escapes from that; only the cgroup of UD-1 can catch it (ISO-04). Docker's own handling of
+the streams is IPC-20.

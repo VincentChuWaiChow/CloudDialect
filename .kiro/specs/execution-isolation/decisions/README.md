@@ -24,7 +24,7 @@ implementation start; it doesn't make any environment supported.
 | Gate | Requirements | Enforced by | Cases | Evidence needed | Now |
 |---|---|---|---|---|---|
 | UD-1 | REQ-001, REQ-002, REQ-005, REQ-008 | Settings of the container, compared from the host before the start; `cgroup.kill` | ISO-00 to ISO-09, ISO-12, LIM-00 | Accepted report of an approved run | OPEN, not run |
-| UD-2 | REQ-001, REQ-003, REQ-006, REQ-010 | Strict reader in the core; nothing is used before cleanup is confirmed | Schema vectors, IPC-01 to IPC-20 | Accepted report of the prototype | OPEN, only vectors checked |
+| UD-2 | REQ-001, REQ-003, REQ-006, REQ-010 | Strict reader in the core; nothing is used before cleanup is confirmed | Schema vectors, IPC-01 to IPC-20 | Accepted report of the prototype | OPEN, [report](../qualification/ipc-cases.md#report) without IPC-20 |
 | UD-3 | REQ-004, REQ-005, REQ-006, REQ-010 | Environment allowlist, no network, core refuses cloud operations | CRED-01 to CRED-06, CRED-08 | Same run as UD-1 | OPEN, not run |
 | UD-4 | REQ-007, REQ-009, REQ-010 | One transaction per step, scoped keys, digests, lock file | STORE-01 to STORE-19 | Accepted report of the prototype | OPEN, not run |
 | UD-5 | REQ-001, REQ-003, REQ-010 | cgroup limits of the run; core for CPU time, wall clock and output | LIM-00 to LIM-08, W0 to W2 | Measurements and real limits approved by the owner | OPEN, not measured |
@@ -64,7 +64,7 @@ They stay in force. Their test is that the feature is refused or absent; it isn'
 3. If ISO-09 b ends with "not solved": whether the engine is still worth building, because then no
    obligation about side effects, such as S3 calls, can be accepted.
 4. The real limits and their margin, with a ceiling for the size of the input
-   ([UD-5](UD-5-budgets.md#closure)), and the three parsing limits of [UD-2](UD-2-ipc.md#limits).
+   ([UD-5](UD-5-budgets.md#closure)), and the two parsing limits of [UD-2](UD-2-ipc.md#limits).
 5. Who callers and approvers are and how the core recognizes them (REQ-007.1, REQ-008.8), and whose
    signatures on packs count, in which format (REQ-004.7). No record decides that yet.
 6. The open points and both approvals of [BG-01](BG-01-upstream.md#needed-to-close).

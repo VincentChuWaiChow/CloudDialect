@@ -17,8 +17,8 @@ Earlier preparation, its counts and the Firecracker plan are history: see the [v
 
 | Order | Step | Task | Needs first | Blocked by |
 |---|---|---|---|---|
-| **1, next** | Prototype of the protocol and the storage rules: Python standard library only, no container. Runs the IPC cases without IPC-20, and STORE-01 to STORE-19 | 1.2, 1.4 | Nothing | Nobody |
-| 2 | Write the gVisor experiment and its manual workflow; don't run it | 1.1, 1.3, 1.5 | Step 1 for IPC-20 | Nobody |
+| **1, next** | Prototype of the storage rules: Python standard library only, no container. Runs STORE-01 to STORE-19. The one for the protocol [exists](qualification/ipc-cases.md#report) | 1.4 | Nothing | Nobody |
+| 2 | Write the gVisor experiment and its manual workflow; don't run it | 1.1, 1.3, 1.5 | Nothing | Nobody |
 | 3 | One harmless run: ISO-00 and LIM-00 | 1.1 | Step 2 merged | Owner approves the run |
 | 4 | All cases and measurements | 1.1, 1.2, 1.3, 1.5 | Step 3 passed | Owner approves the run and the CPU time |
 | 5 | Close BG-01 | 1.6 | Step 4, and the open points in [BG-01](decisions/BG-01-upstream.md#needed-to-close) | Owner decides and signs |
