@@ -1531,7 +1531,7 @@ class Repairs(unittest.TestCase):
         other.join()
         self.assertEqual((second, store.status(ANN, "r1")["reason"]), (["state"], "ACCOUNTING_UNKNOWN"))
 
-    # STORE-51: found by the last review
+    # STORE-51: found by the last reviews
 
     def test_store_51_closed_store_stops_nothing(self):
         """Another coordinator may own the containers by now."""
@@ -1562,6 +1562,18 @@ class Repairs(unittest.TestCase):
                 storage, "names", lambda handle: sorted(found(handle), key=lambda name: name != storage.folder(ANN, "r1"))):
             self.refused("RECOVERY_BLOCKED", store.tidy)
         self.assertEqual([orphan.exists() for orphan in orphans], [False, False])
+
+    def test_store_51_change_found_by_the_audit(self):
+        """Reading the audit notes the change too, so putting the row back doesn't help."""
+        store = self.open()
+        self.until("verified", store)
+        approved = store.status(ANN, "r1")["binding"]
+        used = store.status(ANN, "r1")["used"]
+        self.edit("UPDATE run SET used = 0")
+        events, sound = store.audit(ANN, "r1")
+        self.assertEqual((events[-1]["previous"], sound), ("broken", False))
+        self.edit(f"UPDATE run SET used = {used}, state = 'verifying', reason = NULL, ended = NULL")
+        self.refused("RECOVERY_BLOCKED", store.accept, ANN, "r1", approved)
 
 
 if __name__ == "__main__":

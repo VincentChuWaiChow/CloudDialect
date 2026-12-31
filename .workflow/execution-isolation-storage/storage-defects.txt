@@ -109,6 +109,7 @@ found | ended run is checked without the lock | test_store_49_ended_run_is_check
 found | changed row names the container to stop | test_store_49_changed_name_without_a_list_of_containers
 found | new container counts as stopped | test_store_49_container_that_starts_after_a_bad_pass
 found | row isn't read after the dispatch as part of it | test_store_49_row_that_cannot_be_read_after_the_dispatch
+found | audit doesn't note a change | test_store_51_change_found_by_the_audit
 found | closed store stops containers | test_store_51_closed_store_stops_nothing
 found | run that can't be read ends the sweep | test_store_51_run_that_cannot_be_read_during_the_sweep
 found | what is left counts as deleted | test_store_26_content_that_was_moved
@@ -140,4 +141,4 @@ found | one sync less in each commit | test_store_01_all_steps
 found | unclear commit is always an error | test_commit_that_reports_an_error_but_happened
 found | dispatch without the lock | test_store_04_cancelled_while_the_container_is_created
 
-141 defects, 141 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.
+142 defects, 142 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.

@@ -798,8 +798,10 @@ class Store:
     def audit(self, who, run):
         with self.guard:
             row = self.visible(who, run, decision=False)
-            events = [parse(event["body"]) for event in self.rows("event", who, run, "number")]
-            return events, self.sound(who, run, row)
+            sound = self.sound(who, run, row)
+            with contextlib.suppress(Refused):  # The audit stays readable, also if this can't be written.
+                self.find_change(who, run)
+            return [parse(event["body"]) for event in self.rows("event", who, run, "number")], sound
 
     def read(self, who, run, kind):
         with self.guard:

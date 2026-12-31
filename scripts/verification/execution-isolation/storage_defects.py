@@ -141,6 +141,7 @@ DEFECTS = (
     ("changed row names the container to stop", 'set().union(*(self.both(who, run) for who, run, _ in self.everything()))', '{row["container"] for _, _, row in self.everything() if row["container"]}'),
     ("new container counts as stopped", '                self.halted.discard(container)  # This one is new.\n', ''),
     ("row isn't read after the dispatch as part of it", '            try:\n                container = self.row(who, run)["container"]\n', '            container = self.row(who, run)["container"]\n            try:\n'),
+    ("audit doesn't note a change", '                self.find_change(who, run)\n            return [parse', '                pass\n            return [parse'),
     ("closed store stops containers", 'if self.handle is None:  # Without', 'if False:  # Without'),
     ("run that can't be read ends the sweep", '                except Refused as refusal:  # The other directories still get their turn.\n                    problem = problem or refusal\n', ''),
     ("what is left counts as deleted", 'return self.remove_empty(directory)  # Whatever', 'self.remove_empty(directory)\n        return True  # Whatever'),
