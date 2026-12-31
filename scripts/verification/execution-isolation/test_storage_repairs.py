@@ -1378,6 +1378,42 @@ class Repairs(unittest.TestCase):
             self.refused("CLOCK_UNCONFIRMED", store.tidy)
         self.assertEqual(set(running()), {store.name(ANN, "r1", "worker")} - store.halted)
 
+    def test_store_49_changed_name_without_a_list_of_containers(self):
+        """The row of a changed run may name a container of somebody else."""
+        store = self.open()
+        self.until("worker", store)
+        self.containers.create("postgres")
+        self.edit("UPDATE run SET container = 'postgres'")
+        self.clock.now += 400 * DAY
+        with mock.patch.object(self.containers, "running", side_effect=OSError):
+            self.refused("CLOCK_UNCONFIRMED", store.tidy)
+        self.assertEqual(self.containers.running(), ["postgres"])
+
+    def test_store_49_container_that_starts_after_a_bad_pass(self):
+        store, rows = self.open(), Store.rows
+        self.until("admitted", store)
+
+        def damaged(table, *arguments, **options):
+            if table == "event":
+                raise Refused("RECOVERY_BLOCKED")
+            return rows(store, table, *arguments, **options)
+
+        with mock.patch.object(store, "rows", damaged):
+            self.refused("RECOVERY_BLOCKED", store.tidy)
+        store.dispatch(ANN, "r1")
+        stop_all(store)
+        store.worked(ANN, "r1", b"complete", 5)
+        self.assertEqual(store.status(ANN, "r1")["state"], "verifying")
+
+    def test_store_49_changed_end_is_noted_by_a_late_result(self):
+        store = self.open()
+        self.until("worker", store)
+        self.edit(f"UPDATE run SET ended = {self.clock.now}")
+        self.refused("RECOVERY_BLOCKED", store.worked, ANN, "r1", b"c", 1)
+        self.edit("UPDATE run SET ended = NULL, state = 'running'")
+        self.refused("RECOVERY_BLOCKED", store.worked, ANN, "r1", b"c", 1)
+        self.assertEqual((self.containers.running(), len(self.files())), ([], 1))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -57,7 +57,7 @@ for that there is only SQLite's documentation and the honesty of the disk.
 | STORE-46 | Answers of the runtime that are no list of names; stopping while other work holds the lock; several runs on a full disk; a container that comes back | Not confirmed; every container stops, and the pass tries again |
 | STORE-47 | From the code review: the clock jumps while a container runs; a changed run can't be ended; two admissions of one run at once; `id` is lost; the same refusal again and again; a directory can't be opened once | The container stops and nothing is read; the pass goes on; one file at a time; the containers are named; recorded once; the audit says "unknown" instead of "missing" |
 | STORE-48 | From the review of STORE-47: the pass stopped a container because of the clock or the number of runs, then all is well again; documents for a run that doesn't exist; writing without a clock; `id` with another name | The run ends with `[ACCOUNTING_UNKNOWN]` and its result doesn't count; nothing is written; the containers are named, or it says that nobody knows |
-| STORE-49 | From the review of STORE-48: the runs, or one of them, can't be read during the pass; no list of containers, or two that differ; a user stops such a run; documents of a run that has ended; an order to stop a run that doesn't exist yet | Containers stop, only those of the run if only one can't be read; the whole reservation is charged; nothing is written; the run can be admitted later |
+| STORE-49 | From the review of STORE-48: the runs, or one of them, can't be read during the pass; no list of containers, or two that differ; a user stops such a run; documents of a run that has ended; an order to stop a run that doesn't exist yet; a changed row that names a container of somebody else; a container that starts after such a pass | Containers stop, only those of the run if only one can't be read; the whole reservation is charged; nothing is written; the run can be admitted later; the other container isn't touched; the new container counts |
 
 Restoring from a backup isn't tested, because there are no backups. REQ-007.9 and REQ-009.9 stay MISSING.
 
@@ -85,19 +85,19 @@ rtk proxy python3 storage_defects.py ../../../.kiro/specs/execution-isolation/qu
 | | Before the repair | Now |
 |---|---|---|
 | The 40 older tests | 40 pass | 40 pass, [adapted](#changes-to-the-older-tests) |
-| The 78 new tests | 75 fail against the prototype of commit `7c358cf` | 78 pass |
+| The 81 new tests | 78 fail against the prototype of commit `7c358cf` | 81 pass |
 | Killed at each system call | about 1,750 calls, 203 in a commit | about 2,595 calls, 220 in a commit; the recovery after it was killed too, about 2,500 times |
 | Planted defects | [withdrawn](#planted-defects) | 120 of 120 found |
 
 The three new tests that passed before are STORE-30 without storage, STORE-40 and STORE-42. They keep what already
-worked. Some of the 75 fail before only because a function didn't exist yet, such as confirming the time.
+worked. Some of the 78 fail before only because a function didn't exist yet, such as confirming the time.
 To repeat it, put `storage_prototype.py` and `test_storage_prototype.py` of that commit and today's
 `test_storage_repairs.py` into one directory and run the last one there.
 
 ### Findings and repairs
 
 "Before" is what the prototype of commit `7c358cf` did. "R" marks what five independent reviews of the first repair
-found, "C" what the code review after them found, and "I" what two more independent reviews found, one of the repairs of "C" and one of the repairs after it. There, "before" is the version that they read.
+found, "C" what the code review after them found, and "I" what independent reviews of the repairs of "C" found, and of the repairs after those. There, "before" is the version that they read.
 
 | Finding | Requirement | Root cause | Repair | Cases |
 |---|---|---|---|---|
@@ -133,7 +133,7 @@ found, "C" what the code review after them found, and "I" what two more independ
 | I: documents of a run that ended long ago could stay without a deadline after a crash | 7.6 | The pass could delete the run in between | Refused before anything is written | STORE-49 |
 | I: an order to stop a run that didn't exist blocked its later admission | 9.6 | The order was remembered for a run that wasn't there | Forgotten at the admission | STORE-49 |
 | I: a user who stopped such a run could have it charged too little, and the refusal of its result wasn't recorded | 3.9, 9.2 | The user's number counted; the record was refused too | Whole reservation; recorded | STORE-49 |
-| I: without a list of containers the pass stopped none; two lists could differ, so a partial result counted | 9.6, 10.12 | It relied on the list alone, and asked twice | Names from the database; one list | STORE-49 |
+| I: without a list of containers the pass stopped none; two lists could differ, so a partial result counted | 9.6, 10.12 | It relied on the list alone, and asked twice | The names of both containers of every run; one list | STORE-49 |
 | The `fsync` of a new store wasn't tested | 9.1 | No case for it | Case, also with interruptions | STORE-39 |
 
 ### Changes to the older tests

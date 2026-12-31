@@ -103,8 +103,8 @@ simply repeats the write.
   whatever its row says. It does so at once, before it waits for other work, and again after `stopping`. The daily
   pass stops containers of this store that no active run uses. So a damaged or changed database never keeps a container alive for longer than a day.
 - **If the pass can't trust the clock or can't read the runs,** it stops all containers of the store, and if it can't
-  check one run, those of that run. Without a list from the runtime it stops those that the database names. What they
-  did so far is partial. So their runs can't go on and end with `[ACCOUNTING_UNKNOWN]` and the whole reservation at the
+  check one run, those of that run. Without a list from the runtime it orders both containers of every run
+  to stop, by the names that follow from the run and not those in its row. What they did so far is partial. So their runs can't go on and end with `[ACCOUNTING_UNKNOWN]` and the whole reservation at the
   next pass that works. That is also so if another program locks the database for longer than SQLite waits.
 - **If `stopping` can't be written,** the container is stopped anyway, the caller gets an error, and the
   core refuses every further step of this run except stopping it. After a

@@ -288,7 +288,8 @@ class Store:
         except Refused:
             found = set()
             with contextlib.suppress(Refused):
-                found = {row["container"] for _, _, row in self.everything() if row["container"] and not row["ended"]}
+                # Not the names in the rows: those of a changed run may belong to somebody else.
+                found = set().union(*(self.both(who, run) for who, run, _ in self.everything()))
         self.halt_active(found)
 
     def halt_active(self, found):
@@ -549,7 +550,9 @@ class Store:
             if row is None:
                 raise Refused("PERMISSION_DENIED")
             if row["ended"] is not None:
-                raise Refused("state")
+                sound = self.sound(who, run, row)
+                self.find_change(who, run)
+                raise Refused("state" if sound else "RECOVERY_BLOCKED")
         with contextlib.ExitStack() as stack:
             yield [stack.enter_context(self.file(who, run, kind, content)) for kind, content in contents.items()]
 
@@ -644,8 +647,10 @@ class Store:
         # The guard covers both: otherwise a stop in between finds no container, and then one starts.
         with self.guard:
             self.step(who, run, "dispatched", ("prepared", "verifying"), change)
+            container = self.row(who, run)["container"]
+            self.halted.discard(container)  # This one is new.
             try:
-                self.containers.create(self.row(who, run)["container"])
+                self.containers.create(container)
             except Exception:  # It may run all the same.
                 self.stop(who, run, "ACCOUNTING_UNKNOWN")
                 raise Refused("ISOLATION_UNAVAILABLE") from None
