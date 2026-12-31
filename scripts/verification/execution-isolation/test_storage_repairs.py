@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cases STORE-20 to STORE-51: what the first report on UD-4 didn't cover. Synthetic data only.
+"""Cases STORE-20 to STORE-52: what the first report on UD-4 didn't cover. Synthetic data only.
 
 Run against the first prototype, they show the defects. Its files are in commit 7c358cf.
 """
@@ -1634,6 +1634,105 @@ class Repairs(unittest.TestCase):
         with mock.patch.object(store, "write", side_effect=sqlite3.OperationalError("full")):
             self.assertEqual((store.list(ANN), store.audit(ANN, "r1")[1]), (["r1"], False))
         self.assertFalse(store.audit(ANN, "r1")[1])
+
+    # STORE-52: found by the review before the merge
+
+    def test_store_52_wrong_use_that_cannot_be_written(self):
+        """No second report may replace it, although nothing could be noted at that moment."""
+        def lock():
+            other = sqlite3.connect(self.place / "db", isolation_level=None)
+            other.execute("BEGIN IMMEDIATE")
+            return other
+
+        def jump():
+            self.clock.now += 400 * DAY
+
+        for name, spoil, restore in (
+            ("locked", lock, lambda other: other.close()),
+            ("number of runs", lambda: self.edit("UPDATE store SET runs = 2"),
+             lambda _: self.edit("UPDATE store SET runs = 1")),
+            ("clock", jump, lambda _: setattr(self.clock, "now", self.clock.now - 400 * DAY)),
+        ):
+            for last, call in (("worker", lambda store, spent: store.worked(ANN, "r1", b"c", spent)),
+                               ("verifier", lambda store, spent: store.verified(
+                                   ANN, "r1", b"o", ["pass"] * store.row(ANN, "r1")["obligations"], spent, b"e", b"v"))):
+                with self.subTest(name, last=last):
+                    self.again()
+                    store = self.open()
+                    store.db.execute("PRAGMA busy_timeout = 10")
+                    self.until(last, store)
+                    stop_all(store)
+                    spoiled = spoil()
+                    with self.assertRaises(Refused):
+                        call(store, None)
+                    restore(spoiled)
+                    with self.assertRaises(Refused):
+                        call(store, 5)
+
+    def test_store_52_wrong_use_of_a_late_report_that_cannot_be_written(self):
+        """It says nothing about a run without a container."""
+        store = self.open()
+        self.until("verified", store)
+        with mock.patch.object(store, "write", side_effect=sqlite3.OperationalError("full")):
+            with self.assertRaises(Refused):
+                store.verified(ANN, "r1", b"o", ["pass"], -1, b"e", b"v")
+        self.clock.now += 400 * DAY
+        self.refused("CLOCK_UNCONFIRMED", store.verified, ANN, "r1", b"o", ["pass"], -1, b"e", b"v")
+        self.clock.now -= 400 * DAY
+        self.accept(store)
+
+    def test_store_52_number_that_cannot_grow(self):
+        """A damaged number of an event is refused like any other damage, and hides no other run."""
+        store = self.open()
+        self.until("worker", store)
+        self.until("admitted", store, "r2")
+        statement = "UPDATE event SET number = 9223372036854775807 WHERE run = 'r1' AND number = 2"
+        with contextlib.closing(sqlite3.connect(self.place / "db")) as db:
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute(statement)
+            db.execute("PRAGMA ignore_check_constraints = ON")
+            db.execute(statement)
+            db.commit()
+        self.assertEqual(store.list(ANN), ["r1", "r2"])
+        self.assertFalse(store.audit(ANN, "r1")[1])
+        self.refused("RECOVERY_BLOCKED", store.status, ANN, "r1")
+        self.refused("RECOVERY_BLOCKED", store.tidy)
+        self.assertEqual(self.containers.running(), [])
+        self.assertEqual(store.status(ANN, "r2")["state"], "prepared")
+        self.refused("RECOVERY_BLOCKED", self.open)
+
+    def test_store_52_closed_store_writes_nothing(self):
+        old = self.open()
+        self.open()  # Closes the old one.
+        elsewhere = self.root / "elsewhere"
+        elsewhere.mkdir()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(elsewhere)
+        with self.assertRaises(Refused):
+            old.admit(ANN, "r1", b"x", 1, 1)
+        self.assertEqual((os.listdir(elsewhere), self.files()), ([], []))
+
+    def test_store_52_store_that_is_closed_while_it_writes(self):
+        store, closed = self.open(), []
+        self.until("worker", store)
+        stop_all(store)
+        elsewhere = self.root / "elsewhere"
+        elsewhere.mkdir()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(elsewhere)
+        mkdir = os.mkdir
+
+        def closing(*arguments, **options):
+            if not closed:
+                closed.append(1)
+                mkdir(storage.folder(ANN, "r1"))  # Also a directory of this name must not get the file.
+                store.close()
+            return mkdir(*arguments, **options)
+
+        with mock.patch.object(os, "mkdir", closing):
+            with self.assertRaises(Refused):
+                store.worked(ANN, "r1", b"c", 1)
+        self.assertEqual((closed, os.listdir(elsewhere / storage.folder(ANN, "r1"))), ([1], []))
 
 
 if __name__ == "__main__":

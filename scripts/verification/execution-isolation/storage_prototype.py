@@ -57,7 +57,7 @@ CREATE TABLE file (
     PRIMARY KEY (tenant, project, run, kind),
     FOREIGN KEY (tenant, project, run) REFERENCES run ON DELETE CASCADE) STRICT;
 CREATE TABLE event (
-    tenant TEXT, project TEXT, run TEXT, number INTEGER, body TEXT NOT NULL,
+    tenant TEXT, project TEXT, run TEXT, number INTEGER CHECK (number BETWEEN 1 AND 1000000000), body TEXT NOT NULL,
     PRIMARY KEY (tenant, project, run, number),
     FOREIGN KEY (tenant, project, run) REFERENCES run ON DELETE CASCADE) STRICT;
 """
@@ -381,10 +381,11 @@ class Store:
                 with contextlib.suppress(sqlite3.Error):
                     if self.db.in_transaction:
                         self.db.execute("ROLLBACK")
-                if not isinstance(error, sqlite3.Error):
+                if not isinstance(error, (sqlite3.Error, OverflowError)):
                     raise
                 code = getattr(error, "sqlite_errorcode", 0) & 0xFF
-                damaged = code in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+                # A number that is too large for the database can only come from damaged rows.
+                damaged = isinstance(error, OverflowError) or code in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
                 raise Refused("RECOVERY_BLOCKED" if damaged else "AUDIT_UNAVAILABLE") from None
 
     def rows(self, table, who, run, order="1"):
@@ -521,22 +522,26 @@ class Store:
         # The name is new each time, so two steps at once can't overwrite or delete each other's file.
         directory, name = folder(who, run), secrets.token_hex(16)
         with self.guard:
+            if self.files is None:  # Closed. Without this handle the names would mean the current directory.
+                raise Refused("RECOVERY_BLOCKED")
+            files = os.dup(self.files)  # Stays valid if the store is closed in the meantime.
             self.writing.add((directory, name))
         try:
             try:
                 with contextlib.suppress(FileExistsError):
-                    os.mkdir(directory, 0o700, dir_fd=self.files)
-                with opened(directory, inside=self.files) as inside:
+                    os.mkdir(directory, 0o700, dir_fd=files)
+                with opened(directory, inside=files) as inside:
                     with opened(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, inside) as handle:
                         with open(handle, "wb", closefd=False) as stream:
                             stream.write(content)
                         os.fsync(handle)
                     os.fsync(inside)
-                os.fsync(self.files)
+                os.fsync(files)
             except OSError:
                 raise Refused("AUDIT_UNAVAILABLE") from None
             yield kind, name, sha256(content)
         finally:
+            os.close(files)
             with self.guard, contextlib.suppress(OSError, Refused):
                 self.writing.discard((directory, name))
                 if not self.query("SELECT 1 FROM file JOIN run USING (tenant, project, run) "
@@ -669,17 +674,32 @@ class Store:
         self.confirm_cleanup(who, run)
         row.update(container=None, used=row["used"] + spent)
 
-    def complete(self, who, run, spent, name, expects, change, files):
-        def checked(row):
-            if row["container"] and not amount(spent):  # First: no other refusal may hide this one.
-                raise Refused("ACCOUNTING_UNKNOWN")
-            change(row)
+    def check_use(self, who, run, spent, name, expects):
+        """A wrong use ends the run before anything else is looked at. No second report may replace it."""
+        def refuse(row):
+            raise Refused("ACCOUNTING_UNKNOWN" if row["container"] else "state")
 
-        with self.guard:  # No second report may replace one that was wrong.
+        if amount(spent):
+            return
+        with self.guard:
             try:
-                self.step(who, run, name, expects, checked, files)
+                self.step(who, run, name, expects, refuse)
             except Refused as refusal:
-                if refusal.code == "ACCOUNTING_UNKNOWN":
+                if refusal.code not in ("state", "PERMISSION_DENIED", "expired"):
+                    container = True
+                    with contextlib.suppress(Refused):  # A run without a container has nothing to report.
+                        container = (self.row(who, run) or {}).get("container")
+                    if container:
+                        with contextlib.suppress(Refused):  # If it can't be written, the run is doomed.
+                            self.stop(who, run, "ACCOUNTING_UNKNOWN")
+                raise
+
+    def complete(self, who, run, *step):
+        with self.guard:
+            try:
+                self.step(who, run, *step)
+            except Refused as refusal:
+                if refusal.code == "ACCOUNTING_UNKNOWN":  # The pass has stopped the container.
                     self.stop(who, run, "ACCOUNTING_UNKNOWN")
                 raise
 
@@ -688,8 +708,9 @@ class Store:
             self.finished(who, run, row, spent)
             row["state"] = "verifying"
 
-        with self.written(who, run, {"candidate": candidate} if amount(spent) else {}) as files:
-            self.complete(who, run, spent, "worked", ("running",), change, files)
+        self.check_use(who, run, spent, "worked", ("running",))
+        with self.written(who, run, {"candidate": candidate}) as files:
+            self.complete(who, run, "worked", ("running",), change, files)
 
     def verified(self, who, run, observations, results, spent, evidence, verification):
         """There is one result for each obligation. The three documents belong to one step."""
@@ -702,8 +723,9 @@ class Store:
             row["results"] = text(results)
 
         documents = {"observations": observations, "evidence": evidence, "verification": verification}
-        with self.written(who, run, documents if amount(spent) else {}) as files:
-            self.complete(who, run, spent, "verified", ("verifying",), change, files)
+        self.check_use(who, run, spent, "verified", ("verifying",))
+        with self.written(who, run, documents) as files:
+            self.complete(who, run, "verified", ("verifying",), change, files)
         if "fail" in results:
             self.stop(who, run, "REJECTED")
 
