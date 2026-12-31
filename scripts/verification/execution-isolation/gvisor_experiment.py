@@ -1007,7 +1007,8 @@ def main(arguments):
         result["results"]["CRED-08"] = "FAIL"
         text = json.dumps(result, indent=1).replace(CANARY, "[canary]")
     print(text)
-    return 0 if set(result["results"].values()) == {"PASS"} else 1
+    # The last cleanup comes after the last case, so its error is in no result.
+    return 0 if set(result["results"].values()) == {"PASS"} and not result.get("error") else 1
 
 
 if __name__ == "__main__":

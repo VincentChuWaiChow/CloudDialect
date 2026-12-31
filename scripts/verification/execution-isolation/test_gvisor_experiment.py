@@ -394,6 +394,14 @@ class CasesNotice(Simulation):
         self.fresh().log = experiment.CANARY
         self.fails("CRED-08")
 
+    def test_an_error_after_the_last_case_is_no_success(self):
+        for error, wanted in ((None, 0), ("Failed: ip link: busy", 1)):
+            report = {"results": {"ISO-00": "PASS"}, "error": error}
+            with self.subTest(error=error), mock.patch.dict(os.environ, HOSTED, clear=True), \
+                    contextlib.redirect_stdout(io.StringIO()), \
+                    mock.patch.object(experiment.Experiment, "report", lambda *_, report=report: dict(report)):
+                self.assertEqual(experiment.main(["cases"]), wanted)
+
     def test_canary_in_the_report(self):
         report = {"results": {"CRED-08": "PASS"}, "errors": {"x": f"..{experiment.CANARY}.."}}
         output = io.StringIO()
