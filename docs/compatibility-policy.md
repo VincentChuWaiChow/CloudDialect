@@ -97,16 +97,17 @@ EvidenceComplete/Deferred are all non-accepting.
 Validate manifests and documents that you do not trust in a process of their own, with
 limits on memory and time. The bundled catalog does not protect you from these problems:
 
-- An invalid document of 200 KB can take 4.8 GB of memory, because every error holds a copy
-  of its `id` and `format_version`. An invalid manifest of 1 MB can take more than 6 GB,
-  because every error holds a copy of its `pack.id`.
-- Semantic validation validates a document again for every reference to it, and collects its
-  errors again. A valid manifest of 9 KB and a contract of 20 KB can keep it busy for half a
-  minute, and twice as much of both takes four times as long. With an invalid evidence
-  record, 24 KB in three documents can take 1.9 GB.
+- Validation reports every error it finds, and there is no limit on their number. A contract
+  of 300 KB with 100,000 incomplete entries has 500,000 errors, which take 840 MB.
+- Some checks compare lists with each other, so the number of errors grows with the product
+  of their lengths. A manifest of 180 KB with 1,000 operations and a contract of 130 KB with
+  1,000 obligations can have a million errors, which take 450 MB. Blocking gaps grow in the
+  same way, and each holds the full obligation identifier and the full text of the
+  assumption. Documents of 400 KB with one long identifier can take 1 GB.
 
-Repairs are [proposed](../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#decisions-for-the-owner)
-as decision 5.
+These are [measurements](../.workflow/ultracode/bg01-closure-2026-12-31/results/validation-cost.json)
+of single documents, not upper limits. Two worse problems were repaired on 2026-12-31: long
+identifiers are shortened in errors, and one call reads each referenced document once.
 
 Your project's own `Cargo.lock` decides which TOML parser it uses. Keep `toml_parser` at
 1.1.6 or later: with 1.1.5, a manifest of 7 KB can overflow a stack of 2 MB, the usual size

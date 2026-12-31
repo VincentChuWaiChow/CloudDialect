@@ -1,7 +1,9 @@
-use super::document_resolution::resolve_document;
+use std::borrow::Cow;
+
+use super::{lookups::Lookups, shortened::shortened};
 use crate::{
-    BehavioralContract, BehavioralFidelity, DocumentKind, DocumentStore, ErrorCategory,
-    ManifestFidelity, PackManifest, SemanticOutcome, Validator, ValidatorError,
+    BehavioralFidelity, ContractRef, DocumentStore, ErrorCategory, ManifestFidelity, PackManifest,
+    Validator, ValidatorError,
 };
 
 /// Checks cross-document fidelity through the explicit active validator/store.
@@ -11,6 +13,13 @@ pub fn check_fidelity_mapping(
     manifest: &PackManifest,
     store: &dyn DocumentStore,
     validator: &Validator,
+) -> Vec<ValidatorError> {
+    check_fidelity(manifest, &mut Lookups::new(validator, store))
+}
+
+pub(crate) fn check_fidelity(
+    manifest: &PackManifest,
+    lookups: &mut Lookups,
 ) -> Vec<ValidatorError> {
     let mut errors = Vec::new();
     for (index, operation) in manifest.operations.iter().enumerate() {
@@ -27,64 +36,23 @@ pub fn check_fidelity_mapping(
             ));
             continue;
         };
-        let record = match resolve_document(
-            validator,
-            store,
-            &reference.id,
-            Some(&reference.format_version),
-            DocumentKind::BehavioralContract,
-        ) {
-            Ok(record) => record,
+        let obligations = match lookups.contract(&reference.id, &reference.format_version) {
+            Ok(obligations) => obligations,
             Err(diagnostics) => {
-                errors.extend(diagnostics.into_iter().map(|mut diagnostic| {
-                    // Located diagnostics belong to the referenced document,
-                    // not to nonexistent children of the manifest reference.
-                    if diagnostic.field_path.is_none() {
-                        diagnostic.description = format!(
-                            "{} (referenced document {:?}, format version {:?})",
-                            diagnostic.description, reference.id, reference.format_version
-                        );
-                        diagnostic.document_id = Some(manifest.pack.id.clone());
-                        diagnostic.format_version = None;
-                        diagnostic.field_path = Some(format!("{reference_path}.id"));
-                    } else {
-                        diagnostic
-                            .document_id
-                            .get_or_insert_with(|| reference.id.clone());
-                        diagnostic
-                            .format_version
-                            .get_or_insert_with(|| reference.format_version.clone());
-                    }
-                    diagnostic
-                }));
-                continue;
-            }
-        };
-        let semantic =
-            validator.validate_semantic(DocumentKind::BehavioralContract, &record.bytes, store);
-        if semantic.outcome == SemanticOutcome::Fail {
-            errors.extend(semantic.errors);
-            continue;
-        }
-        let contract: BehavioralContract = match serde_json::from_slice(&record.bytes) {
-            Ok(contract) => contract,
-            Err(_) => {
-                errors.push(error(
+                errors.extend(at_binding(
                     manifest,
-                    ErrorCategory::UnresolvableReference,
-                    format!("{reference_path}.id"),
-                    "Validated contract could not decode".to_owned(),
+                    &reference_path,
+                    reference,
+                    diagnostics,
                 ));
                 continue;
             }
         };
-        for obligation in &contract.obligations {
+        for (place, (obligation, declared)) in obligations.iter().enumerate() {
             let permitted = match operation.behavioral_fidelity {
-                ManifestFidelity::Full => {
-                    obligation.behavioral_fidelity == BehavioralFidelity::EquivalentWithinContract
-                }
+                ManifestFidelity::Full => *declared == BehavioralFidelity::EquivalentWithinContract,
                 ManifestFidelity::Partial => matches!(
-                    obligation.behavioral_fidelity,
+                    declared,
                     BehavioralFidelity::EquivalentWithinContract
                         | BehavioralFidelity::AdaptationRequired
                 ),
@@ -96,7 +64,7 @@ pub fn check_fidelity_mapping(
                 } else {
                     "partial"
                 };
-                let fidelity = match obligation.behavioral_fidelity {
+                let fidelity = match declared {
                     BehavioralFidelity::EquivalentWithinContract => "equivalent-within-contract",
                     BehavioralFidelity::AdaptationRequired => "adaptation-required",
                     BehavioralFidelity::ArchitecturalChangeRequired => {
@@ -105,13 +73,40 @@ pub fn check_fidelity_mapping(
                     BehavioralFidelity::Unsupported => "unsupported",
                     BehavioralFidelity::Unknown => "unknown",
                 };
+                // A shortened identifier may no longer tell two obligations apart.
+                let place = match shortened(obligation) {
+                    Cow::Owned(_) => format!(" (obligations[{place}])"),
+                    Cow::Borrowed(_) => String::new(),
+                };
                 errors.push(error(manifest, ErrorCategory::Semantic,
                     format!("operations[{index}].behavioral_fidelity"),
-                    format!("manifest operation {:?} declares fidelity '{mode}' but contract obligation {:?} has fidelity '{fidelity}'", operation.id, obligation.obligation_id)));
+                    format!("manifest operation {:?} declares fidelity '{mode}' but contract obligation {:?}{place} has fidelity '{fidelity}'", shortened(&operation.id), shortened(obligation))));
             }
         }
     }
     errors
+}
+
+/// Failures without a place belong to the manifest's reference. The others describe the
+/// referenced document and keep their place in it.
+pub(crate) fn at_binding(
+    manifest: &PackManifest,
+    path: &str,
+    reference: &ContractRef,
+    diagnostics: Vec<ValidatorError>,
+) -> impl Iterator<Item = ValidatorError> {
+    diagnostics.into_iter().map(move |found| {
+        if found.field_path.is_some() {
+            return found;
+        }
+        let description = format!(
+            "{} (referenced document {:?}, format version {:?})",
+            found.description,
+            shortened(&reference.id),
+            shortened(&reference.format_version)
+        );
+        error(manifest, found.category, format!("{path}.id"), description)
+    })
 }
 
 fn error(
@@ -121,7 +116,7 @@ fn error(
     description: String,
 ) -> ValidatorError {
     ValidatorError {
-        document_id: Some(manifest.pack.id.clone()),
+        document_id: Some(shortened(&manifest.pack.id).into_owned()),
         format_version: None,
         category,
         field_path: Some(path),

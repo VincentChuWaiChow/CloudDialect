@@ -3,7 +3,9 @@
 use serde_json::Value;
 
 use super::{
-    document_resolution::resolve_document, mandatory_extensions::check_mandatory_extensions,
+    lookups::Lookups,
+    mandatory_extensions::check_mandatory_extensions,
+    shortened::{shortened, shortened_field},
     verification_semantics::check_verification,
 };
 use crate::{
@@ -35,14 +37,24 @@ impl Validator {
                 match kind {
                     DocumentKind::BehavioralContract => {
                         match serde_json::from_slice::<BehavioralContract>(document) {
-                            Ok(contract) => errors.extend(check_contract(self, &contract, store)),
-                            Err(_) => errors.push(decode_error(&document_id, &format_version)),
+                            Ok(contract) => errors.extend(
+                                check_contract(&contract, &mut Lookups::new(self, store))
+                                    .err()
+                                    .unwrap_or_default(),
+                            ),
+                            Err(_) => errors.push(decode_error(
+                                document_id.as_deref(),
+                                format_version.as_deref(),
+                            )),
                         }
                     }
                     DocumentKind::VerificationResult => {
                         match serde_json::from_slice::<VerificationResult>(document) {
                             Ok(record) => errors.extend(check_verification(&record)),
-                            Err(_) => errors.push(decode_error(&document_id, &format_version)),
+                            Err(_) => errors.push(decode_error(
+                                document_id.as_deref(),
+                                format_version.as_deref(),
+                            )),
                         }
                     }
                     // These kinds declare no core document-instance references.
@@ -66,10 +78,10 @@ impl Validator {
     }
 }
 
-fn decode_error(id: &Option<String>, version: &Option<String>) -> ValidatorError {
+pub(super) fn decode_error(id: Option<&str>, version: Option<&str>) -> ValidatorError {
     ValidatorError {
-        document_id: id.clone(),
-        format_version: version.clone(),
+        document_id: shortened_field(id),
+        format_version: shortened_field(version),
         category: ErrorCategory::Semantic,
         field_path: Some("$".to_owned()),
         description: "Document could not decode as the declared core document type".to_owned(),
@@ -77,29 +89,33 @@ fn decode_error(id: &Option<String>, version: &Option<String>) -> ValidatorError
     }
 }
 
-fn check_contract(
-    validator: &Validator,
+/// Checks every evidence reference. A contract can fail without any new error, if all of them
+/// were reported in the same call already.
+pub(super) fn check_contract(
     contract: &BehavioralContract,
-    store: &dyn DocumentStore,
-) -> Vec<ValidatorError> {
-    let mut errors = Vec::new();
+    lookups: &mut Lookups,
+) -> Result<(), Vec<ValidatorError>> {
+    let (mut failed, mut errors) = (false, Vec::new());
     let mut check = |id: &str, path: String| {
-        if let Err(diagnostics) =
-            resolve_document(validator, store, id, None, DocumentKind::EvidenceRecord)
-        {
-            errors.extend(diagnostics.into_iter().map(|mut error| {
-                // Located failures describe the referenced document's original
-                // core field, not a nonexistent child of this reference string.
-                if error.field_path.is_none() {
-                    error.document_id = Some(contract.id.clone());
-                    error.format_version = Some(contract.format_version.clone());
-                    error.field_path = Some(path.clone());
-                    error.description =
-                        format!("{} (referenced evidence {id:?})", error.description);
-                }
-                error
-            }));
-        }
+        let Err(diagnostics) = lookups.evidence(id) else {
+            return;
+        };
+        failed = true;
+        errors.extend(diagnostics.into_iter().map(|mut error| {
+            // Located failures describe the referenced document's original
+            // core field, not a nonexistent child of this reference string.
+            if error.field_path.is_none() {
+                error.document_id = shortened_field(Some(&contract.id));
+                error.format_version = shortened_field(Some(&contract.format_version));
+                error.field_path = Some(path.clone());
+                error.description = format!(
+                    "{} (referenced evidence {:?})",
+                    error.description,
+                    shortened(id)
+                );
+            }
+            error
+        }));
     };
     for (index, obligation) in contract.obligations.iter().enumerate() {
         for (reference_index, id) in obligation.evidence_refs.iter().flatten().enumerate() {
@@ -120,5 +136,5 @@ fn check_contract(
             format!("behavioral_notes[{index}].evidence_ref"),
         );
     }
-    errors
+    if failed { Err(errors) } else { Ok(()) }
 }

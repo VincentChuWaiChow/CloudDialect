@@ -1,0 +1,389 @@
+{
+ "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+ "profile": "release",
+ "kernel": "6.18.44-fc-v5796",
+ "cpus": 4,
+ "limits": {
+  "address space": 8589934592,
+  "CPU seconds": 60
+ },
+ "values": "median of the runs",
+ "revisions": [
+  "7c358cf6bdc0e58d3d8d311ccc4831375c1a5847",
+  "7c358cf6bdc0e58d3d8d311ccc4831375c1a5847-dirty"
+ ],
+ "workloads": {
+  "ordinary-contract": {
+   "before": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 1.324,
+    "cpu_s": 1.324,
+    "peak_mb": 10.559,
+    "result": {
+     "bytes": 1508,
+     "calls": 200,
+     "diagnostics": 0,
+     "outcome": "Pass",
+     "seconds_inside": 1.327989166,
+     "store_lookups": 2000,
+     "stored_bytes": 143
+    }
+   },
+   "after": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 0.353,
+    "cpu_s": 0.349,
+    "peak_mb": 10.352,
+    "result": {
+     "bytes": 1508,
+     "calls": 200,
+     "diagnostics": 0,
+     "outcome": "Pass",
+     "seconds_inside": 0.288660814,
+     "store_lookups": 200,
+     "stored_bytes": 143
+    }
+   }
+  },
+  "ordinary-manifest": {
+   "before": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 1.239,
+    "cpu_s": 1.238,
+    "peak_mb": 10.352,
+    "result": {
+     "bytes": 1345,
+     "calls": 50,
+     "diagnostics": 0,
+     "outcome": "Pass",
+     "seconds_inside": 1.249256613,
+     "store_lookups": 1500,
+     "stored_bytes": 4408
+    }
+   },
+   "after": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 0.302,
+    "cpu_s": 0.301,
+    "peak_mb": 10.352,
+    "result": {
+     "bytes": 1345,
+     "calls": 50,
+     "diagnostics": 0,
+     "outcome": "Pass",
+     "seconds_inside": 0.293511442,
+     "store_lookups": 300,
+     "stored_bytes": 4408
+    }
+   }
+  },
+  "long-id": {
+   "before": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 2.255,
+    "cpu_s": 2.252,
+    "peak_mb": 4801.383,
+    "result": {
+     "bytes": 200131,
+     "calls": 1,
+     "diagnostics": 50003,
+     "outcome": "Fail",
+     "seconds_inside": 2.240897906,
+     "store_lookups": 0,
+     "stored_bytes": 0
+    }
+   },
+   "after": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 0.051,
+    "cpu_s": 0.05,
+    "peak_mb": 41.93,
+    "result": {
+     "bytes": 200131,
+     "calls": 1,
+     "diagnostics": 50003,
+     "outcome": "Fail",
+     "seconds_inside": 0.038332094,
+     "store_lookups": 0,
+     "stored_bytes": 0
+    }
+   }
+  },
+  "long-version": {
+   "before": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 2.283,
+    "cpu_s": 2.28,
+    "peak_mb": 4802.074,
+    "result": {
+     "bytes": 200168,
+     "calls": 1,
+     "diagnostics": 50001,
+     "outcome": "Fail",
+     "seconds_inside": 2.201590219,
+     "store_lookups": 0,
+     "stored_bytes": 0
+    }
+   },
+   "after": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 0.047,
+    "cpu_s": 0.046,
+    "peak_mb": 42.75,
+    "result": {
+     "bytes": 200168,
+     "calls": 1,
+     "diagnostics": 50001,
+     "outcome": "Fail",
+     "seconds_inside": 0.041927032,
+     "store_lookups": 0,
+     "stored_bytes": 0
+    }
+   }
+  },
+  "long-pack-id": {
+   "before": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 0.018,
+    "cpu_s": 0.017,
+    "peak_mb": 16.418,
+    "result": {
+     "bytes": 405443,
+     "calls": 1,
+     "diagnostics": 1,
+     "outcome": "Fail",
+     "seconds_inside": 0.010991028,
+     "store_lookups": 0,
+     "stored_bytes": 0
+    }
+   },
+   "after": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 0.018,
+    "cpu_s": 0.017,
+    "peak_mb": 16.438,
+    "result": {
+     "bytes": 405443,
+     "calls": 1,
+     "diagnostics": 1,
+     "outcome": "Fail",
+     "seconds_inside": 0.011243934,
+     "store_lookups": 0,
+     "stored_bytes": 0
+    }
+   }
+  },
+  "repeated-valid": {
+   "before": {
+    "runs": 1,
+    "exit": [
+     0
+    ],
+    "wall_s": 28.586,
+    "cpu_s": 28.569,
+    "peak_mb": 10.484,
+    "result": {
+     "bytes": 18435,
+     "calls": 1,
+     "diagnostics": 0,
+     "outcome": "Pass",
+     "seconds_inside": 28.577684973,
+     "store_lookups": 50100,
+     "stored_bytes": 19933
+    }
+   },
+   "after": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 0.01,
+    "cpu_s": 0.009,
+    "peak_mb": 10.375,
+    "result": {
+     "bytes": 18435,
+     "calls": 1,
+     "diagnostics": 0,
+     "outcome": "Pass",
+     "seconds_inside": 0.003327229,
+     "store_lookups": 2,
+     "stored_bytes": 19933
+    }
+   }
+  },
+  "repeated-invalid": {
+   "before": {
+    "runs": 1,
+    "exit": [
+     0
+    ],
+    "wall_s": 12.475,
+    "cpu_s": 12.472,
+    "peak_mb": 1842.508,
+    "result": {
+     "bytes": 4035,
+     "calls": 1,
+     "diagnostics": 5010000,
+     "outcome": "Fail",
+     "seconds_inside": 12.453148864,
+     "store_lookups": 10020,
+     "stored_bytes": 20957
+    }
+   },
+   "after": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 0.01,
+    "cpu_s": 0.01,
+    "peak_mb": 10.375,
+    "result": {
+     "bytes": 4035,
+     "calls": 1,
+     "diagnostics": 501,
+     "outcome": "Fail",
+     "seconds_inside": 0.00293328,
+     "store_lookups": 2,
+     "stored_bytes": 20957
+    }
+   }
+  },
+  "independent-errors": {
+   "before": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 2.053,
+    "cpu_s": 2.052,
+    "peak_mb": 840.066,
+    "result": {
+     "bytes": 300328,
+     "calls": 1,
+     "diagnostics": 500000,
+     "outcome": "Fail",
+     "seconds_inside": 1.871603648,
+     "store_lookups": 0,
+     "stored_bytes": 0
+    }
+   },
+   "after": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 2.053,
+    "cpu_s": 2.051,
+    "peak_mb": 840.055,
+    "result": {
+     "bytes": 300328,
+     "calls": 1,
+     "diagnostics": 500000,
+     "outcome": "Fail",
+     "seconds_inside": 1.8756200889999999,
+     "store_lookups": 0,
+     "stored_bytes": 0
+    }
+   }
+  },
+  "independent-fidelity": {
+   "before": {
+    "runs": 1,
+    "exit": [
+     -9
+    ],
+    "wall_s": 60.028,
+    "cpu_s": 59.992,
+    "peak_mb": 50.367,
+    "result": null
+   },
+   "after": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 1.026,
+    "cpu_s": 1.025,
+    "peak_mb": 453.715,
+    "result": {
+     "bytes": 182235,
+     "calls": 1,
+     "diagnostics": 1000000,
+     "outcome": "Fail",
+     "seconds_inside": 1.003858551,
+     "store_lookups": 2,
+     "stored_bytes": 126231
+    }
+   }
+  },
+  "independent-gaps": {
+   "before": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 2.339,
+    "cpu_s": 2.337,
+    "peak_mb": 326.703,
+    "result": {
+     "bytes": 267088,
+     "calls": 1,
+     "diagnostics": 1002000,
+     "outcome": "Blocked",
+     "seconds_inside": 2.340999412,
+     "store_lookups": 2000,
+     "stored_bytes": 1167
+    }
+   },
+   "after": {
+    "runs": 5,
+    "exit": [
+     0
+    ],
+    "wall_s": 0.21,
+    "cpu_s": 0.209,
+    "peak_mb": 248.996,
+    "result": {
+     "bytes": 267088,
+     "calls": 1,
+     "diagnostics": 1002000,
+     "outcome": "Blocked",
+     "seconds_inside": 0.205126068,
+     "store_lookups": 1,
+     "stored_bytes": 1167
+    }
+   }
+  }
+ }
+}

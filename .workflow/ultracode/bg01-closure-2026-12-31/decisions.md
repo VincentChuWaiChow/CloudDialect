@@ -1,0 +1,14 @@
+# Owner decisions on BG-01, 2026-12-31
+
+The owner of CloudDialect decided this in the project thread "Settle the contracts readiness gate".
+Shortened here. **These decisions close no gate, start no engine, and allow no release and no native run.**
+
+| | Decision | State |
+|---|---|---|
+| 1 | Fixture 3.2.46 moves from BG-01 to TASK-014, with a named case and named checks. No temporary storage is built to satisfy the gate. | Approved |
+| 2 | The network-disabled half of 3.2.41 becomes a named case of the next gVisor experiment. Each native run needs its own approval for the exact revision. | Approved; run not approved |
+| 3 | Requirement 11.3 of Spec 1 isn't part of BG-01. Task 16 and unit 2.7 stay open, and so does the dependency on BG-02. | Approved |
+| 4 | Spec 1 gets repaired before BG-01 closes: bounded diagnostics, one lookup per reference and call. All independent errors are still collected. The limited process of UD-5 stays mandatory. | Approved |
+| 4.4 | Looser versions in `Cargo.toml`, as [proposed in December](../spec1-closure-2026-12-22/final-report.md#decisions-for-the-owner). | Rejected |
+| 5 | A failed license scan blocks releases, not BG-01. The seven-license policy stays as it is, and task 26 stays open. | Approved |
+| 6 | Final approval of BG-01 | Withheld |

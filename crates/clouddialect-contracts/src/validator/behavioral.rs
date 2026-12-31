@@ -1,7 +1,10 @@
 //! Evidence support only. No observations are executed or authenticated here.
 
+use std::collections::BTreeMap;
+
 use super::{
     document_resolution::resolve_document, mandatory_extensions::check_mandatory_extensions,
+    shortened::shortened,
 };
 use crate::{
     BehavioralContract, BehavioralOutcome, BehavioralResult, BlockingGap, DocumentKind,
@@ -45,6 +48,8 @@ pub fn check_evidence_completeness(
             assumption_text,
         });
     };
+    // Each record is asked for once per call; its gaps count for every obligation that cites it.
+    let mut learned = BTreeMap::new();
     for obligation in &contract.obligations {
         let id = &obligation.obligation_id;
         for resource in &contract.resource_dependencies {
@@ -64,40 +69,11 @@ pub fn check_evidence_completeness(
             continue;
         }
         for reference in obligation.evidence_refs.iter().flatten() {
-            let stored = match resolve_document(
-                validator,
-                store,
-                reference,
-                None,
-                DocumentKind::EvidenceRecord,
-            ) {
-                Ok(stored) => stored,
-                Err(errors) => {
-                    // The scoped resolver masks backend-private failure detail.
-                    // Even an empty diagnostic list cannot imply completeness.
-                    if errors.is_empty() {
-                        gap(id, format!("Evidence {reference:?} could not be validated"));
-                    }
-                    for error in errors {
-                        gap(id, format!("Evidence {reference:?}: {}", error.description));
-                    }
-                    continue;
-                }
-            };
-            let Ok(evidence) = serde_json::from_slice::<EvidenceRecord>(&stored.bytes) else {
-                gap(
-                    id,
-                    format!("Evidence {reference:?} could not decode as evidence"),
-                );
-                continue;
-            };
-            let assumptions = evidence.unresolved_assumptions.as_deref().unwrap_or(&[]);
-            for assumption in assumptions {
-                gap(id, assumption.description.clone());
-            }
-            if evidence.classification == EvidenceClassification::Unknown && assumptions.is_empty()
-            {
-                gap(id, format!("Evidence {reference:?} has unknown support"));
+            let texts = learned
+                .entry(reference)
+                .or_insert_with(|| evidence_gaps(reference, store, validator));
+            for text in texts {
+                gap(id, text.clone());
             }
         }
     }
@@ -107,4 +83,35 @@ pub fn check_evidence_completeness(
         BehavioralOutcome::Blocked
     };
     result
+}
+
+/// What keeps this evidence from supporting an obligation.
+fn evidence_gaps(id: &str, store: &dyn DocumentStore, validator: &Validator) -> Vec<String> {
+    let name = shortened(id);
+    let kind = DocumentKind::EvidenceRecord;
+    let stored = match resolve_document(validator, store, id, None, kind) {
+        Ok(stored) => stored,
+        // The scoped resolver masks backend-private failure detail.
+        // Even an empty diagnostic list cannot imply completeness.
+        Err(errors) if errors.is_empty() => {
+            return vec![format!("Evidence {name:?} could not be validated")];
+        }
+        Err(errors) => {
+            let texts = errors.into_iter().map(|error| error.description);
+            return texts
+                .map(|text| format!("Evidence {name:?}: {text}"))
+                .collect();
+        }
+    };
+    let Ok(evidence) = serde_json::from_slice::<EvidenceRecord>(&stored.bytes) else {
+        return vec![format!("Evidence {name:?} could not decode as evidence")];
+    };
+    let assumptions = evidence.unresolved_assumptions.unwrap_or_default();
+    if evidence.classification == EvidenceClassification::Unknown && assumptions.is_empty() {
+        return vec![format!("Evidence {name:?} has unknown support")];
+    }
+    let texts = assumptions
+        .into_iter()
+        .map(|assumption| assumption.description);
+    texts.collect()
 }

@@ -4,6 +4,10 @@ Status: **INCOMPLETE**. What is missing is listed in [BG-01](../decisions/BG-01-
 
 ## Identity
 
+**Outdated by the repair of 2026-12-31**, which changes the crate but not `Cargo.toml`, `Cargo.lock`, the
+schemas or the public API ([evidence](../../../../.workflow/ultracode/bg01-closure-2026-12-31/report.md)). It isn't merged. Once it is, record the
+merged commit and the crate's new tree here.
+
 Commit `460f317735aadec4dad9e5922ba094c0b6c20ce2`, crate `clouddialect-contracts` 0.1.0, documents and
 catalog 1.0.0. The digests show that bytes are the same, not that anybody approved them.
 

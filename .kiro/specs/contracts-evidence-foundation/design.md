@@ -1346,7 +1346,7 @@ sequenceDiagram
     C->>V: check_evidence_completeness(contract, candidate_id, store)
     loop for each obligation in contract.obligations
         alt obligation has evidence_refs
-            V->>ER: fetch evidence record(s) by id
+            V->>ER: fetch evidence record(s) by id, each at most once per call (Req 8.7)
             ER-->>V: evidence record(s)
             loop for each evidence record
                 alt classification == "unknown"
@@ -1515,12 +1515,14 @@ UUID v4 was selected for its standardization (RFC 4122), universal tooling suppo
 
 ## Error Taxonomy
 
+In every category, a `document_id` or `format_version` of more than 128 bytes is shortened as [Req 11.1](requirements.md#requirement-11-failure-behavior-and-actionable-errors) says. `validator/shortened.rs` is the only place that does it.
+
 | Category | Trigger | Required fields in error response | Example scenario |
 |---|---|---|---|
 | `structural` | A JSON document fails validation against its declared JSON Schema | `document_id` (if parseable), `format_version` (if parseable), `field_path` (dot-notation), `description` | A behavioral contract missing the required `obligations` array |
-| `semantic` | A reference cannot be resolved to a valid scoped artifact | `document_id`, `field_path`, `description` | A manifest contract reference is absent or wrong-version in the injected DocumentStore |
+| `semantic` | Documents that resolve contradict each other or themselves | `document_id`, `field_path`, `description` | A manifest operation claims `full` fidelity, but its contract has an obligation that needs adaptation |
 | `version` | A document's `format_version` is syntactically invalid (not SemVer 2.0.0) | `document_id`, `field_path: "format_version"`, `description` | `format_version: "v1"` (not SemVer) |
-| `unresolvable-reference` | A `$ref` or `$schema` URI cannot be resolved from the Bundled Schema Catalog, or an address or anchor inside a contract's `inputs` or `outputs` does not name exactly one schema ([rules](../../../docs/compatibility-policy.md#references-in-inputs-and-outputs)) | `document_id`, `field_path` to the reference, `$id` or anchor at fault, unresolvable URI in `description` | Document declares `$schema: "https://example.com/my-schema"` which is not in the catalog |
+| `unresolvable-reference` | A `$ref` or `$schema` URI cannot be resolved from the Bundled Schema Catalog, or an address or anchor inside a contract's `inputs` or `outputs` does not name exactly one schema ([rules](../../../docs/compatibility-policy.md#references-in-inputs-and-outputs)); or a document reference leads to no valid document in the injected DocumentStore | `document_id`, `field_path` to the reference, `$id` or anchor at fault, unresolvable URI in `description` | Document declares `$schema: "https://example.com/my-schema"` which is not in the catalog |
 | `unparseable` | The input bytes are not valid JSON (or TOML for manifests). Also JSON that repeats a member of a core object or has the one member name that the JSON library reads in a way of its own, and a manifest that uses TOML 1.1 or nests a value more than 128 levels deep ([rules](../../../docs/compatibility-policy.md#validator-010-admission-profile)) | `category: unparseable`, `byte_offset` or line number, `description` | Truncated JSON document |
 | `unsupported-version` | `format_version` in the document is not supported by the active validator | `document_id`, `format_version`, `error_category: unsupported-version`, reference to compatibility documentation in `description` | Validator supports up to 1.x; document declares `format_version: "2.0.0"` |
 | `unsupported-major-version` | Document's MAJOR version is unknown to the validator | `document_id`, `format_version`, `error_category: unsupported-major-version`, reference to compatibility documentation in `description` | Validator knows MAJOR=1; document declares MAJOR=3 |

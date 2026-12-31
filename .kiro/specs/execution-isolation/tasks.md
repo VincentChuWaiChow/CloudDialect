@@ -155,7 +155,11 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
     - Files: `EXEC/src/project.rs`, `EXEC/tests/project.rs`, `EXEC/tests/fixtures/project-cases.json`.
     - Tests: STORE-08 to STORE-14 and STORE-19 again with the Rust code; the only shared content is what the operator admitted; no cache exists.
     - Done criteria: access across tenants and across projects of one tenant fails; no path deletes cloud resources; a missing retention rule blocks the launch.
-    - Estimate: 4h. Dependencies: 1.7.
+    - Fixture 3.2.46 of Spec 1, `integration/scoped-store/same-tenant-cross-project-denial`, moved here from BG-01 ([owner decision 1](../../../.workflow/ultracode/bg01-closure-2026-12-31/decisions.md)). It isn't optional. It uses Spec 1's `DocumentStore` on this storage, never a synthetic or temporary one, and shows that:
+      - another tenant gets nothing, and neither does another project of the same tenant;
+      - the authorized project gets its document;
+      - a missing, ambiguous or unauthorized reference is an error and never falls back to another document.
+    - Estimate: 4h without that fixture. Dependencies: 1.7.
     - Design: DES-007.
     - _Requirements: REQ-001, REQ-006, REQ-007, REQ-010_
 

@@ -8,8 +8,9 @@ use toml::de::{DeTable, DeValue};
 
 use super::{ManifestFidelity, ManifestOutcome, ManifestValidationResult, PackManifest};
 use crate::{
-    CatalogSnapshot, DocumentKind, DocumentStore, ErrorCategory, SemanticOutcome, SemanticResult,
-    Validator, ValidatorError, check_fidelity_mapping,
+    CatalogSnapshot, DocumentStore, ErrorCategory, SemanticOutcome, SemanticResult, Validator,
+    ValidatorError,
+    validator::{at_binding, check_fidelity, lookups::Lookups, shortened::shortened},
 };
 
 /// Owns the explicitly supplied catalog for validation phases. The local phase
@@ -30,25 +31,16 @@ impl ManifestValidator {
         toml_bytes: &[u8],
         store: &dyn DocumentStore,
     ) -> SemanticResult {
-        let local = self.validate_manifest(toml_bytes);
+        let (local, manifest) = Self::check_local(toml_bytes);
+        let Some(manifest) = manifest else {
+            return failed(None, local.structural_errors);
+        };
         if local.outcome == ManifestOutcome::Fail {
-            let errors: Vec<_> = local
-                .structural_errors
-                .into_iter()
-                .chain(local.semantic_errors)
-                .collect();
-            return SemanticResult {
-                document_id: errors.iter().find_map(|e| e.document_id.clone()),
-                outcome: SemanticOutcome::Fail,
-                errors,
-            };
+            return failed(Some(manifest.pack.id), local.semantic_errors);
         }
-        let manifest: PackManifest = toml::from_str(
-            std::str::from_utf8(toml_bytes).expect("local validation decoded identical bytes"),
-        )
-        .expect("local validation decoded identical manifest");
         let validator = Validator::new(self.snapshot.clone());
-        let mut errors = check_fidelity_mapping(&manifest, store, &validator);
+        let mut lookups = Lookups::new(&validator, store);
+        let mut errors = check_fidelity(&manifest, &mut lookups);
         // Full/partial bindings have already been resolved by the fidelity
         // checker. Explicit unsupported/orphan references still must resolve.
         for (key, reference) in &manifest.contracts {
@@ -59,45 +51,10 @@ impl ManifestValidator {
             {
                 continue;
             }
-            let record = match crate::validator::document_resolution::resolve_document(
-                &validator,
-                store,
-                &reference.id,
-                Some(&reference.format_version),
-                DocumentKind::BehavioralContract,
-            ) {
-                Ok(record) => record,
-                Err(diagnostics) => {
-                    let path = property_path("contracts", key);
-                    errors.extend(diagnostics.into_iter().map(|mut error| {
-                        // Preserve the referenced document's original location.
-                        // Only locationless store failures belong at the binding.
-                        if error.field_path.is_none() {
-                            error.description = format!(
-                                "{} (referenced document {:?}, format version {:?})",
-                                error.description, reference.id, reference.format_version
-                            );
-                            error.document_id = Some(manifest.pack.id.clone());
-                            error.format_version = None;
-                            error.field_path = Some(format!("{path}.id"));
-                        } else {
-                            error
-                                .document_id
-                                .get_or_insert_with(|| reference.id.clone());
-                            error
-                                .format_version
-                                .get_or_insert_with(|| reference.format_version.clone());
-                        }
-                        error
-                    }));
-                    continue;
-                }
-            };
-            errors.extend(
-                validator
-                    .validate_semantic(DocumentKind::BehavioralContract, &record.bytes, store)
-                    .errors,
-            );
+            if let Err(found) = lookups.contract(&reference.id, &reference.format_version) {
+                let path = property_path("contracts", key);
+                errors.extend(at_binding(&manifest, &path, reference, found));
+            }
         }
         errors
             .sort_by(|a, b| (&a.field_path, &a.description).cmp(&(&b.field_path, &b.description)));
@@ -114,6 +71,11 @@ impl ManifestValidator {
 
     /// Validates local rules without granting capabilities or checking fidelity.
     pub fn validate_manifest(&self, toml_bytes: &[u8]) -> ManifestValidationResult {
+        Self::check_local(toml_bytes).0
+    }
+
+    /// Also returns the manifest, unless it could not be read.
+    fn check_local(toml_bytes: &[u8]) -> (ManifestValidationResult, Option<PackManifest>) {
         // The parser's Display/message may contain attacker-controlled data.
         const UNDECODABLE: &str = "Manifest could not decode as the required TOML structure";
         let text = match std::str::from_utf8(toml_bytes) {
@@ -142,7 +104,7 @@ impl ManifestValidator {
         let mut errors = Vec::new();
         let mut report = |path: &str, category, description: &str| {
             errors.push(ValidatorError {
-                document_id: Some(manifest.pack.id.clone()),
+                document_id: Some(shortened(&manifest.pack.id).into_owned()),
                 // A pack release is not a document-format revision.
                 format_version: None,
                 category,
@@ -322,7 +284,7 @@ impl ManifestValidator {
                 .cmp(&right.field_path)
                 .then_with(|| left.description.cmp(&right.description))
         });
-        ManifestValidationResult {
+        let result = ManifestValidationResult {
             outcome: if errors.is_empty() {
                 ManifestOutcome::Pass
             } else {
@@ -331,12 +293,24 @@ impl ManifestValidator {
             structural_errors: Vec::new(),
             semantic_errors: errors,
             warnings: Vec::new(),
-        }
+        };
+        (result, Some(manifest))
     }
 }
 
-fn unparseable(byte_offset: Option<usize>, description: &str) -> ManifestValidationResult {
-    ManifestValidationResult {
+fn failed(document_id: Option<String>, errors: Vec<ValidatorError>) -> SemanticResult {
+    SemanticResult {
+        document_id,
+        outcome: SemanticOutcome::Fail,
+        errors,
+    }
+}
+
+fn unparseable(
+    byte_offset: Option<usize>,
+    description: &str,
+) -> (ManifestValidationResult, Option<PackManifest>) {
+    let result = ManifestValidationResult {
         outcome: ManifestOutcome::Fail,
         structural_errors: vec![ValidatorError {
             document_id: None,
@@ -348,7 +322,8 @@ fn unparseable(byte_offset: Option<usize>, description: &str) -> ManifestValidat
         }],
         semantic_errors: Vec::new(),
         warnings: Vec::new(),
-    }
+    };
+    (result, None)
 }
 
 /// Byte offset of the first value on level 129, if the document is that deep.

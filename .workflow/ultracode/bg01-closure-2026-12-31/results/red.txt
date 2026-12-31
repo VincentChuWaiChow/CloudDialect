@@ -1,0 +1,42 @@
+test a_long_pack_identifier_is_short_in_errors_and_whole_in_the_semantic_result ... FAILED
+test a_missing_document_is_asked_for_once_and_reported_at_every_reference ... FAILED
+test a_shortened_identifier_never_splits_a_character ... FAILED
+test a_long_version_is_short_in_the_errors_of_the_semantic_phase_too ... FAILED
+test an_error_holds_a_short_identifier_and_the_result_the_whole_one ... FAILED
+test an_answer_holds_for_one_call_only ... FAILED
+test descriptions_quote_long_identifiers_in_short ... FAILED
+test completeness_asks_once_and_reports_every_gap_of_every_obligation ... FAILED
+test another_version_and_another_kind_are_other_questions ... ok
+test errors_inside_a_shared_contract_appear_once ... FAILED
+test each_operation_is_compared_on_its_own_with_a_contract_that_is_read_once ... FAILED
+test errors_inside_shared_evidence_appear_once_and_still_fail_every_contract ... FAILED
+thread 'a_long_pack_identifier_is_short_in_errors_and_whole_in_the_semantic_result' (11843) panicked at tests/validation_cost.rs:228:13:
+thread 'a_missing_document_is_asked_for_once_and_reported_at_every_reference' (11845) panicked at tests/validation_cost.rs:413:5:
+thread 'a_shortened_identifier_never_splits_a_character' (11846) panicked at tests/validation_cost.rs:188:9:
+thread 'a_long_version_is_short_in_the_errors_of_the_semantic_phase_too' (11844) panicked at tests/validation_cost.rs:212:9:
+thread 'an_error_holds_a_short_identifier_and_the_result_the_whole_one' (11848) panicked at tests/validation_cost.rs:169:13:
+thread 'an_answer_holds_for_one_call_only' (11847) panicked at tests/validation_cost.rs:480:5:
+thread 'descriptions_quote_long_identifiers_in_short' (11851) panicked at tests/validation_cost.rs:239:5:
+thread 'completeness_asks_once_and_reports_every_gap_of_every_obligation' (11850) panicked at tests/validation_cost.rs:513:5:
+thread 'errors_inside_a_shared_contract_appear_once' (11853) panicked at tests/validation_cost.rs:395:5:
+thread 'each_operation_is_compared_on_its_own_with_a_contract_that_is_read_once' (11852) panicked at tests/validation_cost.rs:325:5:
+thread 'errors_inside_shared_evidence_appear_once_and_still_fail_every_contract' (11854) panicked at tests/validation_cost.rs:370:5:
+test result: FAILED. 1 passed; 11 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+== Second round, after the final review: tests added before the repair of structural.rs
+test a_long_unsupported_version_is_quoted_in_short_also_in_gaps ... FAILED
+test a_field_path_is_never_shortened ... ok
+test a_long_pack_identifier_is_short_in_errors_and_whole_in_the_semantic_result ... ok
+test a_shortened_identifier_never_splits_a_character ... ok
+test a_long_version_is_short_in_the_errors_of_the_semantic_phase_too ... ok
+test a_missing_document_is_asked_for_once_and_reported_at_every_reference ... ok
+test an_answer_holds_for_one_call_only ... ok
+test an_error_holds_a_short_identifier_and_the_result_the_whole_one ... ok
+test each_operation_is_compared_on_its_own_with_a_contract_that_is_read_once ... ok
+test completeness_asks_once_and_reports_every_gap_of_every_obligation ... ok
+test another_version_and_another_kind_are_other_questions ... ok
+test descriptions_quote_long_identifiers_in_short ... ok
+test errors_inside_a_shared_contract_appear_once ... ok
+test errors_inside_shared_evidence_appear_once_and_still_fail_every_contract ... ok
+thread 'a_long_unsupported_version_is_quoted_in_short_also_in_gaps' (12728) panicked at tests/validation_cost.rs:541:9:
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s

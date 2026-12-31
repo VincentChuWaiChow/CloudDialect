@@ -6,6 +6,8 @@ mod documents;
 mod mandatory_extensions;
 #[path = "../src/validator/document_resolution.rs"]
 mod references;
+#[path = "../src/validator/shortened.rs"]
+mod shortened;
 
 pub use clouddialect_contracts::*;
 use references::resolve_document;

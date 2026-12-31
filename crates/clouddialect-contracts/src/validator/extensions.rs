@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 use regex::Regex;
 use serde_json::Value;
 
-use super::structural::property_path;
+use super::{shortened::shortened_field, structural::property_path};
 use crate::{ErrorCategory, ValidatorError, ValidatorWarning};
 
 /// Root extension names are checked against the original, unprojected input.
@@ -26,14 +26,10 @@ pub(super) fn scan_extension_fields(
         };
         if !prefix_pattern.is_match(prefix) {
             errors.push(ValidatorError {
-                document_id: document
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
-                format_version: document
-                    .get("format_version")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
+                document_id: shortened_field(document.get("id").and_then(Value::as_str)),
+                format_version: shortened_field(
+                    document.get("format_version").and_then(Value::as_str),
+                ),
                 category: ErrorCategory::Structural,
                 field_path: Some(property_path("", key)),
                 description: "Extension prefix must match [A-Za-z][A-Za-z0-9-]+".to_owned(),
