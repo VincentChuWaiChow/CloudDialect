@@ -1,6 +1,6 @@
 # Protocol cases: TASK-002
 
-Status: **IPC-01 to IPC-19 pass in the prototype; IPC-20 is NOT RUN.** The [report](#report) waits for
+Status: **IPC-01 to IPC-19 pass in the prototype; IPC-20 is written and NOT RUN.** The [report](#report) waits for
 the owner. The vectors below are also checked against the schema of
 [UD-2](../decisions/UD-2-ipc.md) by
 [test_offline_proposals.py](../../../../scripts/verification/execution-isolation/test_offline_proposals.py).

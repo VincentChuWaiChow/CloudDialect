@@ -1,6 +1,6 @@
 # Zero-credential cases: TASK-003
 
-Status: **NOT RUN**. The cases run inside the [isolation experiment](isolation-plan.md) and need its
+Status: **NOT RUN**, but [written](isolation-plan.md#order). The cases run inside the [isolation experiment](isolation-plan.md) and need its
 approval. The canaries are public test strings, not secrets. Never look for real credentials, on the
 host or anywhere else.
 

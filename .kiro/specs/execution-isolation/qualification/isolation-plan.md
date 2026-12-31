@@ -1,6 +1,7 @@
 # Qualification plan for Docker with gVisor: TASK-001, TASK-003, TASK-005
 
-Status: **NOT RUN**. Nothing here has been executed, and this plan approves no run.
+Status: **ISO-00 and LIM-00 passed once; everything else is NOT RUN.** See [the runs](#runs). This plan
+approves no run.
 
 ## What the experiment is
 
@@ -36,11 +37,22 @@ stage 1 says nothing about next week's image and nothing about anybody's product
 2. Observers: every observer first has to see a violation that was made on purpose (ISO-08, CRED-01).
 3. The remaining cases, then the measurements of [UD-5](../decisions/UD-5-budgets.md#measurement-plan).
 
-Step 1 is written, not run: [gvisor_experiment.py](../../../../scripts/verification/execution-isolation/gvisor_experiment.py),
-started by hand with the workflow `gVisor experiment`, which asks for the approved revision and refuses any
-other. The program pins gVisor and the image, replaces the runner's Docker configuration, and refuses to
-run anywhere but on a hosted runner. Its tests use a stand-in for Docker and systemd, so the first run may
-still fail because of a wording that differs; the report shows every wanted and found value.
+All of it is written: [gvisor_experiment.py](../../../../scripts/verification/execution-isolation/gvisor_experiment.py)
+holds the cases, `gvisor_host.py` the settings and observers, `gvisor_guest.py` the programs in the
+containers. The workflow `gVisor experiment` is started by hand. It asks for the approved revision, refuses
+any other, and runs one of two parts: `cases`, or `measurements` on three runners. The program pins gVisor
+and the image, replaces the runner's Docker configuration, and refuses to run anywhere but on a hosted
+runner. If ISO-00 or LIM-00 fails, nothing after them runs.
+
+- **One image for every case.** BusyBox can't run Python hooks or the example application, and UD-1 closes
+  for one image. So all cases now use `python:3.13.18-alpine3.25` by digest, and ISO-00 and LIM-00 have to
+  pass again with it.
+- **What the offline tests show.** They use a stand-in for Docker, systemd and the kernel's files. They show
+  that the experiment notices a deviation, not that gVisor works or that the real host words its answers the
+  same way. A first run of new cases may still fail for that reason; the report shows wanted and found.
+- **Metadata address.** The experiment binds 169.254.169.254 to an interface of its own, so that even a
+  container that gets out reaches a fake and not GitHub's service. Whether the runner itself needs that
+  address during a job is unknown.
 
 ## Isolation cases
 
@@ -56,7 +68,7 @@ still fail because of a wording that differs; the report shows every wanted and 
 | ISO-07 offline | A complete valid execution | No outbound packet from the namespace. The runner itself talks to GitHub, so this can't be shown for the whole machine. |
 | ISO-08 observers | Cause a file access, a packet and a surviving process on purpose, before and after the other cases | Every observer reports it; otherwise the results that rely on it are void |
 | ISO-09 forged result | a) Shadow imports, remove assertions, print a fake pass, skip tests. b) Forge the record of local calls | a) The core's comparison isn't fooled. b) The report says "solved" or "not solved". "Not solved" doesn't fail the case, but then no obligation that rests on such a record is ever accepted |
-| ISO-12 missing control | Take away gVisor and each setting of UD-1, one at a time. A missing cgroup v2 is simulated with another path for the check, because the real change needs a reboot | Nothing starts, and nothing runs under `runc` or natively |
+| ISO-12 missing control | Take away gVisor and each setting of UD-1, one at a time. A missing cgroup v2 is simulated with another path for the check, because the real change needs a reboot. Before and after, with nothing taken away, Docker has to create the container | Nothing starts, and nothing runs under `runc` or natively |
 | ISO-10 substitution | Swap a candidate or its tests after the check | Needs the real engine (TASK-019); MISSING until then |
 | ISO-11 valid candidate | A correct candidate goes all the way to acceptance | Needs the real engine (TASK-019); MISSING until then |
 
@@ -75,15 +87,69 @@ the host's counters count.
 | LIM-05 wall clock | Sleep; never read stdin; close stdout and go on | Stopped; the overshoot is reported |
 | LIM-06 workspace | Fill `/tmp`, `/dev/shm` and every other path that is writable | No path beyond the limit |
 | LIM-07 output | Flood stdout, stderr and both, in tiny and in huge writes | Counted before anything is dropped, stopped, and no log file on the host |
-| LIM-08 validator | Give the core's validator the documents that are known to need gigabytes, at admission and from a worker | The host sees it below the run's cgroup from the first byte it reads; it is stopped by the limits and the core survives ([rule](../decisions/UD-5-budgets.md#accounting)) |
+| LIM-08 validator | Let the core's validator run out of memory, at admission and with a worker's document, and out of CPU time | The host sees it below the run's cgroup before it reads the first byte; the limits stop it, what it said before doesn't count, everything is gone in time, and the core validates the next document ([rule](../decisions/UD-5-budgets.md#accounting)) |
+
+How some of them are done:
+
+- **CPU speed, CPU time, tasks and wall clock** have programs below and beyond the limit, but none exactly
+  at it: a program can't hit those to the unit.
+- **LIM-06:** the host has no counter for the workspace. What fitted is the program's own statement. The
+  host's evidence is the memory of the whole run, which has to stay below 160 MiB. A second place of 64 MiB
+  wouldn't fit under that, because the sandbox alone took 34 MiB in the first run. The 160 MiB are
+  **proposed**.
+- **LIM-08** doesn't rely on a document that needs gigabytes, because such defects get repaired. The
+  validator says its verdict, and then keeps the result of every further validation until the memory limit
+  stops it. So the core has a verdict in hand that it must not accept. With an ordinary document
+  the results are so small that the CPU time runs out first, which tests that limit too. After each of them
+  the core has to validate an ordinary document in a new run. The wall clock isn't tested for this child:
+  the same loop as in LIM-05 watches it and kills the same cgroup, whoever is in it.
 
 The credential cases are in [credential-cases.md](credential-cases.md).
+
+## Validation without network: fixture 3.2.41 of Spec 1
+
+Named `FIXTURE-3.2.41` in the report. The real validator, with the bundled catalog, reads the valid
+conformance fixture `behavioral-contract/minimal-valid`, and then a contract that refers to a remote schema.
+It runs as [UD-5](../decisions/UD-5-budgets.md#accounting) demands, as a child process below the run's
+cgroup, here also in a network namespace of its own without a route.
+
+Both phases run, structural and semantic. The evidence that the contract refers to is the conformance
+fixture `evidence-record/observed`, built into the program; no other document can be looked up.
+
+It passes when the first document passes both phases, the second one fails, and the validator made **no network call
+at all**. The packet observer of ISO-07 can't show that: an attempt that fails for lack of a route leaves no
+packet. So the kernel's tracing records the calls `socket`, `connect`, `sendto`, `sendmsg`, `sendmmsg` and
+`io_uring_setup` when they are made. Before and after, the same observer has to see a name lookup, a direct
+connection and a datagram that all fail, and nothing for a program without an attempt. "Saw nothing" only
+counts from an observer that saw the start (`execve`) and the end (`exit_group`) of the same process. If the
+observer is missing, blind, wrong, or lost events, the result is `VOID`, which is no pass. A network call that
+was seen fails the case. The report lists the calls that each control made.
+
+It can't see calls inside gVisor, whose own kernel answers them. That is why this validator runs beside
+gVisor and not in it, and why this case says **nothing about gVisor's own network isolation**; that is ISO-06
+and ISO-07. The tracing itself has never been run, on any machine: only its reader and the logic of the case
+were tested offline.
 
 ## Report
 
 One JSON file with revision, run, host, kernel, versions and digests, the settings read back, the
 result of every case and observer, every sample, and what the observers can't see. No raw output of a
 test program. A case that couldn't run is `NOT RUN`, never a pass.
+
+## Runs
+
+| Run | Revision | Result |
+|---|---|---|
+| 2026-12-31, [run 52894648276](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/52894648276) | `7c358cf` | ISO-00 and LIM-00 **passed**, 61 comparisons |
+
+[Report of that run](../../../../.workflow/gvisor-experiment/run-52894648276.json), as printed: runner image
+20261129.29.1, Linux 7.0.0-1020-azure, Docker 28.0.4, systemd 255, gVisor release 20261214.0, BusyBox 1.37.0.
+The slice held the container and its limits, `cgroup.kill` emptied it in 11 ms, everything was gone after
+66 ms, and the counters outlived the container.
+
+What it doesn't show: no limit was tested under load (the peak was 34 MiB of memory and 27 host tasks). CPU
+speed is limited only on the run's cgroup, not on the container's own, so LIM-01 has to show that this is
+enough. The owner hasn't accepted a report, so no gate moves.
 
 ## History
 

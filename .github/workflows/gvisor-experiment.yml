@@ -7,14 +7,20 @@ on:
       revision:
         description: Approved revision (full commit ID)
         required: true
+      part:
+        description: What to run
+        required: true
+        type: choice
+        options: [cases, measurements]
 permissions: {}
 concurrency:
   group: gvisor-experiment
   cancel-in-progress: false
 jobs:
-  first-cases:
+  cases:
+    if: inputs.part == 'cases'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - name: Refuse anything but the approved revision, and a second attempt
         env:
@@ -26,7 +32,35 @@ jobs:
           cd source
           git fetch --quiet --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git checkout --quiet FETCH_HEAD
-      - name: ISO-00 and LIM-00
+      - name: Build the validator of LIM-08
+        # The runner has Rust 1.100 and the crate asks for 1.101; it is known to work with 1.89 too.
+        run: >-
+          cargo build --release --locked --ignore-rust-version
+          --manifest-path source/scripts/verification/execution-isolation/validator/Cargo.toml
+      - name: Every case once
         run: >-
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_SHA,GITHUB_RUN_ID,ImageVersion
-          python3 -I source/scripts/verification/execution-isolation/gvisor_experiment.py
+          python3 -I source/scripts/verification/execution-isolation/gvisor_experiment.py cases
+  measurements:
+    if: inputs.part == 'measurements'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Refuse anything but the approved revision, and a second attempt
+        env:
+          APPROVED: ${{ inputs.revision }}
+        run: test "$APPROVED" = "$GITHUB_SHA" && test "$GITHUB_RUN_ATTEMPT" = 1
+      - name: Fetch that revision
+        run: |
+          git init --quiet source
+          cd source
+          git fetch --quiet --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout --quiet FETCH_HEAD
+      - name: W0, W1 and W2
+        run: >-
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_SHA,GITHUB_RUN_ID,ImageVersion
+          python3 -I source/scripts/verification/execution-isolation/gvisor_experiment.py measurements
