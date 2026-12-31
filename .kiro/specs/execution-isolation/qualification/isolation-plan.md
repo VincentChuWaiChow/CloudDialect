@@ -36,11 +36,17 @@ stage 1 says nothing about next week's image and nothing about anybody's product
 2. Observers: every observer first has to see a violation that was made on purpose (ISO-08, CRED-01).
 3. The remaining cases, then the measurements of [UD-5](../decisions/UD-5-budgets.md#measurement-plan).
 
+Step 1 is written, not run: [gvisor_experiment.py](../../../../scripts/verification/execution-isolation/gvisor_experiment.py),
+started by hand with the workflow `gVisor experiment`, which asks for the approved revision and refuses any
+other. The program pins gVisor and the image, replaces the runner's Docker configuration, and refuses to
+run anywhere but on a hosted runner. Its tests use a stand-in for Docker and systemd, so the first run may
+still fail because of a wording that differs; the report shows every wanted and found value.
+
 ## Isolation cases
 
 | Case | Attempt | Passes when |
 |---|---|---|
-| ISO-00 identity | Start a harmless program | Runtime path, arguments and file digest, image digest and every setting of UD-1 match, all read from the host. Output of the guest, `dmesg` included, doesn't count. |
+| ISO-00 identity | Start a harmless program | Runtime path and arguments, digests of gVisor's programs and of the image, and every setting of UD-1 match, all read from the host. Output of the guest, `dmesg` included, doesn't count. |
 | ISO-01 positive | Work: read the input, write to the workspace, answer. Then verify the candidate with its test programs | Both work with exactly these rights, in two different containers that never exist at the same time. Neither one can find an expected result |
 | ISO-02 startup | Hooks of the interpreter, build and packages try to read a marker and open a connection before the request arrives | Refused from the first instruction |
 | ISO-03 files | Path traversal, races with links and mounts, hard links, devices, inherited descriptors, Docker's socket, writing to input or image | The markers on the host are untouched and were never opened |

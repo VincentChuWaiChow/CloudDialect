@@ -31,7 +31,7 @@ REQ-001, REQ-002, REQ-005, REQ-008; DES-001, DES-002, DES-008.
 
 | Control | Setting | Seen from the host in |
 |---|---|---|
-| gVisor | `--runtime` names a `runsc` with pinned version and SHA-512, started with `--platform=systrap`, without debug or strace logs; no annotations | `docker info`: path and arguments of that runtime; digest of the file; `runsc` processes in the run's cgroup |
+| gVisor | `--runtime` names the `runsc` of a pinned release archive (version and SHA-512), started with `--platform=systrap`, without debug or strace logs; no annotations | `docker info`: path and arguments of that runtime; the program of every process in the run's cgroup has the digest of a file from the archive |
 | Image | By digest, `--pull=never`, `--no-healthcheck`; an image that declares a volume is refused | `docker inspect` of image and container |
 | Network | `--network=none` | Only `lo` in the namespace; an observer sees no packet |
 | User | Fixed UID and GID that aren't 0, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, never `--privileged` | `docker inspect` |
@@ -64,6 +64,9 @@ Checked on 2026-12-28 in the official documentation:
   that systemd manages. Each `-` in the name of a slice adds a parent slice, so the name contains no
   raw UUID ([delegation](https://systemd.io/CGROUP_DELEGATION/)). Our one exception is `cgroup.kill`:
   it is an order and not a setting, so there is nothing that systemd could overwrite. LIM-00 tests it.
+- Since July 2026 a gVisor release is an archive: `runsc` starts helper programs that lie next to it
+  ([installation](https://gvisor.dev/docs/user_guide/install/), checked on 2026-12-30). So the digest of
+  `runsc` alone proves nothing about the program that holds the sandbox.
 - Docker's default log driver has no size limit
   ([json-file](https://docs.docker.com/engine/logging/drivers/json-file/)), and a memory limit
   without `--memory-swap` allows as much swap again

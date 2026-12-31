@@ -1,0 +1,32 @@
+name: gVisor experiment
+# Every run needs the owner's approval for the exact revision. No automatic retry. See
+# .kiro/specs/execution-isolation/qualification/isolation-plan.md. The logs are public.
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Approved revision (full commit ID)
+        required: true
+permissions: {}
+concurrency:
+  group: gvisor-experiment
+  cancel-in-progress: false
+jobs:
+  first-cases:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Refuse anything but the approved revision, and a second attempt
+        env:
+          APPROVED: ${{ inputs.revision }}
+        run: test "$APPROVED" = "$GITHUB_SHA" && test "$GITHUB_RUN_ATTEMPT" = 1
+      - name: Fetch that revision
+        run: |
+          git init --quiet source
+          cd source
+          git fetch --quiet --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout --quiet FETCH_HEAD
+      - name: ISO-00 and LIM-00
+        run: >-
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_SHA,GITHUB_RUN_ID,ImageVersion
+          python3 -I source/scripts/verification/execution-isolation/gvisor_experiment.py
