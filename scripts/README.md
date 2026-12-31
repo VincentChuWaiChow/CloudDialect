@@ -23,6 +23,8 @@ scripts/
       test_ipc_prototype.py
       storage_prototype.py
       test_storage_prototype.py
+      test_storage_repairs.py
+      storage_defects.py
       gvisor_experiment.py
       test_gvisor_experiment.py
       reproduce-document-checks.sh

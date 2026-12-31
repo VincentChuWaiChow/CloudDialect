@@ -1,7 +1,8 @@
 # Storage cases: TASK-004
 
-Status: **STORE-01 to STORE-19 pass in the prototype.** The [report](#report) waits for the owner. The
-rules are in [UD-4](../decisions/UD-4-persistence.md).
+Status: **STORE-01 to STORE-46 pass in the prototype. UD-4 is OPEN.** The owner rejected the first report on
+2026-12-31. The [revised report](#report) waits for the owner. The rules are in
+[UD-4](../decisions/UD-4-persistence.md).
 
 Killing a process shows what happens when the core crashes. It says nothing about a power failure:
 for that there is only SQLite's documentation and the honesty of the disk.
@@ -11,65 +12,155 @@ for that there is only SQLite's documentation and the honesty of the disk.
 | STORE-01 | A run goes through all steps | Every step is there once; the chain is valid; `accepted` can be read back; SQLite reports the settings of UD-4 |
 | STORE-02 | Kill the process before, during and after every transaction and every file operation of UD-4 | Each step is there completely or not at all; no `accepted` without its approval and audit event |
 | STORE-03 | Kill it right after CP-0, between creating the container and CP-2, and in `stopping` | The next start stops a container by its name; the run is `blocked`, and if a container may have run, its whole reservation is charged with `[ACCOUNTING_UNKNOWN]` |
-| STORE-04 | Cancel, revoke or exhaust just before acceptance, and just after | The first commit wins; the other one finds a different state |
-| STORE-05 | Remove or change an event, remove the last one, change the number, state, budget or approval in the run's rows | Found; the run can't support a decision |
+| STORE-04 | Cancel, revoke or exhaust just before acceptance, and just after; cancel at the same moment from another thread | The first commit wins; the other one finds a different state |
+| STORE-05 | Remove or change an event, remove the last one, change the number, state, budget or approval in the run's rows, without making the rest fit | Found; the run can't support a decision |
 | STORE-06 | Replace the whole database by an older one | **Not found.** The case documents the limit |
-| STORE-07 | Disk full in every step, also with a statement after SQLite's own rollback | Nothing half written, no new container; stopping still works |
-| STORE-08 | A marker in the worker's stdout, stderr, `error.message` and in a file name | The marker isn't in the database, the audit or a log; a candidate containing it is only in its run's directory |
+| STORE-07 | The kernel refuses to let a file grow, in every step, also with a statement after SQLite's own rollback. A full disk is STORE-40 | Nothing half written, no new container; the containers still stop, although the order itself ends with `[AUDIT_UNAVAILABLE]` |
+| STORE-08 | A marker in a candidate, as a reason to stop and as a result | The marker isn't in the database or the audit, only in the candidate's file. The prototype has no log and no channel for stdout, stderr or `error.message`; those need the engine |
 | STORE-09 | Another project of the same tenant, and another tenant, use known IDs and digests to read, list and delete | Refused without saying whether the object exists; the owner's own access works |
 | STORE-10 | Equal content in two projects; one expires | Two files; the other one stays |
-| STORE-11 | Clock at 30 and 180 days, just before and after; program off during the deadline | Access refused from the deadline on; files and rows gone after the next start |
+| STORE-11 | Clock at 30 and 180 days, just before and after; program off during the deadline and the time confirmed | Access refused from the deadline on; files and rows gone after the next start |
 | STORE-12 | Kill it between "expired", deletion and "deleted" | The next start finishes the deletion |
-| STORE-13 | Files without a row, at the start and while the program runs; a row whose file is missing or changed | Deleted by the start or the daily pass; `[EVIDENCE_IDENTITY_MISMATCH]` |
-| STORE-14 | Store a kind of data that isn't in UD-4's table | `[RETENTION_UNCONFIGURED]` |
+| STORE-13 | Files with a name of the core but without a row, at the start and while the program runs; a row whose file is missing or changed | Deleted by the start or the daily pass; `[EVIDENCE_IDENTITY_MISMATCH]` when it is read or accepted |
+| STORE-14 | Write a kind of file that isn't in UD-4's table, by the internal function, because no other call takes a kind | `[RETENTION_UNCONFIGURED]` |
 | STORE-15 | Start a second coordinator | It stops at once and changes nothing |
 | STORE-16 | Damaged database, and a hot journal | `[RECOVERY_BLOCKED]` without a repair; the journal is rolled back |
 | STORE-17 | A run waits for approval for 30 days | It ends as `blocked` |
-| STORE-18 | The same run is admitted twice at the same time; restart in between | Only one reservation exists, and the restart gives nothing back |
-| STORE-19 | A user deletes a project's data before the deadline, also during a run | The run is cancelled first; files gone and access refused at once; the answer names the audit metadata that stays, who may read it, and until when |
+| STORE-18 | The same run is admitted twice at the same time; then a restart | Only one reservation exists, and the restart gives nothing back |
+| STORE-19 | A user deletes a project's data before the deadline, also during a run | The run is cancelled first; access refused at once and files gone, or "expired" as long as a step still writes; the answer names the audit metadata that stays, who may read it, and until when |
+| STORE-20 | Every state that isn't final, with a daily pass and no restart | Ends as `blocked` exactly 30 days after admission; content refused at exactly 60 days; no step after the deadline |
+| STORE-21 | Program off during the deadline | The late end doesn't make the content last longer |
+| STORE-22 | A deletion fails halfway; one run can't be handled | Finished by the next pass, "deleted" only once; the other runs aren't held up; the audit stays as long as content is left |
+| STORE-23 | The clock jumps, creeps or gives no answer, while running and at a start; exact limits; the operator confirms the time | `[CLOCK_UNCONFIRMED]`, containers stopped, nothing deleted; works again when the clock is right or confirmed |
+| STORE-24 | The clock goes back; the stored time is changed; dates in the future | Expired content stays refused, nothing is deleted too early, such runs count as changed |
+| STORE-25 | The dates or the state of the content changed, also together with events, also again after it was found | Nothing is deleted because of them; the change stays visible for 180 days from the day it was found |
+| STORE-26 | Links, FIFOs, directories and unknown files in the store; content moved away; content without a run | Nothing outside is read or changed, nothing unknown is deleted, everything unknown is named; no "deleted" while something is left |
+| STORE-27 | Two stores with the same run on one machine | Neither stops a container of the other |
+| STORE-28 | Parts of the store missing or replaced by links; wrong mode or owner; `id` replaced while the core runs | `[RECOVERY_BLOCKED]`; a second coordinator still finds the lock |
+| STORE-29 | CP-2, CP-3 and CP-4 while a container runs or the runtime gives no answer | `[CLEANUP_UNCONFIRMED]`, recorded, nothing changes |
+| STORE-30 | The runtime fails, or says "stopped" when it isn't; stopping without storage | `blocked`, whole reservation charged; the container is stopped although nothing can be written |
+| STORE-31 | Creating the container fails, but it runs | Stopped, `blocked`, whole reservation charged |
+| STORE-32 | Use of 1 below, exactly at and 1 above the reservation, before the verifier and at acceptance | Dispatch only below; acceptance up to exactly the reservation |
+| STORE-33 | Use that is negative, too large, no whole number or missing | `[ACCOUNTING_UNKNOWN]`, whole reservation charged, no second report; the sum never falls |
+| STORE-34 | Acceptance with a wrong approval or policy | Refused, and the audit names who, when and why |
+| STORE-35 | A whole run removed or added | `[RECOVERY_BLOCKED]`, nothing deleted |
+| STORE-36 | Changes in which count, rows, events and hashes fit; a run set one step back | **Not found.** The case documents the limit |
+| STORE-37 | Each of the five kinds of content: read, changed, removed, from other projects, after a restart, after the deadline | Digest in the row and the audit; refused when different, foreign or expired; all gone at the deadline |
+| STORE-38 | The three documents of CP-3 on a full disk; one of the five missing at acceptance | All three or none; refused |
+| STORE-39 | A new store: order of `fsync`; interrupted at each one | Complete, or it never starts |
+| STORE-40 | No space left on a small real file system, in every step | Like STORE-07 |
+| STORE-41 | The start after a crash is killed too | The start after that is in a permitted state |
+| STORE-42 | Somebody writes to the database between the check and the write of a step | They have to wait |
+| STORE-43 | Rows about files removed or changed; a changed row put back; numbers of the budget changed | No file is deleted; it stays found; the largest amount that any row or event names is charged |
+| STORE-44 | A trigger in the database; an event that can't be read | `[RECOVERY_BLOCKED]`; the containers of that run still stop and other runs go on |
+| STORE-45 | Database of another store, a copied store, a second name for the database, a FIFO as journal | `[RECOVERY_BLOCKED]`, and no container of the original is stopped |
+| STORE-46 | Answers of the runtime that are no list of names; stopping while other work holds the lock; several runs on a full disk; a container that comes back | Not confirmed; every container stops, and the pass tries again |
 
 Restoring from a backup isn't tested, because there are no backups. REQ-007.9 and REQ-009.9 stay MISSING.
 
 ## Report
 
+Revised on 2026-12-31. It replaces the report of 2026-12-30, which the owner rejected.
+
+**Result:** the repaired prototype passes all cases, and the storage design can meet the requirements below with
+SQLite and local files. UD-4 stays open until the owner accepts this and decides the
+[new rules](../decisions/UD-4-persistence.md#waiting-for-the-owner).
+
 Prototype: [storage_prototype.py](../../../../scripts/verification/execution-isolation/storage_prototype.py),
-Python standard library only, synthetic data. Run on 2026-12-30 with Python 3.13, SQLite 3.55.0 and ext4 on
-Linux 6.18:
+Python standard library only, synthetic data. Run with Python 3.13, SQLite 3.55.0 and ext4 on Linux 6.18, as
+root, which only STORE-40 needs:
 
 ```sh
-rtk proxy python3 scripts/verification/execution-isolation/test_storage_prototype.py
+cd scripts/verification/execution-isolation
+rtk proxy python3 test_storage_prototype.py   # STORE-01 to STORE-19 and STORE-41, about 1 minute
+rtk proxy python3 test_storage_repairs.py     # STORE-20 to STORE-46, about 15 seconds
+rtk proxy python3 storage_defects.py ../../../.kiro/specs/execution-isolation/qualification/storage-defects.txt
 ```
 
-**Result:** all cases pass.
+`rtk` wasn't installed where this ran, so the commands ran without it.
 
-- **Killed:** one program goes through a restart after a crash, an accepted run, a cancelled run and both
-  deadlines. It was killed at each of its roughly 1,750 system calls, about 200 times in the
-  middle of a commit. Every time the next start brought the store into a permitted state.
-- **Disk full:** the kernel refused the writes, in every step and at six different positions.
-- **Do the tests notice a mistake?** 87 defects were put into the prototype one at a time. The
-  tests found 85. The other two change nothing that can be observed: `BEGIN` without `IMMEDIATE`, because
-  there is only one connection, and one check that repeats another.
+| | Before the repair | Now |
+|---|---|---|
+| The 40 older tests | 40 pass | 40 pass, [adapted](#changes-to-the-older-tests) |
+| The 57 new tests | 54 fail against the prototype of commit `7c358cf` | 57 pass |
+| Killed at each system call | about 1,750 calls, 203 in a commit | about 2,595 calls, 220 in a commit; the recovery after it was killed too, about 2,500 times |
+| Planted defects | [withdrawn](#planted-defects) | 110 of 110 found |
 
-**What it changed in UD-4:** no temporary name for files, because a random name does the same with one step
-less. Containers are now stopped before the database is checked. New rules for dispatch and stop, for an
-order to stop that can't be written, for the first creation of the store, and for who may open it.
+The three new tests that passed before are STORE-30 without storage, STORE-40 and STORE-42. They keep what already
+worked. Some of the 54 fail before only because a function didn't exist yet, such as confirming the time.
 
-**For the Rust code**, from mistakes made or nearly made here:
+### Findings and repairs
 
-- Once a run is known to have been changed, its stored state may not decide anything. Here it kept a
-  container alive and the content undeleted.
-- An event that is written for a changed run, such as its end or its expiry, must not repair its chain.
+"Before" is what the prototype of commit `7c358cf` did. "R" marks what five independent reviews of the first repair
+found; there, "before" is that first repair.
+
+| Finding | Requirement | Root cause | Repair | Cases |
+|---|---|---|---|---|
+| Runs that never reached approval stayed open. After 400 daily passes their input was still readable | 7.6, 7.7 | Only runs with results had a deadline while the core ran | Every run ends 30 days after admission | STORE-20, 21 |
+| An end date set back 181 days erased the run and its audit without an error | 9.4, 10.4 | Deletion trusted a row that was never compared with the chain | A changed run is noted, and its periods begin again | STORE-25 |
+| One start with a clock 181 days ahead deleted everything | 7.6 | Any clock was believed | Limits and confirmation by the operator | STORE-23, 24 |
+| R: many small clock changes added up; a stored time in the future deleted early | 7.6 | Each change was compared only with the one before | Compared with the time that has passed; the clock itself has to reach the deadline | STORE-23, 24 |
+| R: removing or changing rows about files, or the state of the content, deleted the files | 9.4 | The pass deleted what no row named, also for changed runs | A changed run keeps all files until its period ends | STORE-43 |
+| R: a found change could be put back, and the run was accepted | 9.4, 10.4 | Finding it left no trace | It is noted at once | STORE-43 |
+| A link in the store made the pass delete files outside; an unknown entry stopped the pass and the start | 7.1 | Paths were followed, and everything without a row was deleted | Handles instead of paths, no links, only names of the core | STORE-26 |
+| R: "deleted" although content had been moved | 7.8 | A missing file counted as deleted | "Expired" until nothing is left; missing files are named | STORE-26 |
+| A second store stopped the containers of the first | 7.1 | Container names didn't name the store | They do now | STORE-27 |
+| R: a copied store, another database or a replaced lock file was accepted | 7.1, 10.3 | Nothing tied the parts of a store together | Name in both places, inode, lock on the directory | STORE-28, 45 |
+| A run was accepted while both of its containers ran | 10.12 | The store trusted its caller | It asks the runtime itself at CP-2, CP-3 and CP-4 | STORE-29 to 31 |
+| R: an empty text as the answer counted as "no containers"; `stop` waited for other work; a full disk kept some containers alive | 9.6, 10.12 | The form of the answer wasn't checked; stopping came after the lock and the storage | Only a list of names counts; stop first, then write | STORE-46 |
+| The verifier started after 1,000 of 100 was used. Use of -950 made the run acceptable again | 3.4, 3.5, 3.8 | Dispatch didn't look at the budget, and use wasn't checked | Checked at both; the sum never falls | STORE-32, 33 |
+| R: an uncertain cleanup or a changed row could be charged too little | 3.9, 3.10 | The caller's number or the changed row counted | Whole reservation, or the largest known amount | STORE-33, 43, 46 |
+| A refused acceptance left no trace | 9.2 | Refusals were rolled back with their step | An event of its own | STORE-34 |
+| A whole run removed from the database wasn't noticed | 9.4 | A chain can't show that it is missing | The database counts its runs | STORE-35 |
+| Evidence and verification documents were never stored | 7.6, 9.2 | The first prototype left them out | Part of CP-3, the approval and the audit | STORE-37, 38 |
+| The `fsync` of a new store wasn't tested | 9.1 | No case for it | Case, also with interruptions | STORE-39 |
+
+### Changes to the older tests
+
+No check was removed. These changed:
+
+- **Weaker:** they switch off the limits for the clock, because they jump by up to a year. So STORE-11 deletes
+  after a year off without a confirmation, which the default doesn't. The new cases use the defaults.
+- **Other rule:** STORE-13 uses names like those of the core. Files with other names aren't deleted any more.
+- **Adapted:** five files per run instead of three, clocks that don't go back, how files are listed, and how a store
+  is put back or copied.
+- **Stronger:** the start after each kill is killed too.
+
+The expected results of STORE-04, 05, 07, 08, 11, 13, 14, 18 and 19 now say only what the tests check.
+The largest gap was STORE-08: it promised stdout, stderr and logs, which the prototype doesn't have.
+
+### Planted defects
+
+The number in the first report, 85 of 87, is **withdrawn**: the list wasn't kept, so nobody can check it.
+The definitions are now in [storage_defects.py](../../../../scripts/verification/execution-isolation/storage_defects.py)
+and the results in [storage-defects.txt](storage-defects.txt). All 110 are found, each by a named test. Among them are the three
+that were missed before: `BEGIN` without `IMMEDIATE`, a new store without `fsync`, and a budget used up exactly.
+The author of the prototype and the reviewers chose the defects, so this shows that these mistakes are noticed, not
+that every mistake is.
+
+### What this shows, and what it doesn't
+
+- **The prototype** shows that the rules of UD-4 fit together and survive crashes of the process, refused writes and
+  a full disk.
+- **Real containers** are still to come (UD-1). Here they are files. The runtime has to list stopped and created
+  containers too.
+- **The Rust code** has to pass all cases again. It isn't started.
+- **A release** needs more: backups and tested restores (REQ-007.9, REQ-009.9) stay MISSING.
+- **Power failure isn't tested.** The tests check that each `fsync` is there and in which order. For the rest there is
+  SQLite's documentation of [`synchronous`](https://www.sqlite.org/pragma.html#pragma_synchronous).
+- **Who the caller is** isn't checked; the budget is a single number.
+- **What the audit can't find** is in [UD-4](../decisions/UD-4-persistence.md#what-the-audit-proves), with STORE-06
+  and STORE-36.
+- An order to stop that couldn't be written is forgotten at a restart, although the containers were stopped.
+
+### For the Rust code
+
+- Once a run is known to have been changed, nothing in its rows may decide anything: not its state, dates, files or
+  numbers.
+- An event that is written for a changed run must not repair its chain.
 - The daily pass has to know the files that are being written before it lists the directory, and may list
   it only once.
 - `INSERT OR REPLACE` on a run deletes its row first, and with it all its events and files.
 - Another thread on the same connection sees a step before it is committed. Reading needs the lock too.
 - SQLite notices a damaged page only when it reads it again. So reading can fail at any time.
-
-**What it doesn't show**
-
-- A power failure. The tests only check that each `fsync` is there, and in which order.
-- An older database is accepted (STORE-06). The next start even deletes the newer files, because no row
-  names them.
-- If somebody changes the date on which a run ended, its content is deleted at the wrong time. The change is
-  found, but nothing else says when the run ended.
-- Containers are files here, the budget is a single number, and nobody checks who the caller is.
+- Stopping comes before everything that can wait or fail.

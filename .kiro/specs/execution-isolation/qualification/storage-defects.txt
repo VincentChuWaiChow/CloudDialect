@@ -1,0 +1,112 @@
+found | transaction doesn't lock at its beginning | test_store_42_nobody_writes_between_the_check_and_the_write
+found | new store isn't synced | test_store_39_new_store_is_synced
+found | budget used up exactly can't be accepted | test_store_32_limits_of_the_budget
+found | directory above a new store isn't synced | test_store_39_new_store_is_synced
+found | lock file isn't synced | test_store_39_new_store_is_synced
+found | only a run with results ends after 30 days | test_store_20_no_run_stays_open
+found | run ends one second late | test_store_20_no_run_stays_open
+found | steps go on after the deadline | test_store_20_no_step_after_the_deadline
+found | late end makes content last longer | test_store_21_off_during_the_deadline
+found | content deleted one second late | test_store_20_no_run_stays_open
+found | content readable at the deadline | test_store_20_no_run_stays_open
+found | audit deleted one second late | test_store_25_changed_dates
+found | audit deleted before the content | test_store_22_audit_stays_as_long_as_the_content
+found | deletion claimed although files are left | test_store_22_audit_stays_as_long_as_the_content
+found | interrupted deletion isn't finished | test_store_22_audit_stays_as_long_as_the_content
+found | one run that fails stops the pass | test_store_22_one_run_that_fails_does_not_stop_the_pass
+found | clock may jump ahead | test_store_23_clock_far_ahead
+found | clock may jump back | test_store_23_limits_of_a_clock_change
+found | limit of the clock is exclusive | test_store_23_limits_of_a_clock_change
+found | time goes back | test_store_24_clock_goes_back
+found | time isn't remembered over a start | test_store_24_time_of_the_last_step_counts_at_a_start
+found | changed dates are believed | test_store_24_runs_from_the_future
+found | second change after the first was found | test_store_25_changed_again_after_it_was_found
+found | found change begins its periods again each day | test_store_24_runs_from_the_future
+found | changed content state is believed | test_store_25_changed_dates
+found | broken chain is continued | test_store_24_runs_from_the_future
+found | rows aren't compared with the chain | test_store_25_changed_again_after_it_was_found
+found | hashes of the chain aren't compared | test_store_25_changed_dates
+found | refusals aren't recorded | test_store_20_no_step_after_the_deadline
+found | refusal without its reason | test_store_20_no_step_after_the_deadline
+found | missing run isn't noticed | test_store_35_whole_run_removed_or_added
+found | added run isn't noticed | test_store_35_whole_run_removed_or_added
+found | pass doesn't count the runs | test_store_35_whole_run_removed_or_added
+found | deleted run is still counted | test_store_05_no_later_step_repairs_a_changed_run
+found | links are followed | test_store_26_links_instead_of_files
+found | unexpected file is deleted | test_store_26_content_that_was_moved
+found | unexpected directory is swept | test_store_26_unexpected_entries
+found | link with the name of a file is deleted | test_store_26_entry_that_vanishes
+found | link instead of a file is read | test_store_26_links_instead_of_files
+found | containers of other stores are stopped | test_store_27_two_stores_on_one_machine
+found | two stores use the same container names | test_store_23_clock_far_ahead
+found | others may open the store | test_store_28_wrong_place
+found | database may be a link | test_store_23_confirming_the_time
+found | pass deletes a file that is being written | test_store_13_daily_pass_all_the_time
+found | end of a container isn't checked | test_store_29_no_step_while_a_container_runs
+found | acceptance doesn't check the containers | test_store_29_no_step_while_a_container_runs
+found | no answer counts as a cleanup | test_store_29_no_step_while_a_container_runs
+found | word of the runtime counts as a cleanup | test_store_30_stop_without_an_answer
+found | only the worker is stopped | test_store_29_no_step_while_a_container_runs
+found | start without an answer about containers | test_store_30_stop_without_an_answer
+found | order to stop is forgotten without storage | test_store_30_stop_without_storage
+found | container that couldn't be created goes on | test_store_31_container_that_cannot_be_created
+found | dispatch when the budget is used up exactly | test_store_32_limits_of_the_budget
+found | dispatch doesn't check the budget | test_store_32_limits_of_the_budget
+found | acceptance doesn't check the budget | test_store_32_limits_of_the_budget
+found | negative use | test_store_33_unknown_use_never_lowers_the_sum
+found | use that is no integer | test_store_33_use_that_is_no_amount
+found | sum may shrink | test_store_33_unknown_use_never_lowers_the_sum
+found | unknown use lowers the sum | test_store_33_unknown_use_never_lowers_the_sum
+found | unknown use isn't charged | test_store_31_container_that_cannot_be_created
+found | reservation of nothing | test_store_33_use_that_is_no_amount
+found | content deleted because the stored time says so | test_store_24_clock_goes_back
+found | clock of a running core isn't compared | test_store_23_clock_far_ahead
+found | dates in the future are believed | test_store_24_runs_from_the_future
+found | found change with a date in the future | test_store_24_runs_from_the_future
+found | time confirmed while a coordinator runs | test_store_23_confirming_the_time
+found | note of a change without its number and hash | test_store_25_changed_again_with_its_last_event
+found | change isn't noted when it is found | test_store_43_change_put_back_after_it_was_found
+found | change isn't noted when it is read | test_store_43_change_put_back_after_it_was_found
+found | dates hide a changed run | test_store_25_user_deletes_a_changed_run
+found | changed run lowers its charge | test_store_43_charge_of_a_changed_run
+found | changed reservation is believed | test_store_43_charge_of_a_changed_run
+found | trigger in the database | test_store_44_trigger
+found | rows without their run aren't noticed | test_store_43_changes_that_would_delete_files
+found | event that can't be read stops everything | test_store_44_event_that_cannot_be_read
+found | late refusals aren't recorded | test_store_20_no_step_after_the_deadline
+found | wrong amounts aren't recorded | test_store_33_use_that_is_no_amount
+found | copy of a store starts | test_store_45_parts_of_another_store
+found | database of another store | test_store_45_parts_of_another_store
+found | database with two names | test_store_45_parts_of_another_store
+found | journal that is no file | (no end within 120 s)
+found | store of another user | test_store_28_owner_and_modes
+found | others may read the directory of a run | test_store_28_owner_and_modes
+found | others may read a file | test_store_28_owner_and_modes
+found | FIFO instead of a file is read | test_store_26_links_instead_of_files
+found | files of a changed run are swept | test_store_43_changes_that_would_delete_files
+found | content without a run is deleted | test_store_26_content_without_a_run
+found | missing files aren't named | test_store_26_content_that_was_moved
+found | unexpected entry counts as deleted | test_store_26_content_that_was_moved
+found | entry that vanished counts as deleted | test_store_26_entry_that_vanishes
+found | old notes about entries stay | test_store_26_unexpected_entries
+found | answer that is no list | test_store_46_answers_that_are_no_list_of_names
+found | names of another form | test_store_46_answers_that_are_no_list_of_names
+found | stop waits for other work | test_store_46_stop_does_not_wait_for_other_work
+found | container that starts during a stop | test_store_03_interrupted
+found | deletion of a project ends at the first error | test_store_46_every_container_stops_without_storage
+found | pass doesn't stop left-over containers | test_store_46_unconfirmed_cleanup_is_charged_and_tried_again
+found | uncertain cleanup isn't charged | test_store_46_unconfirmed_cleanup_is_charged_and_tried_again
+found | wrong report can be replaced | test_store_33_use_that_is_no_amount
+found | digest isn't checked | test_store_37_every_document
+found | files aren't checked at acceptance | test_store_26_links_instead_of_files
+found | document may be missing at acceptance | test_store_38_no_acceptance_with_a_document_missing
+found | documents aren't stored | test_store_22_audit_stays_as_long_as_the_content
+found | file isn't synced | test_order_on_disk
+found | directory of a run isn't synced | test_order_on_disk
+found | policy isn't compared | test_store_34_refusals_are_recorded
+found | deleted rows stay readable in the file | test_store_01_all_steps
+found | one sync less in each commit | test_store_01_all_steps
+found | unclear commit is always an error | test_commit_that_reports_an_error_but_happened
+found | dispatch without the lock | test_store_04_cancelled_while_the_container_is_created
+
+110 defects, 110 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.

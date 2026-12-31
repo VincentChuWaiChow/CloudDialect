@@ -59,7 +59,7 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
   - [ ] 1.4 TASK-004 Prove the storage rules with a prototype
     - SQLite and files with synthetic data; kill the process at every step.
     - Files: `scripts/verification/execution-isolation/`, `qualification/restore-cases.md`.
-    - Tests: STORE-01 to STORE-19.
+    - Tests: STORE-01 to STORE-46.
     - Done criteria: [closure of UD-4](decisions/UD-4-persistence.md#closure).
     - Estimate: 4h. Dependencies: none.
     - Design: DES-007, DES-009, DES-010.
@@ -153,7 +153,7 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
   - [ ] 8.1 TASK-014 Implement scoped storage and retention
     - Implement the file and retention rules of [UD-4](decisions/UD-4-persistence.md): scope on every operation, digests, expiry, reconciliation at start. No cache, no index, no restore.
     - Files: `EXEC/src/project.rs`, `EXEC/tests/project.rs`, `EXEC/tests/fixtures/project-cases.json`.
-    - Tests: STORE-08 to STORE-14 and STORE-19 again with the Rust code; the only shared content is what the operator admitted; no cache exists.
+    - Tests: STORE-08 to STORE-14, STORE-19 to STORE-28, STORE-37 to STORE-40 and STORE-45 again with the Rust code; the only shared content is what the operator admitted; no cache exists.
     - Done criteria: access across tenants and across projects of one tenant fails; no path deletes cloud resources; a missing retention rule blocks the launch.
     - Estimate: 4h. Dependencies: 1.7.
     - Design: DES-007.
@@ -174,7 +174,7 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
   - [ ] 10.1 TASK-016 Implement the approved audit persistence contract
     - Persist linked admission/transition/approval/budget records with project authorization and approved retention; detect tampering/missing links; return durability receipts and explicit write uncertainty.
     - Files: `EXEC/src/audit.rs`, `EXEC/tests/audit.rs`, `EXEC/tests/fixtures/audit-cases.json`.
-    - Tests: STORE-01, STORE-05 to STORE-07, STORE-15 and STORE-16 again with the Rust code; append failure/timeout, duplicate identity, forged worker records, project access, secrets excluded, expired content reference still honestly unavailable.
+    - Tests: STORE-01, STORE-05 to STORE-07, STORE-15, STORE-16, STORE-34 to STORE-36, STORE-43 and STORE-44 again with the Rust code; append failure/timeout, duplicate identity, forged worker records, project access, secrets excluded, expired content reference still honestly unavailable.
     - Done criteria: approved backend's real persistence tests pass; failure never produces a durability receipt; emergency cleanup can proceed without waiting on this port.
     - Estimate: 4h conditional slice. Dependencies: 1.7.
     - Design: DES-009.
@@ -184,7 +184,7 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
   - [ ] 11.1 TASK-017 Implement ordered cancellation, recovery and acceptance commitment
     - Implement state transition table/CP-0–CP-4, current-policy/accounting/effect checks, immutable terminal attempts, and acceptance ordering. Document transient versus permanent failures; no blanket retry or replay of uncertain writes.
     - Files: `EXEC/src/recovery.rs`, `EXEC/tests/recovery.rs`, `EXEC/tests/fixtures/checkpoint-cases.json`.
-    - Tests: STORE-02 to STORE-04, STORE-17 and STORE-18 again with the Rust code; every permitted/forbidden transition, cancellation-before/after-commit, unknown cleanup/effects, corrupt checkpoint, late old-attempt output, retry budget preservation, duplicate commit readback.
+    - Tests: STORE-02 to STORE-04, STORE-17, STORE-18, STORE-29 to STORE-33, STORE-41, STORE-42 and STORE-46 again with the Rust code; every permitted/forbidden transition, cancellation-before/after-commit, unknown cleanup/effects, corrupt checkpoint, late old-attempt output, retry budget preservation, duplicate commit readback.
     - Done criteria: model/state tests demonstrate safe continuation or terminal blocker at each boundary; final ordering/durability must still pass real integrated fault injection in 12.2.
     - Estimate: 4h. Dependencies: 1.7.
     - Design: DES-010.

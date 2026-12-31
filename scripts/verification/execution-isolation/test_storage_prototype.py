@@ -24,6 +24,8 @@ ANN = Caller("acme", "shop", "ann")
 SAME_TENANT = Caller("acme", "bank", "bob")
 OTHER_TENANT = Caller("evil", "shop", "eve")
 MARKER = b"MARKER-7f3a"
+DOCUMENTS = {"evidence": b"evidence", "verification": b"verification"}
+ANY_CHANGE = {"limits": (10**12, 10**12)}  # These cases change the clock freely; STORE-23 tests its limits.
 
 
 class Containers:
@@ -70,7 +72,8 @@ def steps(store, run="r1", caller=ANN):
         "worker": lambda: store.dispatch(caller, run),
         "worked": lambda: (stop_all(store), store.worked(caller, run, b"candidate", spent=30)),
         "verifier": lambda: store.dispatch(caller, run),
-        "verified": lambda: (stop_all(store), store.verified(caller, run, b"seen", ["pass", "pass"], spent=20)),
+        "verified": lambda: (stop_all(store), store.verified(
+            caller, run, b"seen", ["pass", "pass"], spent=20, **DOCUMENTS)),
         "accepted": lambda: store.accept(caller, run, store.status(caller, run)["binding"]),
     }
 
@@ -87,14 +90,14 @@ class Cases(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root)
         self.place, self.clock = self.root / "store", Clock()
         self.containers = Containers(self.root / "containers")
-        storage.create(self.place)
+        storage.create(self.place, START)
         self.stores = []
         self.addCleanup(lambda: [store.close() for store in self.stores])
 
     def open(self, **options):
         for store in self.stores:
             store.close()
-        self.stores = [Store(self.place, self.containers, clock=self.clock, **options)]
+        self.stores = [Store(self.place, self.containers, clock=self.clock, **ANY_CHANGE, **options)]
         return self.stores[0]
 
     def refused(self, code, call, *arguments, **options):
@@ -110,6 +113,12 @@ class Cases(unittest.TestCase):
 
     def files(self):
         return sorted(path for path in (self.place / "files").rglob("*") if path.is_file())
+
+    def put_back(self, clean):
+        """An older content in the same directory, because the core refuses a copy of its directory."""
+        for path in self.place.iterdir():
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+        shutil.copytree(clean, self.place, dirs_exist_ok=True)
 
     def edit(self, statement, *values):
         """Change the database behind the core's back."""
@@ -190,7 +199,7 @@ class Cases(unittest.TestCase):
         self.until("verifier", store)
         stop_all(store)
         with mock.patch.object(store, "stop"):
-            store.verified(ANN, "r1", b"seen", ["pass", "fail"], spent=1)
+            store.verified(ANN, "r1", b"seen", ["pass", "fail"], spent=1, **DOCUMENTS)
         self.refused("state", store.accept, ANN, "r1", store.status(ANN, "r1")["binding"])
         self.assertEqual(self.open().status(ANN, "r1")["state"], "blocked")
 
@@ -213,7 +222,7 @@ class Cases(unittest.TestCase):
 
                 def finish():
                     results = change.get("results", ["pass", "pass"])
-                    store.verified(ANN, run, b"seen", results, spent=change.get("spent", 20))
+                    store.verified(ANN, run, b"seen", results, spent=change.get("spent", 20), **DOCUMENTS)
                     store.policy = change.get("policy", store.policy)
                     store.accept(ANN, run, change.get("binding", store.status(ANN, run)["binding"]))
 
@@ -231,7 +240,7 @@ class Cases(unittest.TestCase):
 
         def life(root, report):
             clock = Clock()
-            store = Store(root / "store", Containers(root / "containers"), clock=clock)
+            store = Store(root / "store", Containers(root / "containers"), clock=clock, **ANY_CHANGE)
             for name, step in steps(store).items():
                 step()
                 os.write(report, f"r1 {name}\n".encode())
@@ -240,22 +249,32 @@ class Cases(unittest.TestCase):
             os.write(report, b"r2 ended\n")
             for days, word in ((30, b"files gone\n"), (180, b"rows gone\n")):
                 clock.now = START + days * DAY
+                os.write(report, f"clock {clock.now}\n".encode())
                 store.tidy()
                 os.write(report, word)
             store.close()
 
-        def killed_at(number):
-            """Run it up to that system call. Returns what it reported, or None if it ended before."""
+        def clock_at(reported):
+            return Clock(max([START] + [int(line.split()[1]) for line in reported if line.startswith("clock ")]))
+
+        def copy(place, containers):
             root = Path(tempfile.mkdtemp(dir=self.root))
-            shutil.copytree(self.place, root / "store")
-            shutil.copytree(self.containers.place, root / "containers")
+            shutil.copytree(place, root / "store")
+            name = (root / "store" / "id").read_text().split()[0]
+            (root / "store" / "id").unlink()
+            storage.identify(root / "store", name)  # The core refuses a copy.
+            shutil.copytree(containers, root / "containers")
+            return root
+
+        def killed_at(number, program, root):
+            """Run it up to that system call. Returns what it reported, and whether it ended before."""
             read, write = os.pipe()
             child = os.fork()
             if not child:
                 try:
                     libc.ptrace(trace_me, 0, None, None)
                     os.kill(os.getpid(), signal.SIGSTOP)
-                    life(root, write)
+                    program(root, write)
                     os._exit(0)
                 finally:
                     os._exit(1)
@@ -271,13 +290,13 @@ class Cases(unittest.TestCase):
                 os.kill(child, signal.SIGKILL)
                 os.waitpid(child, 0)
             with open(read, "rb") as stream:
-                return root, stream.read().decode().splitlines(), os.WIFEXITED(status)
+                return stream.read().decode().splitlines(), os.WIFEXITED(status)
 
         def check(root, reported):
             journal = root / "store" / "db-journal"
             hot = journal.exists() and journal.read_bytes()[:8] == bytes.fromhex("d9d505f920a163d7")
             containers = Containers(root / "containers")
-            store = Store(root / "store", containers, clock=Clock())
+            store = Store(root / "store", containers, clock=clock_at(reported), **ANY_CHANGE)
             self.assertEqual(containers.running(), [])
             kept = 0
             for run in store.list(ANN):
@@ -316,13 +335,25 @@ class Cases(unittest.TestCase):
             if not worker:
                 code = 1
                 try:
-                    number, hot, ended = offset, 0, False
+                    number, hot, ended, again = offset, 0, False, 0
                     while not ended:
-                        root, reported, ended = killed_at(number)
+                        root = copy(self.place, self.containers.place)
+                        reported, ended = killed_at(number, life, root)
+                        # STORE-41: the start after the crash is killed too, each time at another place.
+                        second = copy(root / "store", root / "containers")
+
+                        def recovery(root, report):
+                            place, containers = root / "store", Containers(root / "containers")
+                            Store(place, containers, clock=clock_at(reported), **ANY_CHANGE).close()
+
+                        again += not killed_at(number * 7 % 400, recovery, second)[1]
+                        check(second, reported)
                         hot += check(root, reported)
                         number += 4
                     self.assertGreater(number, 1000)
                     self.assertGreater(hot, 0, "no kill in the middle of a commit")
+                    self.assertGreater(again, 100, "the recovery was hardly ever killed")
+                    print(f"system calls {number - 4}, in a commit {hot}, recovery killed {again}", flush=True)
                     code = 0
                 except BaseException:
                     print("system call", number, reported)
@@ -347,7 +378,7 @@ class Cases(unittest.TestCase):
                 self.assertEqual(self.containers.running(), [])
         store = self.open()
         self.until("worker", store, "stopping")
-        with mock.patch.object(self.containers, "stop", side_effect=KeyboardInterrupt):
+        with mock.patch.object(self.containers, "stop", side_effect=[False, False, KeyboardInterrupt]):
             with self.assertRaises(KeyboardInterrupt):
                 store.stop(ANN, "stopping", "CANCELLED")
         status = self.open().status(ANN, "stopping")
@@ -445,8 +476,7 @@ class Cases(unittest.TestCase):
         shutil.copytree(self.place, clean)
         for name, statement in changes.items():
             with self.subTest(name):
-                shutil.rmtree(self.place)
-                shutil.copytree(clean, self.place)
+                self.put_back(clean)
                 store = self.open()
                 self.edit(statement)
                 self.refused("RECOVERY_BLOCKED", store.status, ANN, "r1")
@@ -475,8 +505,7 @@ class Cases(unittest.TestCase):
                         for store in self.stores:
                             store.close()
                         self.stores.clear()
-                        shutil.rmtree(self.place)
-                        shutil.copytree(clean, self.place)
+                        self.put_back(clean)
                         (self.containers.place / container).touch()
                         # The start would stop the container before anything has been changed.
                         with mock.patch.object(self.containers, "running", return_value=[]):
@@ -507,11 +536,11 @@ class Cases(unittest.TestCase):
 
     def test_store_05_no_later_step_repairs_a_changed_run(self):
         for statement in ("UPDATE run SET approver = 'eve'", "UPDATE run SET used = 0"):
-            self.clock.now, run = START, statement
+            begin, run = self.clock.now, statement
             self.until("accepted", self.open(), run)
             self.edit(statement + " WHERE run = ?", run)
             for days in (0, 30, 31, 179):
-                self.clock.now = START + days * DAY
+                self.clock.now = begin + days * DAY
                 store = self.open()
                 store.tidy()
                 self.refused("RECOVERY_BLOCKED", store.status, ANN, run)
@@ -621,7 +650,7 @@ class Cases(unittest.TestCase):
         store.worked(ANN, "r1", b'{"files": {"' + MARKER + b'": ""}}', spent=1)
         store.dispatch(ANN, "r1")
         self.refused("reason", store.stop, ANN, "r1", MARKER.decode())
-        self.refused("EVIDENCE_IDENTITY_MISMATCH", store.verified, ANN, "r1", b"seen", [MARKER.decode(), "pass"], 1)
+        self.refused("EVIDENCE_IDENTITY_MISMATCH", store.verified, ANN, "r1", b"seen", [MARKER.decode(), "pass"], 1, **DOCUMENTS)
         found = [path for path in self.root.rglob("*") if path.is_file() and MARKER in path.read_bytes()]
         folder = self.place / "files" / storage.folder(ANN, "r1")
         self.assertEqual([path.parent for path in found], [folder])
@@ -650,11 +679,11 @@ class Cases(unittest.TestCase):
         self.until("accepted", store)
         self.clock.now += DAY
         self.until("accepted", store, caller=SAME_TENANT)
-        self.assertEqual(len(self.files()), 6)
+        self.assertEqual(len(self.files()), 10)
         self.clock.now = START + 30 * DAY
         store.tidy()
         self.refused("expired", store.read, ANN, "r1", "candidate")
-        self.assertEqual((store.read(SAME_TENANT, "r1", "candidate"), len(self.files())), (b"candidate", 3))
+        self.assertEqual((store.read(SAME_TENANT, "r1", "candidate"), len(self.files())), (b"candidate", 5))
 
     def test_store_11_deadlines(self):
         store = self.open()
@@ -665,11 +694,11 @@ class Cases(unittest.TestCase):
         self.assertEqual(store.read(ANN, run, "input"), b"input " + run.encode())
         self.clock.now += 1
         self.refused("expired", store.read, ANN, run, "input")  # Before anything has been deleted.
-        self.assertEqual(len(self.files()), 3)
+        self.assertEqual(len(self.files()), 5)
         store = self.open()
         self.assertEqual((self.files(), os.listdir(self.place / "files")), ([], []))
         self.assertEqual(store.status(ANN, run)["state"], "accepted")
-        self.assertEqual(len(store.audit(ANN, run)[0][-1]["files"]), 3)
+        self.assertEqual(len(store.audit(ANN, run)[0][-1]["files"]), 5)
         self.clock.now = START + 180 * DAY - 1
         store.tidy()
         self.assertEqual(store.list(ANN), [run])
@@ -690,11 +719,11 @@ class Cases(unittest.TestCase):
         self.until("verified", store)
         folder = self.place / "files" / storage.folder(ANN, "r1")
         for again in (store.tidy, self.open):
-            (folder / "left over").write_bytes(b"x")
-            (self.place / "files" / "unknown").mkdir()
-            (self.place / "files" / "unknown" / "left over").write_bytes(b"x")
+            (folder / ("a" * 32)).write_bytes(b"x")
+            (self.place / "files" / ("b" * 64)).mkdir()
+            (self.place / "files" / ("b" * 64) / ("a" * 32)).write_bytes(b"x")
             again()
-            self.assertEqual((len(self.files()), len(os.listdir(self.place / "files"))), (3, 1))
+            self.assertEqual((len(self.files()), len(os.listdir(self.place / "files"))), (5, 1))
         # The daily pass while a step is writing: its file stays.
         store, step = self.stores[0], Store.step
 
@@ -707,17 +736,17 @@ class Cases(unittest.TestCase):
         self.assertEqual(store.read(ANN, "r2", "input"), b"input r2")
 
     def test_store_13_file_that_appears_during_the_daily_pass(self):
-        store, late, iterdir = self.open(), [], Path.iterdir
+        store, late, names = self.open(), [], storage.names
         self.until("worker", store)
 
-        def listing(path):
-            found = list(iterdir(path))
-            if path.name == storage.folder(ANN, "r1") and not late:
+        def listing(handle):
+            found = names(handle)
+            if Path(os.readlink(f"/proc/self/fd/{handle}")).name == storage.folder(ANN, "r1") and not late:
                 late.append(store.file(ANN, "r1", "candidate", b"late"))
                 late[0].__enter__()
-            return iter(found)
+            return found
 
-        with mock.patch.object(Path, "iterdir", listing):
+        with mock.patch.object(storage, "names", listing):
             store.tidy()
         self.assertIn(b"late", [path.read_bytes() for path in self.files()])
         late[0].__exit__(None, None, None)
@@ -794,7 +823,7 @@ class Cases(unittest.TestCase):
                     path.unlink()
                 before = path.read_bytes() if path.exists() else None
                 self.refused("RECOVERY_BLOCKED", self.open)
-                self.assertEqual((path.read_bytes() if path.exists() else None, len(self.files())), (before, 3))
+                self.assertEqual((path.read_bytes() if path.exists() else None, len(self.files())), (before, 5))
 
     def test_store_16_damaged_while_running(self):
         store = self.open()
@@ -829,7 +858,6 @@ class Cases(unittest.TestCase):
 
     def test_store_17_waiting_for_approval(self):
         for finish in (lambda store: store.tidy(), lambda store: self.open()):
-            self.clock.now = START
             store, run = self.open(), f"run {finish.__code__.co_firstlineno} {finish.__code__.co_names}"
             self.until("verified", store, run)
             self.clock.now += 30 * DAY - 1
@@ -877,7 +905,7 @@ class Cases(unittest.TestCase):
         self.assertEqual(self.containers.running(), [])
         self.assertEqual(store.status(ANN, "active")["state"], "cancelled")
         self.refused("expired", store.read, ANN, "done", "candidate")
-        self.assertEqual(len(self.files()), 3)  # Those of the other project.
+        self.assertEqual(len(self.files()), 5)  # Those of the other project.
         self.assertTrue(all(store.audit(ANN, run)[1] for run in ("active", "done")))
         self.assertEqual(store.delete(ANN), receipt)
 

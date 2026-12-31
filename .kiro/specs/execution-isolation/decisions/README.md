@@ -26,7 +26,7 @@ implementation start; it doesn't make any environment supported.
 | UD-1 | REQ-001, REQ-002, REQ-005, REQ-008 | Settings of the container, compared from the host before the start; `cgroup.kill` | ISO-00 to ISO-09, ISO-12, LIM-00 | Accepted report of an approved run | OPEN, not run |
 | UD-2 | REQ-001, REQ-003, REQ-006, REQ-010 | Strict reader in the core; nothing is used before cleanup is confirmed | Schema vectors, IPC-01 to IPC-20 | Accepted report of the prototype | OPEN, [report](../qualification/ipc-cases.md#report) without IPC-20 |
 | UD-3 | REQ-004, REQ-005, REQ-006, REQ-010 | Environment allowlist, no network, core refuses cloud operations | CRED-01 to CRED-06, CRED-08 | Same run as UD-1 | OPEN, not run |
-| UD-4 | REQ-007, REQ-009, REQ-010 | One transaction per step, scoped keys, digests, lock file | STORE-01 to STORE-19 | Accepted report of the prototype | OPEN, [report](../qualification/restore-cases.md#report) waits for the owner |
+| UD-4 | REQ-007, REQ-009, REQ-010 | One transaction per step, scoped keys, digests, locked directory | STORE-01 to STORE-46 | Accepted report of the prototype | OPEN, first report rejected; the [revised one](../qualification/restore-cases.md#report) waits for the owner |
 | UD-5 | REQ-001, REQ-003, REQ-010 | cgroup limits of the run; core for CPU time, wall clock and output | LIM-00 to LIM-08, W0 to W2 | Measurements and real limits approved by the owner | OPEN, not measured |
 | [BG-01](BG-01-upstream.md) | REQ-001, REQ-004, REQ-008 | Types and validators of Spec 1 | Listed there | Listed there | OPEN |
 

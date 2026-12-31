@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Do the tests of the storage prototype notice a mistake? Plants one defect at a time in a copy.
+
+Usage: storage_defects.py [RESULT_FILE]. Exits with 1 if a defect isn't found or a planted text isn't there.
+First all tests except the slow one that kills the process; only what they miss meets that one too.
+"""
+
+import concurrent.futures
+from pathlib import Path
+import platform
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = Path(__file__).resolve().parent
+FILES = ("storage_prototype.py", "test_storage_prototype.py", "test_storage_repairs.py")
+KILL = "test_store_02_03_12_killed_at_every_system_call"
+SOURCE = (HERE / FILES[0]).read_text()
+
+# What is wrong, the text in the prototype, and what replaces it. The first three were missed on 2026-12-31.
+DEFECTS = (
+    ("transaction doesn't lock at its beginning", '"BEGIN IMMEDIATE"', '"BEGIN"'),
+    ("new store isn't synced", "COMMIT\")\n    sync(place)\n", "COMMIT\")\n"),
+    ("budget used up exactly can't be accepted", 'if row["used"] > row["reserved"]:', 'if row["used"] >= row["reserved"]:'),
+    ("directory above a new store isn't synced", "    sync(place.parent)\n", ""),
+    ("lock file isn't synced", '.st_ino}".encode())\n        os.fsync(handle)', '.st_ino}".encode())'),
+    # Retention
+    ("only a run with results ends after 30 days", 'if self.actual < self.approval_until(row):', 'if self.actual < self.approval_until(row) or not row["results"]:'),
+    ("run ends one second late", 'if self.actual < self.approval_until(row):', 'if self.actual <= self.approval_until(row):'),
+    ("steps go on after the deadline", "and now >= self.approval_until(row):", "and False:"),
+    ("late end makes content last longer", 'min(row["ended"], self.approval_until(row)) if sound else row["ended"]', 'row["ended"]'),
+    ("content deleted one second late", 'row["content"] == "kept" and self.actual >= until', 'row["content"] == "kept" and self.actual > until'),
+    ("content readable at the deadline", "self.now() >= self.content_until(row):", "self.now() > self.content_until(row):"),
+    ("audit deleted one second late", 'and self.actual >= row["ended"] + AUDIT_DAYS', 'and self.actual > row["ended"] + AUDIT_DAYS'),
+    ("audit deleted before the content", 'if self.row(who, run)["content"] == "deleted" and self.actual', 'if self.actual'),
+    ("deletion claimed although files are left", '["content"] == "expired" and cleared:', '["content"] == "expired":'),
+    ("interrupted deletion isn't finished", 'if row["content"] == "expired" or row["content"] == "kept"', 'if row["content"] == "kept"'),
+    ("one run that fails stops the pass", '                except Refused as refusal:  # The other runs still get their turn.\n                    problem = problem or refusal', '                except Refused as refusal:  # The other runs still get their turn.\n                    raise'),
+    # Clock
+    ("clock may jump ahead", 'if not -error <= now - self.seen <= off:', 'if not -error <= now - self.seen:'),
+    ("clock may jump back", 'if not -error <= now - self.seen <= off:', 'if not now - self.seen <= off:'),
+    ("limit of the clock is exclusive", 'if not -error <= now - self.seen <= off:', 'if not -error < now - self.seen < off:'),
+    ("time goes back", 'self.actual, self.seen = now, max(self.seen, now)', 'self.actual, self.seen = now, now'),
+    ("time isn't remembered over a start", '"UPDATE store SET runs = runs + ?, seen = max(seen, ?)", (int(name == "admitted"), now)', '"UPDATE store SET runs = runs + ?", (int(name == "admitted"),)'),
+    # Audit
+    ("changed dates are believed", 'if row is None or self.sound(who, run, row) or', 'if True or'),
+    ("second change after the first was found", 'now.items() <= body.items()\n                and (last', 'True\n                and (last'),
+    ("found change begins its periods again each day", 'or row["ended"] is not None and self.marked(who, run, row):', 'or False:'),
+    ("changed content state is believed", 'row.update(reason="RECOVERY_BLOCKED", content="kept")', 'row.update(reason="RECOVERY_BLOCKED")'),
+    ("broken chain is continued", '"broken" if broken else row["head"]', 'row["head"]'),
+    ("rows aren't compared with the chain", 'row["head"]) and now.items() <= body.items()', 'row["head"])'),
+    ("hashes of the chain aren't compared", "(number, number, previous):", '(number, number, body.get("previous")):'),
+    ("refusals aren't recorded", "if refusal.code in DENIALS:", "if False:"),
+    ("refusal without its reason", '({"note": note} if note else {})', '{}'),
+    ("missing run isn't noticed", 'if found["noted"] != found["found"] or', 'if found["noted"] < found["found"] or'),
+    ("added run isn't noticed", 'if found["noted"] != found["found"] or', 'if found["noted"] > found["found"] or'),
+    ("pass doesn't count the runs", '            self.now()\n            self.count()\n', '            self.now()\n'),
+    ("deleted run is still counted", '                self.write("UPDATE store SET runs = runs - 1", ())\n', ""),
+    # Boundaries
+    ("links are followed", "os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW", "os.O_RDONLY | os.O_DIRECTORY"),
+    ("unexpected file is deleted", 'if not re.fullmatch("[0-9a-f]{32}", name) or not is_file(name, inside):', "if not is_file(name, inside):"),
+    ("unexpected directory is swept", 'if not re.fullmatch("[0-9a-f]{64}", directory):', "if False:"),
+    ("link with the name of a file is deleted", 'name) or not is_file(name, inside):', "name):"),
+    ("link instead of a file is read", '                    with opened(name, FILE, inside) as handle:', '                    with opened(name, os.O_RDONLY | os.O_NONBLOCK, inside) as handle:'),
+    ("containers of other stores are stopped", 'if name.startswith(f"clouddialect-{self.id}-") and name not in used:', 'if name not in used:'),
+    ("two stores use the same container names", 'f"clouddialect-{self.id}-{folder', 'f"clouddialect-{folder'),
+    ("others may open the store", 'or found.st_mode & 0o077:', ':'),
+    ("database may be a link", 'if not is_file(file, handle) or os.stat(file, dir_fd=handle).st_nlink != 1:', 'if os.stat(file, dir_fd=handle).st_nlink != 1:'),
+    ("pass deletes a file that is being written", "or (directory, name) in self.writing:", "or False:"),
+    # Cleanup
+    ("end of a container isn't checked", "        self.confirm_cleanup(who, run)\n        if not amount", "        if not amount"),
+    ("acceptance doesn't check the containers", '            self.confirm_cleanup(who, run)\n            if row["used"]', '            if row["used"]'),
+    ("no answer counts as a cleanup", '        except Refused:\n            return False', '        except Refused:\n            return True'),
+    ("word of the runtime counts as a cleanup", '            clean = self.gone(who, run)\n', '            clean = True\n'),
+    ("only the worker is stopped", 'for role in ("worker", "verifier")}', 'for role in ("worker",)}'),
+    ("start without an answer about containers", '            left = self.left_over()\n', '            try:\n                left = self.left_over()\n            except Refused:\n                left = set()\n'),
+    ("order to stop is forgotten without storage", "self.doomed.add((who.tenant, who.project, run))", "pass"),
+    ("container that couldn't be created goes on", '                self.stop(who, run, "ACCOUNTING_UNKNOWN")\n                raise Refused("ISOLATION', '                raise Refused("ISOLATION'),
+    # Budget
+    ("dispatch when the budget is used up exactly", 'if row["used"] >= row["reserved"]:', 'if row["used"] > row["reserved"]:'),
+    ("dispatch doesn't check the budget", 'if row["used"] >= row["reserved"]:', "if False:"),
+    ("acceptance doesn't check the budget", 'if row["used"] > row["reserved"]:', "if False:"),
+    ("negative use", "type(value) is int and 0 <= value", "type(value) is int and -(2**53) < value"),
+    ("use that is no integer", "type(value) is int and", "value is not None and"),
+    ("sum may shrink", 'if not broken and row["used"] < used:', "if False:"),
+    ("unknown use lowers the sum", '                row["used"] = max(row["used"], row["reserved"])', '                row["used"] = row["reserved"]'),
+    ("unknown use isn't charged", 'if not clean or not amount(spent) and (row["container"] or spent is not None):', 'if not clean:'),
+    ("reservation of nothing", "if not amount(reserved) or not reserved:", "if not amount(reserved):"),
+    # From the five reviews of 2026-12-31
+    ('content deleted because the stored time says so', 'or row["content"] == "kept" and self.actual >= until', 'or row["content"] == "kept" and self.seen >= until'),
+    ("clock of a running core isn't compared", 'if abs((now - self.started[0]) - (passed - self.started[1])) > self.limits[0]:', 'if False:'),
+    ('dates in the future are believed', 'if max(row["admitted"], row["ended"] or 0) > self.seen:', 'if False:'),
+    ('found change with a date in the future', '(row["ended"] or 0) <= self.seen and body', 'body'),
+    ('time confirmed while a coordinator runs', 'fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)', 'pass'),
+    ('note of a change without its number and hash', '(last["number"], sha256(last["body"].encode())) == (row["events"], row["head"]))', 'True)'),
+    ("change isn't noted when it is found", '                if refusal.code == "RECOVERY_BLOCKED":', '                if False:'),
+    ("change isn't noted when it is read", '            with contextlib.suppress(Refused):\n                self.find_change(who, run)\n            raise', '            raise'),
+    ('dates hide a changed run', '* DAY or (\n            not self.sound(who, row["run"], row) and not self.marked(who, row["run"], row))', '* DAY or (\n            False)'),
+    ('changed run lowers its charge', 'row["used"] = max(known[1] + [row["reserved"]])', 'row["used"] = row["reserved"]'),
+    ('changed reservation is believed', 'row["reserved"] = max(known[0], default=0)', 'pass'),
+    ('trigger in the database', 'if db.execute(tables).fetchall() != ours.execute(tables).fetchall():', 'if False:'),
+    ("rows without their run aren't noticed", ' or self.query("PRAGMA foreign_key_check"):', ':'),
+    ("event that can't be read stops everything", 'except (ValueError, RecursionError):', 'except ValueError:'),
+    ("late refusals aren't recorded", '"CLEANUP_UNCONFIRMED", "expired")', '"CLEANUP_UNCONFIRMED")'),
+    ("wrong amounts aren't recorded", '"ACCOUNTING_UNKNOWN", "CLEANUP_UNCONFIRMED", "expired")', '"CLEANUP_UNCONFIRMED", "expired")'),
+    ('copy of a store starts', ' or int(found[2]) != os.fstat(handle).st_ino:', ':'),
+    ('database of another store', 'if db.execute("SELECT id FROM store").fetchall() != [(name,)]:', 'if False:'),
+    ('database with two names', ' or os.stat(file, dir_fd=handle).st_nlink != 1:', ':'),
+    ('journal that is no file', 'for file in {"db", "db-journal", "db-wal", "db-shm"} & set(names(handle)) | {"db"}:', 'for file in ("db",):'),
+    ('store of another user', 'found.st_uid != os.geteuid() or ', ''),
+    ('others may read the directory of a run', 'os.mkdir(directory, 0o700, dir_fd=self.files)', 'os.mkdir(directory, 0o777, dir_fd=self.files)'),
+    ('others may read a file', 'os.open(name, flags, 0o600, dir_fd=inside)', 'os.open(name, flags, 0o666, dir_fd=inside)'),
+    ('FIFO instead of a file is read', 'if stat.S_ISREG(os.fstat(handle).st_mode):', 'if True:'),
+    ('files of a changed run are swept', 'if row and self.sound(who, run, row):', 'if row:'),
+    ('content without a run is deleted', 'if len(found) > 1:', 'if False:'),
+    ("missing files aren't named", 'note={"missing": missing} if missing else None', 'note=None'),
+    ('unexpected entry counts as deleted', '                            self.unexpected.add(f"{directory}/{name}")\n                            left = True', '                            self.unexpected.add(f"{directory}/{name}")'),
+    ('entry that vanished counts as deleted', 'The next pass looks again.\n                        left = True', 'The next pass looks again.\n                        pass'),
+    ('old notes about entries stay', '            self.unexpected.clear()\n', ''),
+    ('answer that is no list', 'type(found) is not list or ', 'found is None or '),
+    ('names of another form', 're.fullmatch("[^/]+", name)', 'True'),
+    ('stop waits for other work', '        for name in self.both(who, run):  # At once, whatever else is going on.\n            self.halt(name)\n', ''),
+    ('container that starts during a stop', '            for name in self.both(who, run):  # Again, because one may have started in between.\n                self.halt(name)\n', ''),
+    ('deletion of a project ends at the first error', 'except Refused as refusal:  # The other runs are still stopped and deleted.\n                problem = problem or refusal\n                continue', 'except Refused:  # The other runs are still stopped and deleted.\n                raise'),
+    ("pass doesn't stop left-over containers", '                self.left_over({row["container"] for _, _, row in runs if row["ended"] is None})', '                pass'),
+    ("uncertain cleanup isn't charged", 'if not clean or not amount(spent) and', 'if not amount(spent) and'),
+    ('wrong report can be replaced', 'if refusal.code == "ACCOUNTING_UNKNOWN":', 'if False:'),
+    # Files and steps
+    ("digest isn't checked", "if sha256(content) == digest:", "if True:"),
+    ("files aren't checked at acceptance", "                self.load(who, run, kind, files)\n            row", "                pass\n            row"),
+    ("document may be missing at acceptance", "if [kind for kind, _, _ in files] != sorted(KINDS):", "if False:"),
+    ("documents aren't stored", 'documents = {"observations": observations, "evidence": evidence, "verification": verification}', 'documents = {"observations": observations}'),
+    ("file isn't synced", "                            stream.write(content)\n                        os.fsync(handle)", "                            stream.write(content)"),
+    ("directory of a run isn't synced", "                    os.fsync(inside)\n                os.fsync(self.files)", "                os.fsync(self.files)"),
+    ("policy isn't compared", '(row["policy"], binding(row, files)) != (self.policy, approved)', "binding(row, files) != approved"),
+    ("deleted rows stay readable in the file", '"secure_delete": "ON"', '"secure_delete": "OFF"'),
+    ("one sync less in each commit", '"synchronous": "EXTRA"', '"synchronous": "FULL"'),
+    ("unclear commit is always an error", 'if refusal.code != "AUDIT_UNAVAILABLE" or not head or', "if True or"),
+    ("dispatch without the lock", "        with self.guard:\n            self.step(who, run, \"dispatched\"", "        with contextlib.nullcontext():\n            self.step(who, run, \"dispatched\""),
+)
+
+
+LIMIT = 120  # Seconds. A defect that makes a test wait forever is found too.
+
+
+def failing(old, new, module, tests):
+    """The names of the tests that fail with this defect."""
+    with tempfile.TemporaryDirectory() as place:
+        for name in FILES:
+            shutil.copy(HERE / name, place)
+        (Path(place) / FILES[0]).write_text(SOURCE.replace(old, new))
+        try:
+            ran = subprocess.run([sys.executable, "-B", "-m", "unittest", "-f", *(f"{module}.{test}" for test in tests)],
+                                 cwd=place, capture_output=True, text=True, timeout=LIMIT)
+        except subprocess.TimeoutExpired:
+            return [f"(no end within {LIMIT} s)"]
+        lines = [line.split()[1] for line in ran.stderr.splitlines() if line.startswith(("FAIL: ", "ERROR: "))]
+        return lines or (["(the process failed)"] if ran.returncode else [])
+
+
+def fast(defect):
+    sys.path.insert(0, str(HERE))
+    loader = unittest.TestLoader()
+    modules = [(name[:-3], loader.loadTestsFromName(name[:-3])) for name in reversed(FILES[1:])]
+    for module, suite in modules:
+        tests = [test.id().split(".", 1)[1] for group in suite for test in group if KILL not in test.id()]
+        if found := failing(*defect[1:], module, tests):
+            return found[0]
+
+
+def main():
+    missing = [name for name, old, _ in DEFECTS if SOURCE.count(old) != 1]
+    if missing:
+        sys.exit(f"not exactly once in the prototype: {missing}")
+    control = ("no defect", "import collections\n", "import collections\n")
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        found = list(pool.map(fast, (control, *DEFECTS)))
+    if found[0] or failing(*control[1:], "test_storage_prototype", [f"Cases.{KILL}"]):
+        sys.exit(f"without a defect this fails: {found[0] or KILL}")
+    lines, survived = [], 0
+    for (name, old, new), test in zip(DEFECTS, found[1:]):
+        if not test:
+            test = next(iter(failing(old, new, "test_storage_prototype", [f"Cases.{KILL}"])), None)
+        survived += not test
+        lines.append(f"{'found' if test else 'NOT FOUND'} | {name} | {test or '-'}")
+    lines += ["", f"{len(DEFECTS)} defects, {len(DEFECTS) - survived} found, {survived} not found. "
+              f"Python {platform.python_version()}, SQLite {sqlite3.sqlite_version}, Linux {platform.release()}."]
+    print("\n".join(lines))
+    if sys.argv[1:]:
+        Path(sys.argv[1]).write_text("\n".join(lines) + "\n")
+    sys.exit(survived > 0)
+
+
+if __name__ == "__main__":
+    main()
