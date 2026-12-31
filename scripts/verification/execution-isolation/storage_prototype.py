@@ -384,8 +384,9 @@ class Store:
                 if not isinstance(error, (sqlite3.Error, OverflowError)):
                     raise
                 code = getattr(error, "sqlite_errorcode", 0) & 0xFF
-                # A number that is too large for the database can only come from damaged rows.
-                damaged = isinstance(error, OverflowError) or code in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+                # Only damaged rows lead to a number that is too large, or that the tables don't allow.
+                damaged = isinstance(error, OverflowError) or code in (
+                    sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CONSTRAINT)
                 raise Refused("RECOVERY_BLOCKED" if damaged else "AUDIT_UNAVAILABLE") from None
 
     def rows(self, table, who, run, order="1"):
@@ -524,7 +525,10 @@ class Store:
         with self.guard:
             if self.files is None:  # Closed. Without this handle the names would mean the current directory.
                 raise Refused("RECOVERY_BLOCKED")
-            files = os.dup(self.files)  # Stays valid if the store is closed in the meantime.
+            try:
+                files = os.dup(self.files)  # Stays valid if the store is closed in the meantime.
+            except OSError:
+                raise Refused("AUDIT_UNAVAILABLE") from None
             self.writing.add((directory, name))
         try:
             try:
@@ -686,10 +690,11 @@ class Store:
                 self.step(who, run, name, expects, refuse)
             except Refused as refusal:
                 if refusal.code not in ("state", "PERMISSION_DENIED", "expired"):
-                    container = True
-                    with contextlib.suppress(Refused):  # A run without a container has nothing to report.
-                        container = (self.row(who, run) or {}).get("container")
-                    if container:
+                    due = True  # If even the row can't be read, the run is ended to be safe.
+                    with contextlib.suppress(Refused):  # Without a container there is nothing to report.
+                        row = self.row(who, run)
+                        due = row and row["container"] and row["state"] in expects
+                    if due:
                         with contextlib.suppress(Refused):  # If it can't be written, the run is doomed.
                             self.stop(who, run, "ACCOUNTING_UNKNOWN")
                 raise

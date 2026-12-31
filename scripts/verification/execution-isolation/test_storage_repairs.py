@@ -1734,6 +1734,32 @@ class Repairs(unittest.TestCase):
                 store.worked(ANN, "r1", b"c", 1)
         self.assertEqual((closed, os.listdir(elsewhere / storage.folder(ANN, "r1"))), ([1], []))
 
+    def test_store_52_wrong_use_in_the_wrong_step(self):
+        """Also while the database is locked it says nothing about the container that runs."""
+        store = self.open()
+        store.db.execute("PRAGMA busy_timeout = 10")
+        self.until("worker", store)
+        with contextlib.closing(sqlite3.connect(self.place / "db", isolation_level=None)) as other:
+            other.execute("BEGIN IMMEDIATE")
+            with self.assertRaises(Refused):
+                store.verified(ANN, "r1", b"o", ["pass"], -1, b"e", b"v")
+        self.assertEqual(len(self.containers.running()), 1)
+        stop_all(store)
+        store.worked(ANN, "r1", b"c", 5)
+
+    def test_store_52_largest_number_of_an_event(self):
+        store = self.open()
+        self.until("worker", store)
+        self.edit("UPDATE event SET number = 1000000000 WHERE number = 2")
+        self.refused("RECOVERY_BLOCKED", store.tidy)
+        self.assertEqual(self.containers.running(), [])
+
+    def test_store_52_no_handle_left(self):
+        store = self.open()
+        with mock.patch.object(os, "dup", side_effect=OSError(24, "Too many open files")):
+            self.refused("AUDIT_UNAVAILABLE", store.admit, ANN, "r1", b"x", 1, 1)
+        self.until("admitted", store)
+
 
 if __name__ == "__main__":
     unittest.main()
