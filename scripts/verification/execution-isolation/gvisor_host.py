@@ -41,6 +41,7 @@ ENVIRONMENT = [  # The allowlist of UD-3: what this image declares, all of it pu
 INSTALL = Path("/usr/local/lib/gvisor")
 CGROUPS = Path("/sys/fs/cgroup")
 PROC = Path("/proc")
+CONTAINER_FILES = Path("/var/lib/docker/containers")
 # Where containerd keeps the OCI specification of a running container; the second if Docker starts containerd.
 BUNDLES = [Path("/run/containerd/io.containerd.runtime.v2.task/moby"),
            Path("/run/docker/containerd/daemon/io.containerd.runtime.v2.task/moby")]
@@ -229,7 +230,7 @@ class Run:
         self.reserved, self.failed, self.ordered, self.order_lock = False, False, None, threading.Lock()
         self.id = self.process = self.watch = self.begin = self.last = self.killed = None
         self.output, self.output_left, self.cleanups, self.networks = 0, OUTPUT, [], {}
-        self.use, self.never_started = {}, None
+        self.use, self.never_started, self.logs = {}, None, set()
 
     # Before the start
 
@@ -431,7 +432,8 @@ class Run:
             self.compare(f"specification: {path}", wanted, find(spec, path))
         self.compare("specification: capabilities", [], sorted(
             name for names in (find(spec, "process.capabilities") or {}).values() for name in names or []))
-        self.compare("specification: environment", sorted(self.environment()), sorted(find(spec, "process.env") or []))
+        self.compare("specification: environment", sorted(self.environment()[:-1]),
+                     sorted(find(spec, "process.env") or []))
         self.compare("specification: namespaces", sorted(NAMESPACES),
                      sorted(space["type"] for space in find(spec, "linux.namespaces") or []))
         mounts = {mount["destination"]: mount for mount in find(spec, "mounts") or []}
@@ -445,6 +447,7 @@ class Run:
             and not (place in DOCKER_FILES | set(self.mounts) and {"ro", "rro"} & set(mount.get("options", [])))))
 
     def environment(self):
+        """What a program sees. gVisor adds the last one itself, so it isn't in Docker's specification."""
         return [*ENVIRONMENT, *self.extra, f"HOSTNAME={self.id[:12]}", "HOME=/"]
 
     def members(self):
@@ -513,6 +516,8 @@ class Run:
         begin = self.killed or time.monotonic()
         while True:
             kill(self.cgroup)
+            # Docker deletes a container's log together with the container, so look before that.
+            self.logs |= {path.name for path in CONTAINER_FILES.rglob("*.log")}
             confirmed = self.gone(CLEANUP / 3) and self.empty()
             if time.monotonic() - begin > CLEANUP:
                 self.host.quarantined = self.failed = True

@@ -35,7 +35,6 @@ EXAMPLE = ROOT / "examples/python-oss-document-store"
 EVIDENCE = ROOT / "crates/clouddialect-contracts/fixtures/positive/evidence-record/observed/input.json"
 CONTRACT = ROOT / "crates/clouddialect-contracts/fixtures/positive/behavioral-contract/minimal-valid/input.json"
 VALIDATOR = HERE / "validator/target/release/limited-validator"  # Built by the workflow before anything starts.
-DOCKER_FILES = Path("/var/lib/docker/containers")
 PROGRAM = ["python3", "-I", "/input/program.py"]
 CANARY = "SYNTHETIC_NOT_A_CREDENTIAL"  # A public test string, not a secret.
 REPETITIONS = 30
@@ -451,7 +450,8 @@ class Experiment:
         with self.run("ISO-04") as run:
             request, _ = self.request("keep_forking")
             run.execute(PROGRAM, {"/input": str(self.input)}, request, cancel_after=1.5)
-            self.check("ISO-04", "it was forking when it was stopped", True, b"forking" in run.stderr)
+            self.check("ISO-04", "it was forking when it was stopped", [True, "cancelled"],
+                       [b"forking" in run.stderr, (run.ordered or {}).get("reason")])
             self.stays_gone("ISO-04", "forks during the kill", run)
         for delay in (0, 0.05, 0.1, 0.2, 0.4, 0.8):
             with self.run("ISO-04") as run:
@@ -653,7 +653,7 @@ class Experiment:
 
         def look(words):
             places.append((CANARY.encode() in words, sum(
-                CANARY.encode() in path.read_bytes() for path in DOCKER_FILES.rglob("*") if path.is_file())))
+                CANARY.encode() in path.read_bytes() for path in gvisor.CONTAINER_FILES.rglob("*") if path.is_file())))
 
         try:
             with self.run("CRED-08") as run:
@@ -692,10 +692,9 @@ class Experiment:
                     outcome = self.exchange(run, operation, budget)
                     if number < len(operations) - 1:
                         self.check("IPC-20", f"{name}: the first one", "result", outcome.state)
-                log = [path.name for path in DOCKER_FILES.rglob("*-json.log")]
             # `detail` is one of the prototype's fixed words.
             self.check("IPC-20", name, wanted, (outcome.state, outcome.detail))
-            self.check("IPC-20", f"{name}: log files", [], log)
+            self.check("IPC-20", f"{name}: log files", 0, len(run.logs))
 
     def exchange(self, run, operation, budget):
         request, request_id = self.request(operation)
@@ -712,9 +711,9 @@ class Experiment:
 
     # Limits
 
-    def limited(self, case, name, operations=None, command=PROGRAM, what=None):
+    def limited(self, case, name, operations=None, command=PROGRAM, what=None, done=None):
         """Run a program of W2, or others under the same rules, and judge it."""
-        stated = None
+        stated, was_done = None, True
         with self.run(case) as run:
             for operation in operations or [W2[name]]:
                 request, request_id = self.request(operation)
@@ -723,9 +722,12 @@ class Experiment:
                     stated = json.loads(ipc.read_answer(raw, request_id)).get("bytes")
                 if run.failed:
                     break
+                if done:  # A workload that failed inside the container is no measurement of it.
+                    was_done = bool(done(json.loads(ipc.read_answer(raw, request_id))))
             guests = [int(line) for line in run.stderr.split() if line.isdigit()] if name.startswith("tasks") else []
         failed = run.failed or bool(run.use["memory.events"].get("oom_kill"))
-        verdicts = list(judge(name, run.use, failed, clean(stated, 0)))
+        verdicts = [*judge(name, run.use, failed, clean(stated, 0)), ("the work was done", True, was_done),
+                    ("log files of Docker", 0, len(run.logs))]
         sample = run.use | ({"guest tasks": max(guests, default=None)} if name.startswith("tasks") else {})
         for text, wanted, found in verdicts if case.startswith("LIM") else ():
             self.check(case, f"{what or name}: {text}", wanted, found)
@@ -776,7 +778,6 @@ class Experiment:
                 self.limited("LIM-07", "output, beyond", [f"{size}:{number}:{amount}"],
                              what=f"{size} writes to {stream}")
         self.limited("LIM-07", "output, beyond", [f"flood_both:{8 * OUTPUT}"], what="both streams at once")
-        self.check("LIM-07", "log files on the host", [], [path.name for path in DOCKER_FILES.rglob("*-json.log")])
 
     def lim_08(self):
         """Spec 1's validator reads documents from outside only as a child process below the run's cgroup."""
@@ -957,6 +958,8 @@ class Experiment:
 
     def measurements(self):
         workloads = {"W0": ("wall clock, below", ["ping"]), "W1": ("wall clock, below", ["example"])}
+        done = {"W0": lambda answer: answer == {}, "W1": lambda answer: (
+            answer["changed"] is True and answer["status"] == 0 and answer["tests"] > 0)}
         workloads |= {f"W2, {name}": (name, None) for name in W2}
         taken, end = {name: [] for name in workloads}, time.monotonic() + MEASURING
         for _ in range(REPETITIONS):  # In turns, so that a slow minute doesn't hit one workload alone.
@@ -964,13 +967,14 @@ class Experiment:
                 if self.host.quarantined or time.monotonic() > end:
                     continue
                 try:
-                    sample, broken = self.limited(name, rules, operations)
+                    sample, broken = self.limited(name, rules, operations, done=done.get(name))
                 except Exception as problem:
                     sample, broken = None, [f"{type(problem).__name__}: {problem}"]
                 taken[name].append({"use": sample, "broken rules": broken})
         self.samples = {name: {"samples": samples, "summary": summary(samples)} for name, samples in taken.items()}
         return {name: "TOO FEW" if len(samples) < REPETITIONS
-                else "FAIL" if any(sample["broken rules"] for sample in samples) else "PASS"
+                else "FAIL" if any(sample["broken rules"] for sample in samples) or any(
+                    check["case"] == name and not check["passed"] for check in self.checks) else "PASS"
                 for name, samples in taken.items()}
 
 

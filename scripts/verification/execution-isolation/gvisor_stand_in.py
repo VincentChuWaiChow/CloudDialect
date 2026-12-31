@@ -134,6 +134,7 @@ class StandIn:
         self.change_inspect = self.change_bundle = self.change_kernel = lambda value: None
         self.executable, self.interfaces, self.start_error = "sentry", "lo", ""
         self.kill_works = self.remove_works = self.slice_stops = self.stop_works = True
+        self.writes_logs = False  # Docker keeps a log although it was asked not to.
         self.survivor = self.frozen = self.accepts_all = False
         self.packets, self.log, self.leak, self.after_kill, self.on_start = 0, "", None, {}, lambda: None
         self.effects, self.usage, self.network, self.scopes = {}, 0, None, []
@@ -149,7 +150,8 @@ class StandIn:
         values = {
             "prepare": lambda: None, "run": self.run, "start": self.start, "kill": self.kill, "shoot": self.shoot,
             "signal_docker": self.signal_docker, "CGROUPS": self.cgroups, "PROC": self.proc,
-            "BUNDLES": [self.bundles], "INSTALL": self.install, "CLEANUP": 1, "WALL_CLOCK": 5,
+            "BUNDLES": [self.bundles], "INSTALL": self.install, "CONTAINER_FILES": self.docker,
+            "CLEANUP": 1, "WALL_CLOCK": 5,
             "CallObserver": lambda _: Traced(self),
             "count_packets": lambda _: 5 if self.network and self.given.network == self.network else self.packets,
         } | more
@@ -296,6 +298,7 @@ class StandIn:
     def docker_rm(self, *_):
         if self.remove_works:
             self.container = None
+            subprocess.run(["rm", "-rf", self.docker / ("c" * 64)], check=True)
             self.end()
             if self.cgroup and self.cgroup.exists() and not self.survivor:
                 self.write(self.cgroup, {"cgroup.events": "populated 0\nfrozen 0"})
@@ -396,6 +399,9 @@ class StandIn:
         extra = " eth0: 0 0\n" if self.network and self.given.network == self.network else ""
         (self.proc / "77/net/dev").write_text(f"Inter-| Receive\n face |bytes\n {self.interfaces}: 0 0\n{extra}")
         self.bundle()
+        if self.writes_logs:
+            (self.docker / ("c" * 64)).mkdir()
+            (self.docker / ("c" * 64) / f"{'c' * 64}-json.log").write_text("anything")
         self.on_start()
 
     def requested(self):
@@ -418,7 +424,7 @@ class StandIn:
         folder.mkdir(exist_ok=True)
         spec = {
             "process": {"args": given.command, "user": {"uid": 65532, "gid": 65532}, "noNewPrivileges": True,
-                        "env": [*(given.env or []), *gvisor.ENVIRONMENT, f"HOSTNAME={'c' * 12}", "HOME=/"],
+                        "env": [*(given.env or []), *gvisor.ENVIRONMENT, f"HOSTNAME={'c' * 12}"],
                         "capabilities": {"bounding": []}},
             "root": {"readonly": True}, "annotations": {},
             "mounts": KERNEL_MOUNTS + [

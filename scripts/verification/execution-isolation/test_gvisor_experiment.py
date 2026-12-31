@@ -93,7 +93,7 @@ class Simulation(unittest.TestCase):
             port = free.getsockname()[1]
         with contextlib.ExitStack() as stack:
             for target, name, value in (
-                (experiment, "DOCKER_FILES", host.docker), (experiment, "SETTLE", 0),
+                (experiment, "SETTLE", 0),
                 (experiment, "VALIDATOR", validator),
                 (gvisor.Fakes, "METADATA", "127.0.0.1"), (gvisor.Fakes, "PORT", port),
                 (experiment.Experiment, "request", request), (gvisor.Run, "execute", execute),
@@ -404,9 +404,22 @@ class CasesNotice(Simulation):
         self.assertEqual(json.loads(output.getvalue())["results"], {"CRED-08": "FAIL"})
 
     def test_log_file_of_docker(self):
-        (self.host.docker / "x-json.log").write_text("anything")
+        self.host.writes_logs = True  # It is deleted with the container, so it has to be seen before that.
         self.fails("IPC-20")
         self.fails("LIM-07")
+        self.assertEqual(list(self.host.docker.iterdir()), [])
+
+    def test_programs_that_end_before_the_kill(self):
+        self.host.effects["keep_forking"] = effect(status=1, stderr="forking\n")
+        self.fails("ISO-04")
+
+    def test_docker_does_not_know_the_home_that_gvisor_adds(self):
+        """Docker 28.0.4 sets PATH, HOSTNAME and the configured variables; HOME comes from the runtime."""
+        run = gvisor.Run(None, None)
+        run.id = "c" * 64
+        self.assertEqual(run.environment()[-1], "HOME=/")
+        self.host.change_bundle = lambda spec: spec["process"]["env"].append("HOME=/")
+        self.fails("ISO-00")
 
     def test_streams_that_lose_a_byte(self):
         words = StandIn.words
@@ -673,15 +686,33 @@ class LimitsNotice(Simulation):
         self.assertIn("stopped by", broken("CPU time, beyond", True, order=order))
         self.assertIn("cleanup in time", broken(**{"cleanup seconds": None}))
 
+    def test_a_workload_that_did_not_do_its_work_is_no_measurement(self):
+        good = {"changed": True, "status": 0, "tests": 5}
+        for answer, wanted in ((None, "PASS"), (good, "PASS"), (good | {"status": 1}, "FAIL"),
+                               (good | {"tests": 0}, "FAIL"), (good | {"changed": False}, "FAIL")):
+            with self.subTest(answer=answer), mock.patch.object(experiment, "REPETITIONS", 1), \
+                    mock.patch.object(experiment, "W2", {}):
+                self.fresh()
+                if answer:
+                    self.host.effects["example"] = effect(answer=answer)
+                results = {}
+                with mock.patch.object(experiment.Experiment, "first", lambda this: results.update(
+                        this.measurements())):
+                    this = self.only("ISO-00")
+                self.assertEqual(results, {"W0": "PASS", "W1": wanted}, (this.samples, this.errors))
+
     def test_measurements(self):
         this = experiment.Experiment()
         this.host = mock.Mock(quarantined=False)
         use = {"cpu usage_usec": 1, "order": None}
-        with mock.patch.object(experiment.Experiment, "limited", lambda *_: (dict(use), [])):
+        with mock.patch.object(experiment.Experiment, "limited", lambda *_, **__: (dict(use), [])):
             self.assertEqual(set(this.measurements().values()), {"PASS"})
             self.assertEqual(this.samples["W1"]["summary"]["cpu usage_usec"]["count"], 30)
             with mock.patch.object(experiment, "MEASURING", -1):
                 self.assertEqual(set(this.measurements().values()), {"TOO FEW"})
+            this.check("W1", "the slice is gone", False, True)
+            results = this.measurements()
+            self.assertEqual((results["W0"], results["W1"]), ("PASS", "FAIL"))
         with mock.patch.object(experiment.Experiment, "limited", side_effect=gvisor.Failed("x")):
             self.assertEqual(set(this.measurements().values()), {"FAIL"})
         samples = [{"use": {"pids.peak": value, "order": None}} for value in range(1, 31)]
