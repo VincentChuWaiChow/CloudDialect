@@ -81,7 +81,7 @@ the host's counters count.
 |---|---|---|
 | LIM-00 cgroup | Start a container below the run's slice and read the limits back before and after the start; then stop it by rule 5 | The values are there both times, everything is gone in time, and the counters outlive the container |
 | LIM-01 CPU speed | Busy loops in several processes, also while the sandbox starts and stops | No more than 1 CPU, within the [tolerance](../decisions/UD-5-budgets.md#measurement-plan) |
-| LIM-02 CPU time | Worker and verifier together exceed the allowance before the wall clock does | Stopped; the overshoot is reported |
+| LIM-02 CPU time | Worker and verifier together exceed the allowance before the wall clock does | The first one ends by itself, the second one is stopped; the overshoot is reported |
 | LIM-03 memory | Allocate, and fill the workspace at the same time | `memory.peak` within the tolerance, `memory.events` shows the hit, `memory.swap.max` is 0; any `oom_kill` fails the attempt |
 | LIM-04 host tasks | Fork and thread bombs; also count how many guest processes fit | `pids.peak` never above the limit; `pids.events` of the run's cgroup shows the hit |
 | LIM-05 wall clock | Sleep; never read stdin; close stdout and go on | Stopped; the overshoot is reported |
@@ -91,6 +91,10 @@ the host's counters count.
 
 How some of them are done:
 
+- **CPU time:** four busy processes run for a set time. At the limit of one CPU that is also their CPU time.
+  They can't measure it themselves, because gVisor only estimates the CPU time of its processes.
+- **Host tasks:** a thousand processes have to hit the limit. A thousand waiting threads don't have to: gVisor
+  keeps them to itself, and the host sees only a few of them. For those, `pids.peak` has to stay below the limit.
 - **CPU speed, CPU time, tasks and wall clock** have programs below and beyond the limit, but none exactly
   at it: a program can't hit those to the unit.
 - **LIM-06:** the host has no counter for the workspace. What fitted is the program's own statement. The

@@ -42,7 +42,7 @@ def effects():
         f"memory:{gvisor.MEMORY}": killed, f"memory:{2 * gvisor.MEMORY}": killed,
         "processes:10": effect(stderr="1\n2\n10\n"),
         "processes:1000": effect(stderr="1\n2\n79\n", pids_peak="256", pids_events="max 7"),
-        "threads:1000": effect(status=2, stderr="1\n200\n", pids_peak="256", pids_events="max 7"),
+        "threads:1000": effect(stderr="1\n999\n1000\n", pids_peak="40"),
         **{f"workspace:{size}": effect(answer={"bytes": min(size, gvisor.WORKSPACE)}, memory_peak=str(100 * MIB))
            for size in (gvisor.WORKSPACE // 2, gvisor.WORKSPACE, 2 * gvisor.WORKSPACE)},
         f"places:{2 * gvisor.WORKSPACE}": effect(
@@ -89,13 +89,11 @@ class Simulation(unittest.TestCase):
             with mock.patch.object(gvisor.Run, "attach", lambda _: ["docker"]):
                 return real_execute(this, *arguments, before=request_comes, **options)
 
-        with socket.create_server(("127.0.0.1", 0)) as free:
-            port = free.getsockname()[1]
         with contextlib.ExitStack() as stack:
             for target, name, value in (
                 (experiment, "SETTLE", 0),
                 (experiment, "VALIDATOR", validator),
-                (gvisor.Fakes, "METADATA", "127.0.0.1"), (gvisor.Fakes, "PORT", port),
+                (gvisor.Fakes, "METADATA", "127.0.0.1"), (gvisor.Fakes, "PORT", 0),
                 (experiment.Experiment, "request", request), (gvisor.Run, "execute", execute),
                 (gvisor.Run, "attach", attach),
                 # Its counters jump, so the stand-in can't keep the kernel's promise. It has tests of its own.
@@ -638,6 +636,9 @@ class LimitsNotice(Simulation):
         for case, operation, change in (
             ("LIM-01", "burn:1", effect(cpu_usage=4_000_000)),  # Never throttled.
             ("LIM-02", "burn:3", effect(cpu_usage=9_000_000)),  # Both together stay below the allowance.
+            ("LIM-02", "burn:3", effect(ends=False, cpu_usage=20_100_000)),  # The first one alone crosses it.
+            ("LIM-04", "threads:1000", effect(pids_peak="257", stderr="1\n")),
+            ("LIM-04", "threads:1000", effect(pids_peak="40")),  # No thread at all.
             ("LIM-03", f"memory:{2 * gvisor.MEMORY}", effect(
                 memory_events=OOM, memory_peak=str(1100 * MIB), status=137)),
             ("LIM-03", f"memory:{gvisor.MEMORY}", effect()),  # No hit.
@@ -964,7 +965,8 @@ class GuestPrograms(unittest.TestCase):
 
     def test_programs_that_use_something(self):
         before = time.process_time() + sum(os.times()[2:4])
-        self.assertEqual(self.guest.burn(0.1), {"cpu seconds": 0.4})
+        with mock.patch("time.process_time", lambda: 0):  # A clock that isn't right, as in gVisor.
+            self.assertEqual(self.guest.burn(0.1), {"seconds": 0.4})
         self.assertGreater(time.process_time() + sum(os.times()[2:4]) - before, 0.3)
         self.assertEqual(self.guest.rest(0.1), {})
         self.assertEqual(self.guest.memory(12 * MIB), {"bytes": 12 * MIB})
@@ -1035,6 +1037,21 @@ class Program(unittest.TestCase):
         controls.assert_not_called()
         self.assertEqual(results.pop("ISO-00"), "FAIL")
         self.assertEqual(set(results.values()), {"NOT RUN"})
+
+    def test_cases_stop_in_time_for_the_report(self):
+        this = experiment.Experiment()
+        this.host = mock.Mock(quarantined=False)
+        with mock.patch.object(experiment, "CASES_END", -1), mock.patch.object(this, "first") as first:
+            self.assertEqual(set(this.cases().values()), {"NOT RUN"})
+        first.assert_not_called()
+        self.assertEqual(this.samples, {"not started, because the time was over": ["ISO-00"]})
+
+    def test_a_short_network_failure_is_no_end(self):
+        answers = [OSError("reset"), gvisor.Failed("docker pull: 503"), "it"]
+        get = mock.Mock(side_effect=answers)
+        self.assertEqual(gvisor.fetch(get, pause=0), "it")
+        with self.assertRaises(OSError):
+            gvisor.fetch(mock.Mock(side_effect=OSError), pause=0)
 
     def test_archive_with_another_digest_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
