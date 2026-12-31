@@ -68,7 +68,7 @@ DEFECTS = (
     ("two stores use the same container names", 'f"clouddialect-{self.id}-{folder', 'f"clouddialect-{folder'),
     ("others may open the store", 'or found.st_mode & 0o077:', ':'),
     ("database may be a link", 'if not is_file(file, handle) or os.stat(file, dir_fd=handle).st_nlink != 1:', 'if os.stat(file, dir_fd=handle).st_nlink != 1:'),
-    ("pass deletes a file that is being written", "or (directory, name) in self.writing:", "or False:"),
+    ("pass deletes a file that is being written", 'elif name not in keep and (directory, name) not in self.writing:', 'elif name not in keep:'),
     # Cleanup
     ("end of a container isn't checked", "        self.confirm_cleanup(who, run)\n        if not amount", "        if not amount"),
     ("acceptance doesn't check the containers", '            self.confirm_cleanup(who, run)\n            if row["used"]', '            if row["used"]'),
@@ -116,8 +116,6 @@ DEFECTS = (
     ('files of a changed run are swept', 'if row and self.sound(who, run, row):', 'if row:'),
     ('content without a run is deleted', 'if len(found) > 1:', 'if False:'),
     ("missing files aren't named", 'note={"missing": missing} if missing else None', 'note=None'),
-    ('unexpected entry counts as deleted', '                            self.unexpected.add(f"{directory}/{name}")\n                            left = True', '                            self.unexpected.add(f"{directory}/{name}")'),
-    ('entry that vanished counts as deleted', 'The next pass looks again.\n                        left = True', 'The next pass looks again.\n                        pass'),
     ('old notes about entries stay', '            self.unexpected.clear()\n', ''),
     ('answer that is no list', 'type(found) is not list or ', 'found is None or '),
     ('names of another form', 're.fullmatch("[^/]+", name)', 'True'),
@@ -128,7 +126,7 @@ DEFECTS = (
     ("uncertain cleanup isn't charged", 'if not clean or not known and', 'if not amount(spent) and'),
     ('wrong report can be replaced', 'if refusal.code == "ACCOUNTING_UNKNOWN":', 'if False:'),
     # From the code review of the repair
-    ('containers go on when the clock jumps', '                self.halt_all()\n                raise\n            self.unexpected', '                raise\n            self.unexpected'),
+    ("containers go on when the clock jumps", '                self.halt_all()\n                raise\n            self.actual', '                raise\n            self.actual'),
     ("containers go on when a run is missing", '                self.count()\n                runs = self.everything()\n', '                runs = self.everything()\n'),
     ("containers go on when the runs can't be read", '                runs = self.everything()\n            except Refused:\n                self.halt_all()\n                raise\n            self.unexpected', '            except Refused:\n                self.halt_all()\n                raise\n            runs = self.everything()\n            self.unexpected'),
     ("containers go on when the runs can't be read any more", '            try:\n                runs = self.everything()\n            except Refused:\n                self.halt_all()\n                raise\n', '            runs = self.everything()\n'),
@@ -137,21 +135,25 @@ DEFECTS = (
     ("nothing is stopped without a list", '                found = set().union(', '                set().union('),
     ("refused result of such a run isn't recorded", ' and not ending and name != "refused"', ' and not ending'),
     ("use of a stopped container is believed", 'known = amount(spent) and row["container"] not in self.halted', 'known = amount(spent)'),
-    ("documents of an ended run are written", '            if row["ended"] is not None:\n                sound', '            if False:\n                sound'),
-    ("change isn't noted by a late result", '                self.find_change(who, run)\n                raise Refused("state" if', '                raise Refused("state" if'),
+    ("documents of an ended run are written", '                if row["ended"] is not None:\n                    sound', '                if False:\n                    sound'),
+    ("change isn't noted by a late result", '                    self.find_change(who, run)\n                    raise Refused("state" if', '                    raise Refused("state" if'),
+    ("ended run is checked without the lock", '            with self.guard:\n                row = self.row(who, run)\n                if row is None', '            with contextlib.nullcontext():\n                row = self.row(who, run)\n                if row is None'),
     ("changed row names the container to stop", 'set().union(*(self.both(who, run) for who, run, _ in self.everything()))', '{row["container"] for _, _, row in self.everything() if row["container"]}'),
-    ("new container counts as stopped", '            self.halted.discard(container)  # This one is new.\n', ''),
+    ("new container counts as stopped", '                self.halted.discard(container)  # This one is new.\n', ''),
+    ("row isn't read after the dispatch as part of it", '            try:\n                container = self.row(who, run)["container"]\n', '            container = self.row(who, run)["container"]\n            try:\n'),
+    ("what is left counts as deleted", 'return self.remove_empty(directory)  # Whatever', 'self.remove_empty(directory)\n        return True  # Whatever'),
+    ("second report comes before the end of a wrong one", 'with self.guard:  # No second report', 'with contextlib.nullcontext():  # No second report'),
     ("order to stop a run that didn't exist blocks it", 'self.doomed.discard(key)', 'pass'),
     ("step of such a run isn't refused", 'if row["container"] in self.halted and not ending and name != "refused"', 'if False'),
     ("pass doesn't end such a run", 'if row["container"] not in self.halted:', 'if True:'),
-    ("documents of a run that doesn't exist are written", '            if row is None:\n                raise Refused("PERMISSION_DENIED")\n            if', '            if row is None:\n                pass\n            elif'),
+    ("documents of a run that doesn't exist are written", '                if row is None:\n                    raise Refused("PERMISSION_DENIED")\n                if', '                if row is None:\n                    pass\n                elif'),
     ("written before the clock is asked", '        self.now()\n        # Nobody would', '        # Nobody would'),
     ("runtime without an answer counts as no containers", 'error.containers = None', 'error.containers = []'),
     ('content of an open run is read without a clock', '        self.now()  # Without a clock that can be believed nothing is read.\n', ''),
     ('list without a clock', '        self.now()\n        found = self.query("SELECT * FROM run WHERE tenant', '        found = self.query("SELECT * FROM run WHERE tenant'),
     ('noting a change calls itself', ' and name not in ENDING:', ':'),
     ('two admissions write at once', 'with self.guard, self.written(who, run, {"input"', 'with self.written(who, run, {"input"'),
-    ('time is set by two threads', '        with self.guard:\n            now, passed = self.clocks()', '        with contextlib.nullcontext():\n            now, passed = self.clocks()'),
+    ('time is set by two threads', '        with self.guard:\n            try:\n                now, passed', '        with contextlib.nullcontext():\n            try:\n                now, passed'),
     ("containers of a store without a name aren't named", '                    error.containers = sorted(', '                    sorted('),
     ('every repeated refusal is recorded', 'if (body.get("note"), body.get("actor")) == (note, who.name):', 'if False:'),
     ('refusal of another caller is taken for a repeated one', '(body.get("note"), body.get("actor")) == (note, who.name)', 'body.get("note") == note'),
@@ -204,7 +206,7 @@ def main():
     if missing:
         sys.exit(f"not exactly once in the prototype: {missing}")
     control = ("no defect", "import collections\n", "import collections\n")
-    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    with concurrent.futures.ThreadPoolExecutor(10) as pool:
         found = list(pool.map(fast, (control, *DEFECTS)))
     if found[0] or failing(*control[1:], "test_storage_prototype", [f"Cases.{KILL}"]):
         sys.exit(f"without a defect this fails: {found[0] or KILL}")

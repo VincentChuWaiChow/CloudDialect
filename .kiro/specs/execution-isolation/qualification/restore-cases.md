@@ -1,6 +1,6 @@
 # Storage cases: TASK-004
 
-Status: **STORE-01 to STORE-49 pass in the prototype. UD-4 is OPEN.** The owner rejected the first report on
+Status: **STORE-01 to STORE-50 pass in the prototype. UD-4 is OPEN.** The owner rejected the first report on
 2026-12-31. The [revised report](#report) waits for the owner. The rules are in
 [UD-4](../decisions/UD-4-persistence.md).
 
@@ -58,6 +58,7 @@ for that there is only SQLite's documentation and the honesty of the disk.
 | STORE-47 | From the code review: the clock jumps while a container runs; a changed run can't be ended; two admissions of one run at once; `id` is lost; the same refusal again and again; a directory can't be opened once | The container stops and nothing is read; the pass goes on; one file at a time; the containers are named; recorded once; the audit says "unknown" instead of "missing" |
 | STORE-48 | From the review of STORE-47: the pass stopped a container because of the clock or the number of runs, then all is well again; documents for a run that doesn't exist; writing without a clock; `id` with another name | The run ends with `[ACCOUNTING_UNKNOWN]` and its result doesn't count; nothing is written; the containers are named, or it says that nobody knows |
 | STORE-49 | From the review of STORE-48: the runs, or one of them, can't be read during the pass; no list of containers, or two that differ; a user stops such a run; documents of a run that has ended; an order to stop a run that doesn't exist yet; a changed row that names a container of somebody else; a container that starts after such a pass | Containers stop, only those of the run if only one can't be read; the whole reservation is charged; nothing is written; the run can be admitted later; the other container isn't touched; the new container counts |
+| STORE-50 | From the automatic review of the pull request: the clock is refused outside the pass; a file appears while the run's content is being deleted; a second report right after a wrong one | The containers stop at once; the run stays "expired"; the second report is refused |
 
 Restoring from a backup isn't tested, because there are no backups. REQ-007.9 and REQ-009.9 stay MISSING.
 
@@ -76,8 +77,8 @@ root, which only STORE-40 needs:
 ```sh
 cd scripts/verification/execution-isolation
 rtk proxy python3 test_storage_prototype.py   # STORE-01 to STORE-19 and STORE-41, about 1 minute
-rtk proxy python3 test_storage_repairs.py     # STORE-20 to STORE-49, about 15 seconds
-rtk proxy python3 storage_defects.py ../../../.kiro/specs/execution-isolation/qualification/storage-defects.txt
+rtk proxy python3 test_storage_repairs.py     # STORE-20 to STORE-50, about 15 seconds
+rtk proxy python3 storage_defects.py ../../../.workflow/execution-isolation-storage/storage-defects.txt  # about 5 minutes
 ```
 
 `rtk` wasn't installed where this ran, so the commands ran without it.
@@ -85,19 +86,20 @@ rtk proxy python3 storage_defects.py ../../../.kiro/specs/execution-isolation/qu
 | | Before the repair | Now |
 |---|---|---|
 | The 40 older tests | 40 pass | 40 pass, [adapted](#changes-to-the-older-tests) |
-| The 81 new tests | 78 fail against the prototype of commit `7c358cf` | 81 pass |
+| The 87 new tests | 83 fail against the prototype of commit `7c358cf` | 87 pass |
 | Killed at each system call | about 1,750 calls, 203 in a commit | about 2,595 calls, 220 in a commit; the recovery after it was killed too, about 2,500 times |
 | Planted defects | [withdrawn](#planted-defects) | 120 of 120 found |
 
-The three new tests that passed before are STORE-30 without storage, STORE-40 and STORE-42. They keep what already
-worked. Some of the 78 fail before only because a function didn't exist yet, such as confirming the time.
+The four new tests that passed before are STORE-30 without storage, STORE-40, STORE-42 and the last one of STORE-49.
+They keep what already worked. Some of the 83 fail before only because a function didn't exist yet, such as confirming the time.
 To repeat it, put `storage_prototype.py` and `test_storage_prototype.py` of that commit and today's
 `test_storage_repairs.py` into one directory and run the last one there.
 
 ### Findings and repairs
 
 "Before" is what the prototype of commit `7c358cf` did. "R" marks what five independent reviews of the first repair
-found, "C" what the code review after them found, and "I" what independent reviews of the repairs of "C" found, and of the repairs after those. There, "before" is the version that they read.
+found, "C" what the code review after them found, and "I" what independent reviews of the repairs of "C" found, and of the repairs after those, and "G" what the automatic
+review on GitHub found. There, "before" is the version that they read.
 
 | Finding | Requirement | Root cause | Repair | Cases |
 |---|---|---|---|---|
@@ -118,7 +120,7 @@ found, "C" what the code review after them found, and "I" what independent revie
 | A refused acceptance left no trace | 9.2 | Refusals were rolled back with their step | An event of its own | STORE-34 |
 | A whole run removed from the database wasn't noticed | 9.4 | A chain can't show that it is missing | The database counts its runs | STORE-35 |
 | Evidence and verification documents were never stored | 7.6, 9.2 | The first prototype left them out | Part of CP-3, the approval and the audit | STORE-37, 38 |
-| C: a clock jump left containers running and open runs readable | 9.6, 7.6 | Only the pass and ended runs looked at the clock | Every read looks; the pass stops all containers first | STORE-47 |
+| C: a clock jump left containers running and open runs readable | 9.6, 7.6 | Only the pass and ended runs looked at the clock | Every read looks; the first refusal stops all containers | STORE-47, 50 |
 | C: a changed run in a damaged database made the core call itself without end | 9.6 | Noting the change was a step that noted changes | Not for the steps that end a run | STORE-47 |
 | C: a crash during two admissions of one run left content without a deadline | 7.6 | Both wrote their file first | One admission at a time | STORE-47 |
 | C: a slow thread could set the time back, so a sound run counted as changed (found by reading) | 9.4 | No lock around the time | Lock | STORE-47 |
@@ -134,6 +136,8 @@ found, "C" what the code review after them found, and "I" what independent revie
 | I: an order to stop a run that didn't exist blocked its later admission | 9.6 | The order was remembered for a run that wasn't there | Forgotten at the admission | STORE-49 |
 | I: a user who stopped such a run could have it charged too little, and the refusal of its result wasn't recorded | 3.9, 9.2 | The user's number counted; the record was refused too | Whole reservation; recorded | STORE-49 |
 | I: without a list of containers the pass stopped none; two lists could differ, so a partial result counted | 9.6, 10.12 | It relied on the list alone, and asked twice | The names of both containers of every run; one list | STORE-49 |
+| G: the audit could say "deleted" while a file was still there | 7.8 | A step that came too late created it after the list was made | "Deleted" only if the directory is gone | STORE-50 |
+| G: a second report could replace a wrong one | 3.9 | The lock was free between the refusal and the end | One lock for both | STORE-50 |
 | The `fsync` of a new store wasn't tested | 9.1 | No case for it | Case, also with interruptions | STORE-39 |
 
 ### Changes to the older tests
@@ -154,7 +158,7 @@ The largest gap was STORE-08: it promised stdout, stderr and logs, which the pro
 
 The number in the first report, 85 of 87, is **withdrawn**: the list wasn't kept, so nobody can check it.
 The definitions are now in [storage_defects.py](../../../../scripts/verification/execution-isolation/storage_defects.py)
-and the results in [storage-defects.txt](storage-defects.txt). All 120 are found, each by a named test. Among them are the three
+and the results in [storage-defects.txt](../../../../.workflow/execution-isolation-storage/storage-defects.txt). All 120 are found, each by a named test. Among them are the three
 that were missed before: `BEGIN` without `IMMEDIATE`, a new store without `fsync`, and a budget used up exactly.
 The author of the prototype and the reviewers chose the defects, so this shows that these mistakes are noticed, not
 that every mistake is.

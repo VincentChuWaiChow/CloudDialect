@@ -30,7 +30,6 @@ found | refusals aren't recorded | test_store_20_no_step_after_the_deadline
 found | refusal without its reason | test_store_20_no_step_after_the_deadline
 found | missing run isn't noticed | test_store_35_whole_run_removed_or_added
 found | added run isn't noticed | test_store_35_whole_run_removed_or_added
-found | pass doesn't count the runs | test_store_35_whole_run_removed_or_added
 found | deleted run is still counted | test_store_05_no_later_step_repairs_a_changed_run
 found | links are followed | test_store_26_links_instead_of_files
 found | unexpected file is deleted | test_store_26_content_that_was_moved
@@ -86,8 +85,8 @@ found | FIFO instead of a file is read | test_store_26_links_instead_of_files
 found | files of a changed run are swept | test_store_43_changes_that_would_delete_files
 found | content without a run is deleted | test_store_26_content_without_a_run
 found | missing files aren't named | test_store_26_content_that_was_moved
-found | unexpected entry counts as deleted | test_store_26_content_that_was_moved
-found | entry that vanished counts as deleted | test_store_26_entry_that_vanishes
+NOT FOUND | unexpected entry counts as deleted | -
+NOT FOUND | entry that vanished counts as deleted | -
 found | old notes about entries stay | test_store_26_unexpected_entries
 found | answer that is no list | test_store_46_answers_that_are_no_list_of_names
 found | names of another form | test_store_46_answers_that_are_no_list_of_names
@@ -98,6 +97,28 @@ found | pass doesn't stop left-over containers | test_store_46_unconfirmed_clean
 found | uncertain cleanup isn't charged | test_store_46_unconfirmed_cleanup_is_charged_and_tried_again
 found | wrong report can be replaced | test_store_33_use_that_is_no_amount
 found | containers go on when the clock jumps | test_store_47_clock_jumps_while_a_container_runs
+found | containers go on when a run is missing | test_store_35_whole_run_removed_or_added
+found | containers go on when the runs can't be read | test_store_49_runs_that_cannot_be_read
+found | containers go on when the runs can't be read any more | test_store_49_runs_that_cannot_be_read_after_the_periods
+found | container of a run that can't be read goes on | test_store_49_one_run_that_cannot_be_read
+found | result of a container that the pass stopped counts | test_store_48_result_of_a_stopped_container
+found | nothing is stopped without a list | test_store_49_changed_name_without_a_list_of_containers
+found | refused result of such a run isn't recorded | test_store_49_refused_result_is_recorded
+found | use of a stopped container is believed | test_store_49_user_stops_a_stopped_container
+found | documents of an ended run are written | test_store_49_documents_of_a_run_that_has_ended
+found | change isn't noted by a late result | test_store_49_changed_end_is_noted_by_a_late_result
+found | ended run is checked without the lock | test_store_49_ended_run_is_checked_in_one_go
+found | changed row names the container to stop | test_store_49_changed_name_without_a_list_of_containers
+found | new container counts as stopped | test_store_49_container_that_starts_after_a_bad_pass
+found | row isn't read after the dispatch as part of it | test_store_49_row_that_cannot_be_read_after_the_dispatch
+found | file of a late step counts as deleted | test_store_50_file_that_appears_during_the_deletion
+found | second report comes before the end of a wrong one | test_store_50_second_report_after_a_wrong_one
+found | order to stop a run that didn't exist blocks it | test_store_49_stop_of_a_run_that_does_not_exist
+found | step of such a run isn't refused | test_store_48_result_of_a_stopped_container
+found | pass doesn't end such a run | test_store_48_result_of_a_stopped_container
+found | documents of a run that doesn't exist are written | test_store_48_documents_of_a_run_that_does_not_exist
+found | written before the clock is asked | test_store_48_nothing_is_written_without_a_clock
+found | runtime without an answer counts as no containers | test_store_48_store_with_another_name
 found | content of an open run is read without a clock | test_store_47_clock_jumps_while_a_container_runs
 found | list without a clock | test_store_47_clock_jumps_while_a_container_runs
 found | noting a change calls itself | test_store_47_changed_run_that_cannot_be_ended
@@ -119,4 +140,4 @@ found | one sync less in each commit | test_store_01_all_steps
 found | unclear commit is always an error | test_commit_that_reports_an_error_but_happened
 found | dispatch without the lock | test_store_04_cancelled_while_the_container_is_created
 
-120 defects, 120 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.
+141 defects, 139 found, 2 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.

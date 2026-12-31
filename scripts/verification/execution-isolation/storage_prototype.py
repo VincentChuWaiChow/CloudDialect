@@ -342,9 +342,13 @@ class Store:
     def now(self):
         """The time for dates and refusals. It never goes back. Deleting needs "actual", the clock itself."""
         with self.guard:
-            now, passed = self.clocks()
-            if abs((now - self.started[0]) - (passed - self.started[1])) > self.limits[0]:
-                raise Refused("CLOCK_UNCONFIRMED")
+            try:
+                now, passed = self.clocks()
+                if abs((now - self.started[0]) - (passed - self.started[1])) > self.limits[0]:
+                    raise Refused("CLOCK_UNCONFIRMED")
+            except Refused:  # Whoever asked: nobody can say how long the containers have been running.
+                self.halt_all()
+                raise
             self.actual, self.seen = now, max(self.seen, now)
             return self.seen
 
@@ -546,47 +550,49 @@ class Store:
         self.now()
         # Nobody would delete the files that a crash leaves for a run that doesn't exist, or soon won't.
         if "input" not in contents:
-            row = self.row(who, run)
-            if row is None:
-                raise Refused("PERMISSION_DENIED")
-            if row["ended"] is not None:
-                sound = self.sound(who, run, row)
-                self.find_change(who, run)
-                raise Refused("state" if sound else "RECOVERY_BLOCKED")
+            with self.guard:
+                row = self.row(who, run)
+                if row is None:
+                    raise Refused("PERMISSION_DENIED")
+                if row["ended"] is not None:
+                    sound = self.sound(who, run, row)
+                    self.find_change(who, run)
+                    raise Refused("state" if sound else "RECOVERY_BLOCKED")
         with contextlib.ExitStack() as stack:
             yield [stack.enter_context(self.file(who, run, kind, content)) for kind, content in contents.items()]
 
     def remove_empty(self, directory):
+        """Is it gone?"""
+        gone = False
         if not any(path[0] == directory for path in self.writing):
-            with contextlib.suppress(OSError):  # Something is in it.
+            try:
                 os.rmdir(directory, dir_fd=self.files)
+                gone = True
+            except FileNotFoundError:
+                gone = True
+            except OSError:  # Something is in it.
+                pass
         os.fsync(self.files)
+        return gone
 
     def clear(self, directory, keep=()):
         """Delete the files of the core in this directory. Is nothing left?
 
         Anything that can't be from the core is neither followed nor deleted, only noted.
         """
-        left = False
         try:
             with opened(directory, inside=self.files) as inside:
                 # List the directory only once: a step may create its file at any moment.
                 for name in names(inside):
-                    try:
+                    with contextlib.suppress(FileNotFoundError):  # Somebody moves files.
                         if not re.fullmatch("[0-9a-f]{32}", name) or not is_file(name, inside):
                             self.unexpected.add(f"{directory}/{name}")
-                            left = True
-                        elif name in keep or (directory, name) in self.writing:
-                            left = True
-                        else:
+                        elif name not in keep and (directory, name) not in self.writing:
                             os.unlink(name, dir_fd=inside)
-                    except FileNotFoundError:  # Somebody moves files. The next pass looks again.
-                        left = True
                 os.fsync(inside)
         except FileNotFoundError:
             pass
-        self.remove_empty(directory)
-        return not left
+        return self.remove_empty(directory)  # Whatever the list said: only this shows that nothing is left.
 
     def sweep(self, directory, owners):
         """Files that no row names. A changed run keeps all of its files until its period has ended."""
@@ -647,9 +653,9 @@ class Store:
         # The guard covers both: otherwise a stop in between finds no container, and then one starts.
         with self.guard:
             self.step(who, run, "dispatched", ("prepared", "verifying"), change)
-            container = self.row(who, run)["container"]
-            self.halted.discard(container)  # This one is new.
             try:
+                container = self.row(who, run)["container"]
+                self.halted.discard(container)  # This one is new.
                 self.containers.create(container)
             except Exception:  # It may run all the same.
                 self.stop(who, run, "ACCOUNTING_UNKNOWN")
@@ -663,12 +669,13 @@ class Store:
         row.update(container=None, used=row["used"] + spent)
 
     def complete(self, who, run, *step):
-        try:
-            self.step(who, run, *step)
-        except Refused as refusal:
-            if refusal.code == "ACCOUNTING_UNKNOWN":  # No second report may replace one that was wrong.
-                self.stop(who, run, "ACCOUNTING_UNKNOWN")
-            raise
+        with self.guard:  # No second report may replace one that was wrong.
+            try:
+                self.step(who, run, *step)
+            except Refused as refusal:
+                if refusal.code == "ACCOUNTING_UNKNOWN":
+                    self.stop(who, run, "ACCOUNTING_UNKNOWN")
+                raise
 
     def worked(self, who, run, candidate, spent):
         def change(row):
@@ -865,8 +872,8 @@ class Store:
     def tidy(self):
         """Once a day and at every start."""
         with self.guard:
+            self.now()
             try:
-                self.now()
                 self.count()
                 runs = self.everything()
             except Refused:

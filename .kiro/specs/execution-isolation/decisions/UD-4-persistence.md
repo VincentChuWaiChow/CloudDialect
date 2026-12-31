@@ -55,7 +55,7 @@ read with special tools.
 may differ by at most **1 hour** from the time that has really passed. At a start it may be at most 1 hour
 behind the last recorded step or pass, or **7 days** ahead of it. Otherwise it is `[CLOCK_UNCONFIRMED]`:
 nothing is read, written or deleted until the clock is within the limit again, or until the operator confirms the time
-at a start. The next daily pass or start stops all containers of the store, so they may go on for up to a day. The time for
+at a start. The first step, read or pass that notices it stops all containers of the store. The time for
 dates and refusals never goes back. A file is deleted only when the clock itself has reached the deadline too.
 A run with a date in the future counts as changed.
 
@@ -102,7 +102,7 @@ simply repeats the write.
   start with `clouddialect-` and the name of the store. An order to stop always stops both containers of the run,
   whatever its row says. It does so at once, before it waits for other work, and again after `stopping`. The daily
   pass stops containers of this store that no active run uses. So a damaged or changed database never keeps a container alive for longer than a day.
-- **If the pass can't trust the clock or can't read the runs,** it stops all containers of the store, and if it can't
+- **If the clock isn't confirmed, or the pass can't read the runs,** the core stops all containers of the store, and if it can't
   check one run, those of that run. Without a list from the runtime it orders both containers of every run
   to stop, by the names that follow from the run and not those in its row. What they did so far is partial. So their runs can't go on and end with `[ACCOUNTING_UNKNOWN]` and the whole reservation at the
   next pass that works. That is also so if another program locks the database for longer than SQLite waits.

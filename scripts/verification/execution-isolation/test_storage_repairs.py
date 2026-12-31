@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cases STORE-20 to STORE-49: what the first report on UD-4 didn't cover. Synthetic data only.
+"""Cases STORE-20 to STORE-50: what the first report on UD-4 didn't cover. Synthetic data only.
 
 Run against the first prototype, they show the defects. Its files are in commit 7c358cf.
 """
@@ -1413,6 +1413,117 @@ class Repairs(unittest.TestCase):
         self.edit("UPDATE run SET ended = NULL, state = 'running'")
         self.refused("RECOVERY_BLOCKED", store.worked, ANN, "r1", b"c", 1)
         self.assertEqual((self.containers.running(), len(self.files())), ([], 1))
+
+    def test_store_49_row_that_cannot_be_read_after_the_dispatch(self):
+        store, step, row = self.open(), Store.step, Store.row
+        self.until("admitted", store)
+        failing = []
+
+        def dispatched(*arguments, **options):
+            step(store, *arguments, **options)
+            if arguments[2] == "dispatched":
+                failing.append(1)
+
+        def once(*arguments):
+            if failing:
+                failing.clear()
+                raise Refused("RECOVERY_BLOCKED")
+            return row(store, *arguments)
+
+        with mock.patch.object(store, "step", dispatched), mock.patch.object(store, "row", once):
+            self.refused("ISOLATION_UNAVAILABLE", store.dispatch, ANN, "r1")
+        self.assertEqual(store.status(ANN, "r1")["reason"], "ACCOUNTING_UNKNOWN")
+
+    def test_store_49_ended_run_is_checked_in_one_go(self):
+        """Otherwise a pass between the two reads makes a sound run look changed."""
+        store, sound, free = self.open(), Store.sound, []
+        self.until("accepted", store)
+
+        def watched(*arguments):
+            def attempt():
+                free.append(store.guard.acquire(blocking=False))
+                if free[-1]:
+                    store.guard.release()
+
+            other = threading.Thread(target=attempt)
+            other.start()
+            other.join()
+            return sound(store, *arguments)
+
+        with mock.patch.object(store, "sound", watched):
+            self.refused("state", store.worked, ANN, "r1", b"c", 1)
+        self.assertEqual(set(free), {False})
+
+    # STORE-50: found by the automatic review of the pull request
+
+    def test_store_50_every_refused_clock_stops_the_containers(self):
+        for name, call in (("status", lambda store: store.status(ANN, "r1")),
+                           ("read", lambda store: store.read(ANN, "r1", "input")),
+                           ("list", lambda store: store.list(ANN)),
+                           ("admit", lambda store: store.admit(ANN, "r2", b"x", 1, 1))):
+            with self.subTest(name):
+                self.again()
+                store = self.open()
+                self.until("worker", store)
+                self.clock.now += 3601
+                self.refused("CLOCK_UNCONFIRMED", call, store)
+                self.assertEqual(self.containers.running(), [])
+
+    def test_store_50_clock_that_fails_stops_the_containers(self):
+        store = self.open()
+        self.until("worker", store)
+        with mock.patch.object(store, "clock", side_effect=OSError):
+            self.refused("CLOCK_UNCONFIRMED", store.status, ANN, "r1")
+        self.assertEqual(self.containers.running(), [])
+
+    def test_store_50_file_that_appears_during_the_deletion(self):
+        """A step that comes too late has created its file after the core has listed the directory."""
+        store, names, there = self.open(), storage.names, []
+        self.until("verified", store)
+        directory, late = storage.folder(ANN, "r1"), "f" * 32
+
+        def listed(handle):
+            found = names(handle)
+            if not there and set(found) & {name for _, name, _ in store.file_rows(ANN, "r1")}:
+                there.append(1)
+                if store.row(ANN, "r1")["content"] == "expired":
+                    store.writing.add((directory, late))
+                    (self.place / "files" / directory / late).write_bytes(b"late")
+                else:
+                    there.clear()
+            return found
+
+        with mock.patch.object(storage, "names", listed):
+            receipt = store.delete(ANN)
+        self.assertEqual((receipt["r1"]["content"], len(self.files())), ("expired", 1))
+        store.writing.clear()
+        store.tidy()
+        self.assertEqual((store.status(ANN, "r1")["content"], self.files()), ("deleted", []))
+
+    def test_store_50_second_report_after_a_wrong_one(self):
+        """Nothing may come between a wrong report and the end of its run."""
+        store, stop, second = self.open(), Store.stop, []
+        self.until("worker", store)
+        stop_all(store)
+
+        def report():
+            try:
+                store.worked(ANN, "r1", b"second", 5)
+                second.append("accepted")
+            except Refused as refusal:
+                second.append(refusal.code)
+
+        other = threading.Thread(target=report)
+
+        def slow(*arguments, **options):
+            other.start()
+            other.join(0.3)
+            stop(store, *arguments, **options)
+
+        with mock.patch.object(store, "stop", slow):
+            self.refused("ACCOUNTING_UNKNOWN", store.worked, ANN, "r1", b"first", -1)
+        other.join()
+        self.assertEqual((second, store.status(ANN, "r1")["reason"]), (["state"], "ACCOUNTING_UNKNOWN"))
 
 
 if __name__ == "__main__":
