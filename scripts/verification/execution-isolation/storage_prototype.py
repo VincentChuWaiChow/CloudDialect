@@ -248,12 +248,13 @@ class Store:
             raise
 
     def close(self):
-        if self.db:
-            self.db.close()
-        for handle in (self.files, self.handle):
-            if handle is not None:
-                os.close(handle)
-        self.files = self.handle = None
+        with self.guard:
+            if self.db:
+                self.db.close()
+            for handle in (self.files, self.handle):
+                if handle is not None:
+                    os.close(handle)
+            self.files = self.handle = None
 
     # Containers
 
@@ -271,6 +272,8 @@ class Store:
         return set(found)
 
     def halt(self, name):
+        if self.handle is None:  # Without the lock they may belong to another coordinator.
+            return None
         with contextlib.suppress(Exception):  # Whether it worked is asked afterwards.
             return self.containers.stop(name)
 
@@ -905,6 +908,8 @@ class Store:
                     self.sweep(directory, owners)
                 except OSError:
                     self.unexpected.add(directory)
+                except Refused as refusal:  # The other directories still get their turn.
+                    problem = problem or refusal
             if problem:
                 raise problem
             self.halted.clear()  # All of their runs have ended.

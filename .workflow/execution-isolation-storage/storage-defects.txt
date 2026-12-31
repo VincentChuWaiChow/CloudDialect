@@ -85,8 +85,6 @@ found | FIFO instead of a file is read | test_store_26_links_instead_of_files
 found | files of a changed run are swept | test_store_43_changes_that_would_delete_files
 found | content without a run is deleted | test_store_26_content_without_a_run
 found | missing files aren't named | test_store_26_content_that_was_moved
-NOT FOUND | unexpected entry counts as deleted | -
-NOT FOUND | entry that vanished counts as deleted | -
 found | old notes about entries stay | test_store_26_unexpected_entries
 found | answer that is no list | test_store_46_answers_that_are_no_list_of_names
 found | names of another form | test_store_46_answers_that_are_no_list_of_names
@@ -111,7 +109,9 @@ found | ended run is checked without the lock | test_store_49_ended_run_is_check
 found | changed row names the container to stop | test_store_49_changed_name_without_a_list_of_containers
 found | new container counts as stopped | test_store_49_container_that_starts_after_a_bad_pass
 found | row isn't read after the dispatch as part of it | test_store_49_row_that_cannot_be_read_after_the_dispatch
-found | file of a late step counts as deleted | test_store_50_file_that_appears_during_the_deletion
+found | closed store stops containers | test_store_51_closed_store_stops_nothing
+found | run that can't be read ends the sweep | test_store_51_run_that_cannot_be_read_during_the_sweep
+found | what is left counts as deleted | test_store_26_content_that_was_moved
 found | second report comes before the end of a wrong one | test_store_50_second_report_after_a_wrong_one
 found | order to stop a run that didn't exist blocks it | test_store_49_stop_of_a_run_that_does_not_exist
 found | step of such a run isn't refused | test_store_48_result_of_a_stopped_container
@@ -140,4 +140,4 @@ found | one sync less in each commit | test_store_01_all_steps
 found | unclear commit is always an error | test_commit_that_reports_an_error_but_happened
 found | dispatch without the lock | test_store_04_cancelled_while_the_container_is_created
 
-141 defects, 139 found, 2 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.
+141 defects, 141 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.

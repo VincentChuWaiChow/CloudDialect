@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cases STORE-20 to STORE-50: what the first report on UD-4 didn't cover. Synthetic data only.
+"""Cases STORE-20 to STORE-51: what the first report on UD-4 didn't cover. Synthetic data only.
 
 Run against the first prototype, they show the defects. Its files are in commit 7c358cf.
 """
@@ -1123,7 +1123,13 @@ class Repairs(unittest.TestCase):
 
         def clock():
             free = []
-            other = threading.Thread(target=lambda: free.append(store.guard.acquire(blocking=False)))
+
+            def attempt():
+                free.append(store.guard.acquire(blocking=False))
+                if free[-1]:
+                    store.guard.release()
+
+            other = threading.Thread(target=attempt)
             other.start()
             other.join()
             entered.append(free)
@@ -1524,6 +1530,38 @@ class Repairs(unittest.TestCase):
             self.refused("ACCOUNTING_UNKNOWN", store.worked, ANN, "r1", b"first", -1)
         other.join()
         self.assertEqual((second, store.status(ANN, "r1")["reason"]), (["state"], "ACCOUNTING_UNKNOWN"))
+
+    # STORE-51: found by the last review
+
+    def test_store_51_closed_store_stops_nothing(self):
+        """Another coordinator may own the containers by now."""
+        old = self.open()
+        new = self.open()  # Closes the old one.
+        self.until("worker", new)
+        self.refused("RECOVERY_BLOCKED", old.tidy)
+        with contextlib.suppress(Refused):
+            old.stop(ANN, "r1", "CANCELLED")
+        self.assertEqual(len(self.containers.running()), 1)
+
+    def test_store_51_run_that_cannot_be_read_during_the_sweep(self):
+        store, sweep = self.open(), Store.sweep
+        self.until("accepted", store)
+        self.until("accepted", store, "r2")
+        orphans = [self.place / "files" / storage.folder(ANN, run) / ("f" * 32) for run in ("r2", "gone")]
+        orphans[1].parent.mkdir()
+        for orphan in orphans:
+            orphan.write_bytes(b"x")
+
+        def damaged(directory, owners):
+            if directory == storage.folder(ANN, "r1"):
+                raise Refused("RECOVERY_BLOCKED")
+            sweep(store, directory, owners)
+
+        found = storage.names
+        with mock.patch.object(store, "sweep", damaged), mock.patch.object(
+                storage, "names", lambda handle: sorted(found(handle), key=lambda name: name != storage.folder(ANN, "r1"))):
+            self.refused("RECOVERY_BLOCKED", store.tidy)
+        self.assertEqual([orphan.exists() for orphan in orphans], [False, False])
 
 
 if __name__ == "__main__":
