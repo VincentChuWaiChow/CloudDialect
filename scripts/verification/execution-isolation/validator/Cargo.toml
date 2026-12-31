@@ -1,0 +1,16 @@
+# LIM-08 of the gVisor experiment: Spec 1's validator as a child process. Throwaway, never the engine.
+[package]
+name = "limited-validator"
+version = "0.0.0"
+edition = "2024"
+license-file = "../../../../LICENSE.md"
+publish = false
+
+[[bin]]
+name = "limited-validator"
+path = "main.rs"
+
+[dependencies]
+clouddialect-contracts = { path = "../../../../crates/clouddialect-contracts" }
+
+[workspace]

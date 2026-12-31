@@ -1,0 +1,701 @@
+{
+ "revision": "7c358cf6bdc0e58d3d8d311ccc4831375c1a5847",
+ "run": "52894648276",
+ "runner image": "20261129.29.1",
+ "scope": "feasibility on one hosted runner; not a supported host and not a closed gate",
+ "results": {
+  "ISO-00": "PASS",
+  "LIM-00": "PASS"
+ },
+ "error": null,
+ "host": {
+  "ServerVersion": "28.0.4",
+  "KernelVersion": "7.0.0-1020-azure",
+  "OperatingSystem": "Ubuntu 24.04.5 LTS",
+  "systemd": "systemd 255 (255.4-1ubuntu8.19)"
+ },
+ "gvisor": {
+  "archive": "https://storage.googleapis.com/gvisor/releases/release/20261214.0/x86_64/gvisor.tar.bz2",
+  "sha512": "d35b77097cb495e00b506532a66fd0459563cf20aee32df660eed4c51da48f4f39af2551b30cdca0d4e68c51c421ea78a92da22d6e6d4655d756887df9298181",
+  "files": {
+   "containerd-shim-runsc-v1": "f19167e9da77440a3499fa3f93db4f4810ce44444c097a8bcc06428e9e2cf81c",
+   "gvisor-bin/checkpointgofer": "5cc83a20ea3c0b19fa0b2aaf1d4cae11452847d62f5edb7d932b43757130caa1",
+   "gvisor-bin/gvisor-proc-umounter": "163f199cd7158d57fc0894c1afd05272589a665c0b1e48be51bbabcdf9d89bb2",
+   "gvisor-bin/gvisor-sentry-prewarmer": "cca5b6012a092e3ac71534418b7f8e514405e2916c684fb890e337f335a244d8",
+   "gvisor-bin/gvisor_sentry": "a9baecf35266a8e44fa846c3c6394577aef1044698b073d188184f51bf68c475",
+   "gvisor-bin/runsc-fd-parking": "c2ca0e5bf1f00140b0764b6785d362eb300dcc671d6bf62cc46e6e85ecfca1a4",
+   "gvisor-bin/runsc-metric-server": "e3e10d6e722a7beae78d2dbf2c726b0eb1d2e73330a107c81ffc94abd760bcfa",
+   "gvisor-bin/runsc-netgofer": "b984d2e0b817a878b2b8351f66b5f93739fe11d3d42ca556fa6a863c81baa835",
+   "runsc": "3335f54e8fe03a51854f9670017a125c2fee6604f36495858285402bbd564978"
+  }
+ },
+ "image": "busybox@sha256:47e8a8e752c64dd4f9135800f970f5a666ad53e2d3fea8e2fba8eea4ebe6fb1a",
+ "checks": [
+  {
+   "case": "ISO-00",
+   "check": "cgroup driver and version",
+   "wanted": [
+    "systemd",
+    "2"
+   ],
+   "found": [
+    "systemd",
+    "2"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "path and arguments of the runtime",
+   "wanted": [
+    "/usr/local/lib/gvisor/runsc",
+    [
+     "--platform=systrap"
+    ]
+   ],
+   "found": [
+    "/usr/local/lib/gvisor/runsc",
+    [
+     "--platform=systrap"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "digest of the image",
+   "wanted": [
+    "busybox@sha256:47e8a8e752c64dd4f9135800f970f5a666ad53e2d3fea8e2fba8eea4ebe6fb1a"
+   ],
+   "found": [
+    "busybox@sha256:47e8a8e752c64dd4f9135800f970f5a666ad53e2d3fea8e2fba8eea4ebe6fb1a"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "volumes of the image",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "limits before the start",
+   "wanted": {
+    "cpu.max": "100000 100000",
+    "memory.max": "1073741824",
+    "memory.swap.max": "0",
+    "pids.max": "256"
+   },
+   "found": {
+    "cpu.max": "100000 100000",
+    "memory.max": "1073741824",
+    "memory.swap.max": "0",
+    "pids.max": "256"
+   },
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Image",
+   "wanted": "sha256:9b33facfe58c177d5196bb06716b5f753272a42b51f923e946122a56d4675fb2",
+   "found": "sha256:9b33facfe58c177d5196bb06716b5f753272a42b51f923e946122a56d4675fb2",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.User",
+   "wanted": "65532:65532",
+   "found": "65532:65532",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Env",
+   "wanted": [
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+   ],
+   "found": [
+    "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Cmd",
+   "wanted": [
+    "cat"
+   ],
+   "found": [
+    "cat"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Entrypoint",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.OpenStdin",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Tty",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Volumes",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Healthcheck.Test",
+   "wanted": [
+    "NONE"
+   ],
+   "found": [
+    "NONE"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Runtime",
+   "wanted": "runsc",
+   "found": "runsc",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.NetworkMode",
+   "wanted": "none",
+   "found": "none",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.ReadonlyRootfs",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Privileged",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.CapDrop",
+   "wanted": [
+    "ALL"
+   ],
+   "found": [
+    "ALL"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.CapAdd",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.SecurityOpt",
+   "wanted": [
+    "no-new-privileges"
+   ],
+   "found": [
+    "no-new-privileges"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.IpcMode",
+   "wanted": "none",
+   "found": "none",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.PidMode",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.UTSMode",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.UsernsMode",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.CgroupnsMode",
+   "wanted": "private",
+   "found": "private",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.CgroupParent",
+   "wanted": "clouddialect-226746855bd9877d.slice",
+   "found": "clouddialect-226746855bd9877d.slice",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Memory",
+   "wanted": 1073741824,
+   "found": 1073741824,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.MemorySwap",
+   "wanted": 1073741824,
+   "found": 1073741824,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.PidsLimit",
+   "wanted": 256,
+   "found": 256,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.LogConfig.Type",
+   "wanted": "none",
+   "found": "none",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Devices",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Binds",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Tmpfs",
+   "wanted": {
+    "/tmp": "size=67108864,noexec,nosuid,nodev"
+   },
+   "found": {
+    "/tmp": "size=67108864,noexec,nosuid,nodev"
+   },
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.RestartPolicy.Name",
+   "wanted": "no",
+   "found": "no",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Annotations",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "mounts: source, place, writable",
+   "wanted": [
+    [
+     "/tmp/clouddialect-50epkhzr",
+     "/input",
+     false
+    ]
+   ],
+   "found": [
+    [
+     "/tmp/clouddialect-50epkhzr",
+     "/input",
+     false
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: process.args",
+   "wanted": [
+    "cat"
+   ],
+   "found": [
+    "cat"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: process.user.uid",
+   "wanted": 65532,
+   "found": 65532,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: process.user.gid",
+   "wanted": 65532,
+   "found": 65532,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: process.noNewPrivileges",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: root.readonly",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: annotations",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: linux.cgroupsPath",
+   "wanted": "clouddialect-226746855bd9877d.slice:docker:e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9",
+   "found": "clouddialect-226746855bd9877d.slice:docker:e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: capabilities",
+   "wanted": [],
+   "found": [],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: other environment variables",
+   "wanted": [],
+   "found": [],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: namespaces",
+   "wanted": [
+    "cgroup",
+    "ipc",
+    "mount",
+    "network",
+    "pid",
+    "uts"
+   ],
+   "found": [
+    "cgroup",
+    "ipc",
+    "mount",
+    "network",
+    "pid",
+    "uts"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: workspace",
+   "wanted": [
+    "tmpfs",
+    true
+   ],
+   "found": [
+    "tmpfs",
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: input is there",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: other mounts",
+   "wanted": [],
+   "found": [],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "programs that aren't from the pinned gVisor before the request",
+   "wanted": [],
+   "found": [],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "network interfaces before the request",
+   "wanted": [
+    "lo"
+   ],
+   "found": [
+    "lo"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "the program answers",
+   "wanted": "ping\n",
+   "found": "ping\n",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "programs that aren't from the pinned gVisor after the answer",
+   "wanted": [],
+   "found": [],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "network interfaces after the answer",
+   "wanted": [
+    "lo"
+   ],
+   "found": [
+    "lo"
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "limits while it runs",
+   "wanted": {
+    "cpu.max": "100000 100000",
+    "memory.max": "1073741824",
+    "memory.swap.max": "0",
+    "pids.max": "256"
+   },
+   "found": {
+    "cpu.max": "100000 100000",
+    "memory.max": "1073741824",
+    "memory.swap.max": "0",
+    "pids.max": "256"
+   },
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "the container's cgroup is below the slice",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "cgroup.kill alone empties the cgroup",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "counters outlive the container",
+   "wanted": {
+    "cpu usage_usec": true,
+    "memory.peak": true,
+    "pids.peak": true
+   },
+   "found": {
+    "cpu usage_usec": true,
+    "memory.peak": true,
+    "pids.peak": true
+   },
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "oom_kill",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "the slice is gone",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  }
+ ],
+ "samples": {
+  "processes before the request": {
+   "2316": {
+    "program": "runsc",
+    "network": [
+     "lo"
+    ],
+    "arguments": "runsc-gofer --log=/run/containerd/io.containerd.runtime.v2.task/moby/e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9/log.json --log-format=json --platform=systrap --systemd-cgroup=true --root=/var/run/docker/runtime-runc/moby --log-fd=3 gofer --bundle /run/containerd/io.containerd.runtime.v2.task/moby/e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9 --gofer-mount-confs=lisafs:none,lisafs:none,lisafs:none,lisafs:none,lisafs:none --spec-fd=4 --mounts-fd=5 --io-fds=6 --io-fds=7 --io-fds=8 --io-fds=9 --io-fds=10 --sync-chroot-fd=11 e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9 "
+   },
+   "2320": {
+    "program": "gvisor-bin/gvisor_sentry",
+    "network": [
+     "lo"
+    ],
+    "arguments": "runsc-sandbox --systemd-cgroup=true --root=/var/run/docker/runtime-runc/moby --log=/run/containerd/io.containerd.runtime.v2.task/moby/e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9/log.json --log-format=json --platform=systrap --log-fd=4 boot --bundle=/run/containerd/io.containerd.runtime.v2.task/moby/e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9 --gofer-mount-confs=lisafs:none,lisafs:none,lisafs:none,lisafs:none,lisafs:none --apply-caps=true --setup-root --cpu-num 2 --cpu-quota 100000 --cpu-period 100000 --total-memory 1073741824 --io-fds=5 --io-fds=6 --io-fds=7 --io-fds=8 --io-fds=9 --dev-io-fd=-1 --mounts-fd=10 --controller-fd=11 --spec-fd=12 --proc-umounter-fd=13 --stdio-fds=14 --stdio-fds=15 --stdio-fds=16 e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9 "
+   },
+   "2331": {
+    "program": "gvisor-bin/gvisor_sentry",
+    "network": [
+     "lo"
+    ],
+    "arguments": ""
+   },
+   "2348": {
+    "program": "gvisor-bin/gvisor_sentry",
+    "network": [
+     "lo"
+    ],
+    "arguments": ""
+   },
+   "2349": {
+    "program": "gvisor-bin/gvisor_sentry",
+    "network": [
+     "lo"
+    ],
+    "arguments": ""
+   }
+  },
+  "processes after the answer": {
+   "2316": {
+    "program": "runsc",
+    "network": [
+     "lo"
+    ],
+    "arguments": "runsc-gofer --log=/run/containerd/io.containerd.runtime.v2.task/moby/e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9/log.json --log-format=json --platform=systrap --systemd-cgroup=true --root=/var/run/docker/runtime-runc/moby --log-fd=3 gofer --bundle /run/containerd/io.containerd.runtime.v2.task/moby/e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9 --gofer-mount-confs=lisafs:none,lisafs:none,lisafs:none,lisafs:none,lisafs:none --spec-fd=4 --mounts-fd=5 --io-fds=6 --io-fds=7 --io-fds=8 --io-fds=9 --io-fds=10 --sync-chroot-fd=11 e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9 "
+   },
+   "2320": {
+    "program": "gvisor-bin/gvisor_sentry",
+    "network": [
+     "lo"
+    ],
+    "arguments": "runsc-sandbox --systemd-cgroup=true --root=/var/run/docker/runtime-runc/moby --log=/run/containerd/io.containerd.runtime.v2.task/moby/e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9/log.json --log-format=json --platform=systrap --log-fd=4 boot --bundle=/run/containerd/io.containerd.runtime.v2.task/moby/e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9 --gofer-mount-confs=lisafs:none,lisafs:none,lisafs:none,lisafs:none,lisafs:none --apply-caps=true --setup-root --cpu-num 2 --cpu-quota 100000 --cpu-period 100000 --total-memory 1073741824 --io-fds=5 --io-fds=6 --io-fds=7 --io-fds=8 --io-fds=9 --dev-io-fd=-1 --mounts-fd=10 --controller-fd=11 --spec-fd=12 --proc-umounter-fd=13 --stdio-fds=14 --stdio-fds=15 --stdio-fds=16 e9f9a3adfe886d829c6eba3f78b13427c6ef2eccaf19abb8120196cd3af6f2b9 "
+   },
+   "2331": {
+    "program": "gvisor-bin/gvisor_sentry",
+    "network": [
+     "lo"
+    ],
+    "arguments": ""
+   },
+   "2348": {
+    "program": "gvisor-bin/gvisor_sentry",
+    "network": [
+     "lo"
+    ],
+    "arguments": ""
+   },
+   "2349": {
+    "program": "gvisor-bin/gvisor_sentry",
+    "network": [
+     "lo"
+    ],
+    "arguments": ""
+   }
+  },
+  "limits of the container's own cgroup": {
+   "cpu.max": "max 100000",
+   "memory.max": "1073741824",
+   "memory.swap.max": "0",
+   "pids.max": "256"
+  },
+  "running": {
+   "cpu usage_usec": 40667,
+   "memory.peak": 35139584,
+   "pids.peak": 27,
+   "memory.events": {
+    "low": "0",
+    "high": "0",
+    "max": "0",
+    "oom": "0",
+    "oom_kill": "0",
+    "oom_group_kill": "0",
+    "sock_throttled": "0"
+   },
+   "pids.events": {
+    "max": "0"
+   }
+  },
+  "seconds until empty": 0.011,
+  "seconds until cleaned up": 0.066,
+  "after": {
+   "cpu usage_usec": 47475,
+   "memory.peak": 35139584,
+   "pids.peak": 27,
+   "memory.events": {
+    "low": "0",
+    "high": "0",
+    "max": "0",
+    "oom": "0",
+    "oom_kill": "0",
+    "oom_group_kill": "0",
+    "sock_throttled": "0"
+   },
+   "pids.events": {
+    "max": "0"
+   }
+  }
+ },
+ "not_shown": [
+  "that the runner's next image, or any other host, behaves the same",
+  "that a limit holds under load, or that code can't escape: those are later cases",
+  "whether gVisor joined the run's cgroup from its first instruction"
+ ]
+}
