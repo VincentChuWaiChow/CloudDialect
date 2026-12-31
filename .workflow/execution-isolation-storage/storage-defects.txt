@@ -66,7 +66,7 @@ found | time confirmed while a coordinator runs | test_store_23_confirming_the_t
 found | note of a change without its number and hash | test_store_25_changed_again_with_its_last_event
 found | change isn't noted when it is found | test_store_43_change_put_back_after_it_was_found
 found | change isn't noted when it is read | test_store_43_change_put_back_after_it_was_found
-found | dates hide a changed run | test_store_25_user_deletes_a_changed_run
+found | dates hide a changed run | test_store_51_changed_date_does_not_hide_a_run
 found | changed run lowers its charge | test_store_43_charge_of_a_changed_run
 found | changed reservation is believed | test_store_43_charge_of_a_changed_run
 found | trigger in the database | test_store_44_trigger
@@ -109,6 +109,10 @@ found | ended run is checked without the lock | test_store_49_ended_run_is_check
 found | changed row names the container to stop | test_store_49_changed_name_without_a_list_of_containers
 found | new container counts as stopped | test_store_49_container_that_starts_after_a_bad_pass
 found | row isn't read after the dispatch as part of it | test_store_49_row_that_cannot_be_read_after_the_dispatch
+found | list doesn't note a change | test_store_51_change_found_by_the_list
+found | wrong use is noticed after everything else | test_store_33_use_that_is_no_amount
+found | wrong use of a late report ends a finished run | test_store_51_wrong_use_after_the_result
+found | wrong use is noticed after the files | test_store_51_wrong_use_and_something_else_wrong
 found | audit doesn't note a change | test_store_51_change_found_by_the_audit
 found | closed store stops containers | test_store_51_closed_store_stops_nothing
 found | run that can't be read ends the sweep | test_store_51_run_that_cannot_be_read_during_the_sweep
@@ -141,4 +145,4 @@ found | one sync less in each commit | test_store_01_all_steps
 found | unclear commit is always an error | test_commit_that_reports_an_error_but_happened
 found | dispatch without the lock | test_store_04_cancelled_while_the_container_is_created
 
-142 defects, 142 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.
+146 defects, 146 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.

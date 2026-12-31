@@ -1575,6 +1575,66 @@ class Repairs(unittest.TestCase):
         self.edit(f"UPDATE run SET used = {used}, state = 'verifying', reason = NULL, ended = NULL")
         self.refused("RECOVERY_BLOCKED", store.accept, ANN, "r1", approved)
 
+    def test_store_51_change_found_by_the_list(self):
+        for change, back in (("ended = 1", "ended = NULL"), ("used = 0", "used = {used}")):
+            with self.subTest(change):
+                self.again()
+                store = self.open()
+                self.until("verified", store)
+                status = store.status(ANN, "r1")
+                self.edit(f"UPDATE run SET {change}")
+                self.assertEqual(store.list(ANN), ["r1"])
+                back = back.format(used=status["used"])
+                self.edit(f"UPDATE run SET state = 'verifying', reason = NULL, ended = NULL, {back}")
+                self.refused("RECOVERY_BLOCKED", store.accept, ANN, "r1", status["binding"])
+
+    def test_store_51_wrong_use_and_something_else_wrong(self):
+        """Whatever else is wrong with the report, no second one may replace it."""
+        def full(*arguments):
+            raise Refused("AUDIT_UNAVAILABLE")
+
+        def worked(store, spent):
+            store.worked(ANN, "r1", b"candidate", spent)
+
+        def verified(store, spent):
+            store.verified(ANN, "r1", b"o", ["pass"] * (store.row(ANN, "r1")["obligations"] + (spent < 0)), spent, b"e", b"v")
+
+        for name, last, report, cleaned, files in (
+            ("container still there", "worker", worked, False, None),
+            ("container still there", "verifier", verified, False, None),
+            ("wrong number of results", "verifier", verified, True, None),
+            ("no space for the file", "worker", worked, True, full),
+        ):
+            with self.subTest(name, last=last):
+                self.again()
+                stop_all(self)
+                store = self.open()
+                self.until(last, store)
+                if cleaned:
+                    stop_all(store)
+                with mock.patch.object(store, "file", files) if files else contextlib.nullcontext():
+                    self.refused("ACCOUNTING_UNKNOWN", report, store, -1)
+                stop_all(store)
+                self.refused("state", report, store, 1)
+                status = store.status(ANN, "r1")
+                self.assertEqual((status["reason"], status["used"]), ("ACCOUNTING_UNKNOWN", status["reserved"]))
+
+    def test_store_51_wrong_use_after_the_result(self):
+        """A late report can't end a run that waits for approval."""
+        store = self.open()
+        self.until("verified", store)
+        self.refused("state", store.verified, ANN, "r1", b"o", ["pass"], -1, b"e", b"v")
+        self.accept(store)
+
+    def test_store_51_changed_date_does_not_hide_a_run(self):
+        """Also if the change can't be noted, or if nobody asked for the list before."""
+        store = self.open()
+        self.until("verified", store)
+        self.edit("UPDATE run SET ended = 1")
+        with mock.patch.object(store, "write", side_effect=sqlite3.OperationalError("full")):
+            self.assertEqual((store.list(ANN), store.audit(ANN, "r1")[1]), (["r1"], False))
+        self.assertFalse(store.audit(ANN, "r1")[1])
+
 
 if __name__ == "__main__":
     unittest.main()

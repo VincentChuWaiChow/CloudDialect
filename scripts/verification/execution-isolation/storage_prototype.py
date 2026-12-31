@@ -667,14 +667,17 @@ class Store:
     def finished(self, who, run, row, spent):
         """A container has ended: it is gone, and what it used is added."""
         self.confirm_cleanup(who, run)
-        if not amount(spent):
-            raise Refused("ACCOUNTING_UNKNOWN")
         row.update(container=None, used=row["used"] + spent)
 
-    def complete(self, who, run, *step):
+    def complete(self, who, run, spent, name, expects, change, files):
+        def checked(row):
+            if row["container"] and not amount(spent):  # First: no other refusal may hide this one.
+                raise Refused("ACCOUNTING_UNKNOWN")
+            change(row)
+
         with self.guard:  # No second report may replace one that was wrong.
             try:
-                self.step(who, run, *step)
+                self.step(who, run, name, expects, checked, files)
             except Refused as refusal:
                 if refusal.code == "ACCOUNTING_UNKNOWN":
                     self.stop(who, run, "ACCOUNTING_UNKNOWN")
@@ -685,8 +688,8 @@ class Store:
             self.finished(who, run, row, spent)
             row["state"] = "verifying"
 
-        with self.written(who, run, {"candidate": candidate}) as files:
-            self.complete(who, run, "worked", ("running",), change, files)
+        with self.written(who, run, {"candidate": candidate} if amount(spent) else {}) as files:
+            self.complete(who, run, spent, "worked", ("running",), change, files)
 
     def verified(self, who, run, observations, results, spent, evidence, verification):
         """There is one result for each obligation. The three documents belong to one step."""
@@ -699,8 +702,8 @@ class Store:
             row["results"] = text(results)
 
         documents = {"observations": observations, "evidence": evidence, "verification": verification}
-        with self.written(who, run, documents) as files:
-            self.complete(who, run, "verified", ("verifying",), change, files)
+        with self.written(who, run, documents if amount(spent) else {}) as files:
+            self.complete(who, run, spent, "verified", ("verifying",), change, files)
         if "fail" in results:
             self.stop(who, run, "REJECTED")
 
@@ -768,8 +771,12 @@ class Store:
 
     def list(self, who):
         self.now()
-        found = self.query("SELECT * FROM run WHERE tenant = ? AND project = ? ORDER BY run", who[:2])
-        return [row["run"] for row in found if self.is_visible(row)]
+        runs = [row["run"] for row in self.query(
+            "SELECT run FROM run WHERE tenant = ? AND project = ? ORDER BY run", who[:2])]
+        for run in runs:
+            with contextlib.suppress(Refused):  # The list stays readable, also if this can't be written.
+                self.find_change(who, run)
+        return [run for run in runs if self.is_visible(self.row(who, run))]
 
     def is_visible(self, row):
         if row is None:
