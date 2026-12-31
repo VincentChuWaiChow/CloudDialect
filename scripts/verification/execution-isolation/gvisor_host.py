@@ -133,9 +133,14 @@ def fetch(get, tries=3, pause=5):
             time.sleep(pause)
 
 
-def download():
-    with urllib.request.urlopen(ARCHIVE, timeout=60) as answer:
-        return answer.read()
+def download(seconds=180):
+    data, end = b"", time.monotonic() + seconds
+    with urllib.request.urlopen(ARCHIVE, timeout=30) as answer:
+        while block := answer.read(MIB):
+            data += block
+            if time.monotonic() > end:
+                raise Failed("the gVisor archive takes too long")
+    return data
 
 
 def prepare():

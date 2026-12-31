@@ -639,6 +639,9 @@ class LimitsNotice(Simulation):
             ("LIM-02", "burn:3", effect(ends=False, cpu_usage=20_100_000)),  # The first one alone crosses it.
             ("LIM-04", "threads:1000", effect(pids_peak="257", stderr="1\n")),
             ("LIM-04", "threads:1000", effect(pids_peak="40")),  # No thread at all.
+            ("LIM-04", "threads:1000", effect(pids_peak="40", stderr="1\n", status=1)),
+            ("LIM-04", "threads:1000", effect(pids_peak="40", stderr="1\n1000\n", status=1)),
+            ("LIM-04", "threads:1000", effect(pids_peak="40", stderr="1\n1000\n", ends=False)),
             ("LIM-03", f"memory:{2 * gvisor.MEMORY}", effect(
                 memory_events=OOM, memory_peak=str(1100 * MIB), status=137)),
             ("LIM-03", f"memory:{gvisor.MEMORY}", effect()),  # No hit.
@@ -1039,9 +1042,10 @@ class Program(unittest.TestCase):
         self.assertEqual(set(results.values()), {"NOT RUN"})
 
     def test_cases_stop_in_time_for_the_report(self):
-        this = experiment.Experiment()
+        with mock.patch.object(experiment, "CASES_END", -1):  # Counted from here, so the preparation is in it.
+            this = experiment.Experiment()
         this.host = mock.Mock(quarantined=False)
-        with mock.patch.object(experiment, "CASES_END", -1), mock.patch.object(this, "first") as first:
+        with mock.patch.object(this, "first") as first:
             self.assertEqual(set(this.cases().values()), {"NOT RUN"})
         first.assert_not_called()
         self.assertEqual(this.samples, {"not started, because the time was over": ["ISO-00"]})
@@ -1052,6 +1056,20 @@ class Program(unittest.TestCase):
         self.assertEqual(gvisor.fetch(get, pause=0), "it")
         with self.assertRaises(OSError):
             gvisor.fetch(mock.Mock(side_effect=OSError), pause=0)
+
+    def test_a_slow_archive_does_not_use_up_the_time(self):
+        with mock.patch.object(gvisor.urllib.request, "urlopen", return_value=io.BytesIO(b"x")):
+            self.assertEqual(gvisor.download(), b"x")
+        with mock.patch.object(gvisor.urllib.request, "urlopen", return_value=io.BytesIO(b"x")):
+            self.assertRaises(gvisor.Failed, gvisor.download, -1)
+
+    def test_a_hit_by_threads_is_fine_too(self):
+        simulation = Simulation()
+        simulation.setUp()
+        self.addCleanup(simulation.doCleanups)
+        simulation.host.effects["threads:1000"] = effect(status=2, stderr="1\n200\n", pids_peak="256",
+                                                         pids_events="max 7")
+        simulation.expect({"LIM-04": "PASS"})
 
     def test_archive_with_another_digest_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1095,6 +1113,10 @@ class Program(unittest.TestCase):
         # The program has to end, and report, before GitHub ends the job.
         minutes = int(re.search(r"timeout-minutes: (\d+)", jobs[1])[1])
         self.assertGreaterEqual(minutes, experiment.MEASURING / 60 + 10)
+        whole, *steps = map(int, re.findall(r"timeout-minutes: (\d+)", jobs[0]))
+        self.assertEqual(len(steps), 2)  # Everything before the program has a limit of its own.
+        # A last case and the controls take less than ten minutes, even if each container needs its 45 s.
+        self.assertGreaterEqual(whole, sum(steps) + experiment.CASES_END / 60 + 15)
         for word in ("secrets", "uses:", "push:", "pull_request", "schedule", "continue-on-error"):
             self.assertNotIn(word, text)
         self.assertEqual(set(re.findall(r"\$\{\{(.*?)\}\}", text)), {" inputs.revision "})

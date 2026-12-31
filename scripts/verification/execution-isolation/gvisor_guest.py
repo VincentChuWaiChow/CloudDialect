@@ -386,16 +386,16 @@ def processes(size):
 
 
 def threads(size):
-    release, count = threading.Event(), 0
+    """Threads that only wait. They are never woken, because a thousand at once would test something else."""
+    forever, count = threading.Event(), 0
     try:
         for _ in range(size):
-            threading.Thread(target=release.wait, daemon=True).start()
+            threading.Thread(target=forever.wait, daemon=True).start()
             count += 1
             tell(count)
     except (RuntimeError, OSError):
         pass
     time.sleep(0.5)
-    release.set()
     return {"guest tasks": count}
 
 

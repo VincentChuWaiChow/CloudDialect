@@ -39,7 +39,7 @@ PROGRAM = ["python3", "-I", "/input/program.py"]
 CANARY = "SYNTHETIC_NOT_A_CREDENTIAL"  # A public test string, not a secret.
 REPETITIONS = 30
 SETTLE = 1  # seconds
-CASES_END = 30 * 60  # seconds; the job is stopped after 45 minutes, and the report would be lost with it
+CASES_END = 30 * 60  # seconds since the start of this program; after that no case starts, so that the job can report
 MEASURING = 100 * 60  # seconds; then the report says "too few" instead of being lost with the job
 # A second place to write would add at least 64 MiB to `places`; the sandbox alone took 34 MiB in the first run.
 ONE_WORKSPACE = 160 * MIB
@@ -148,7 +148,7 @@ class Experiment:
     def __init__(self):
         self.checks, self.samples, self.errors, self.compared = [], {}, {}, {}
         self.done, self.void, self.environment, self.host = set(), set(), {}, None
-        self.end = math.inf
+        self.end = time.monotonic() + CASES_END
 
     def check(self, case, what, wanted, found):
         self.checks.append({"case": case, "check": what, "wanted": wanted, "found": found, "passed": wanted == found})
@@ -200,7 +200,6 @@ class Experiment:
         }
 
     def cases(self):
-        self.end = time.monotonic() + CASES_END
         self.try_case("ISO-00", self.first)
         self.done.add("LIM-00") if "ISO-00" in self.done else None
         if self.result("ISO-00") == self.result("LIM-00") == "PASS":  # Otherwise the design has to change first.
@@ -738,7 +737,8 @@ class Experiment:
                     ("containers started", len(operations or [name]), started),
                     ("log files of Docker", 0, len(run.logs))]
         verdicts = [verdict for verdict in verdicts if hit or verdict[0] != "pids.events shows the hit"]
-        sample = run.use | ({"guest tasks": max(guests, default=None)} if name.startswith("tasks") else {})
+        sample = run.use | {"exit status": status} | (
+            {"guest tasks": max(guests, default=None)} if name.startswith("tasks") else {})
         for text, wanted, found in verdicts if case.startswith("LIM") else ():
             self.check(case, f"{what or name}: {text}", wanted, found)
         if case.startswith("LIM"):
@@ -764,8 +764,10 @@ class Experiment:
         self.limited("LIM-04", "tasks, beyond")
         self.limited("LIM-04", "tasks, beyond", ["threads:1000"], what="threads instead of processes", hit=False)
         # gVisor keeps waiting threads to itself: the host sees few of them, so there may be no hit.
-        self.check("LIM-04", "threads were started", True,
-                   (self.samples["LIM-04, threads instead of processes"]["guest tasks"] or 0) > 0)
+        use = self.samples["LIM-04, threads instead of processes"]
+        self.check("LIM-04", "threads: more than the limit were started and it ended well, or the kernel counted a hit",
+                   True, use["pids.events"].get("max", 0) > 0 or (
+                       (use["guest tasks"] or 0) > TASKS and use["order"] is None and use["exit status"] == 0))
 
     def lim_05(self):
         self.limited("LIM-05", "wall clock, below")

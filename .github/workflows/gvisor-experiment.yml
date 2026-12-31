@@ -20,19 +20,22 @@ jobs:
   cases:
     if: inputs.part == 'cases'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # 2 + 10 minutes for the first steps; then no case starts after 30 minutes, and the last one gets the rest.
+    timeout-minutes: 60
     steps:
       - name: Refuse anything but the approved revision, and a second attempt
         env:
           APPROVED: ${{ inputs.revision }}
         run: test "$APPROVED" = "$GITHUB_SHA" && test "$GITHUB_RUN_ATTEMPT" = 1
       - name: Fetch that revision
+        timeout-minutes: 2
         run: |
           git init --quiet source
           cd source
           git fetch --quiet --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git checkout --quiet FETCH_HEAD
       - name: Build the validator of LIM-08
+        timeout-minutes: 10
         # The runner has Rust 1.100 and the crate asks for 1.101; it is known to work with 1.89 too.
         run: >-
           cargo build --release --locked --ignore-rust-version
