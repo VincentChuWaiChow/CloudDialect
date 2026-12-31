@@ -5,7 +5,7 @@ the owner's [decisions](../../../../.workflow/ultracode/bg01-closure-2026-12-31/
 DES-004, DES-008.
 
 The code is usable for a consumer, but four things are missing: 3.2.41 with the network off, the proof
-that the limited process works (LIM-08), a commit with the repair of Spec 1, and both owner approvals.
+that the limited process works (LIM-08), a merged commit with the repair of Spec 1, and both owner approvals.
 
 ## What was checked
 

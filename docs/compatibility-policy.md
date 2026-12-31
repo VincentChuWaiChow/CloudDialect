@@ -105,8 +105,8 @@ limits on memory and time. The bundled catalog does not protect you from these p
   same way, and each holds the full obligation identifier and the full text of the
   assumption. Documents of 400 KB with one long identifier can take 1 GB.
 
-These are [measurements](../.workflow/ultracode/bg01-closure-2026-12-31/results/validation-cost.json)
-of single documents, not upper limits. Two worse problems were repaired on 2026-12-31: long
+These are measurements of single cases, not upper limits ([table](../.workflow/ultracode/bg01-closure-2026-12-31/results/validation-cost.json);
+a reviewer measured the last one [separately](../.workflow/ultracode/bg01-closure-2026-12-31/report.md#what-stays-dangerous)). Two worse problems were repaired on 2026-12-31: long
 identifiers are shortened in errors, and one call reads each referenced document once.
 
 Your project's own `Cargo.lock` decides which TOML parser it uses. Keep `toml_parser` at

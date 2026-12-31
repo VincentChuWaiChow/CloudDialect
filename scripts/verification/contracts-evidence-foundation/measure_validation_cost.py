@@ -68,8 +68,11 @@ def main():
         "limits": {"address space": ADDRESS_SPACE, "CPU seconds": SECONDS}, "values": "median of the runs",
         "revisions": [subprocess.run(["git", "describe", "--always", "--dirty", "--abbrev=40"], cwd=checkout,
                                      capture_output=True, text=True).stdout.strip() for checkout in checkouts],
-        "workloads": json.loads(target.read_text())["workloads"] if chosen else {},
+        "workloads": {},
     }
+    if chosen:
+        report["workloads"] = json.loads(target.read_text())["workloads"]
+        assert report == json.loads(target.read_text()), "the others were measured under other conditions"
     for workload in chosen or WORKLOADS:
         report["workloads"][workload] = dict(zip(("before", "after"), (measure(program, workload) for program in programs)))
         print(workload, json.dumps(report["workloads"][workload]), flush=True)
