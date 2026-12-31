@@ -97,7 +97,7 @@ fn main() {
         }
         "long-pack-id" => {
             kind = None;
-            main_document = manifest(&format!("io.{}", "a".repeat(200_000)), 0, 0, 5_000);
+            main_document = manifest(&format!("io.{}", "a".repeat(200_000)), 1, 1, 5_000);
         }
         "repeated-valid" => {
             kind = None;

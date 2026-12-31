@@ -37,19 +37,21 @@ Changed for callers, although no type changes:
 
 ## Cost
 
-Release builds, Rust 1.101, same machine and probe. The work runs in one thread, so wall-clock and CPU time are the same within 0.05 s; both are in the file. Every run that finished exited with 0, and with the same outcome before and after. Median of five runs, or one run if it took over 3 s.
+Commit `7c358cf` against commit `ddf1c4c`, whose crate is the proposed one. Release builds, Rust 1.101, same
+machine and probe. The work runs in one thread, so wall-clock and CPU time are the same within 0.05 s; both are in the file. Every run that finished exited with 0, and with the same outcome before and after. Median of five runs, or one run if it took over 3 s.
 
 | Workload | CPU before | CPU after | Peak before | Peak after | Diagnostics before | after | Store calls before | after |
 |---|---|---|---|---|---|---|---|---|
-| 200 ordinary contracts | 1.32 s | 0.35 s | 11 MB | 10 MB | 0 | 0 | 2,000 | 200 |
-| 50 ordinary manifests | 1.24 s | 0.30 s | 10 MB | 10 MB | 0 | 0 | 1,500 | 300 |
-| Invalid, 200 KB, long `id` | 2.25 s | 0.05 s | 4,801 MB | 42 MB | 50,003 | 50,003 | 0 | 0 |
-| Invalid, 200 KB, long version | 2.28 s | 0.05 s | 4,802 MB | 43 MB | 50,001 | 50,001 | 0 | 0 |
-| Valid, 18 KB manifest and 20 KB contract | 28.57 s | 0.01 s | 10 MB | 10 MB | 0 | 0 | 50,100 | 2 |
-| The same shape with invalid evidence | 12.47 s | 0.01 s | 1,843 MB | 10 MB | 5,010,000 | 501 | 10,020 | 2 |
-| 500,000 independent errors, 300 KB | 2.05 s | 2.05 s | 840 MB | 840 MB | 500,000 | 500,000 | 0 | 0 |
-| 1,000 operations × 1,000 obligations | over 60 s, stopped | 1.03 s | not finished | 454 MB | not finished | 1,000,000 | not finished | 2 |
-| 2,000 obligations × 501 gaps | 2.34 s | 0.21 s | 327 MB | 249 MB | 1,002,000 | 1,002,000 | 2,000 | 1 |
+| 200 ordinary contracts | 1.33 s | 0.32 s | 11 MB | 11 MB | 0 | 0 | 2,000 | 200 |
+| 50 ordinary manifests | 1.24 s | 0.30 s | 11 MB | 10 MB | 0 | 0 | 1,500 | 300 |
+| Invalid, 200 KB, long `id` | 2.22 s | 0.06 s | 4,801 MB | 42 MB | 50,003 | 50,003 | 0 | 0 |
+| Invalid, 200 KB, long version | 2.08 s | 0.05 s | 4,802 MB | 43 MB | 50,001 | 50,001 | 0 | 0 |
+| Invalid manifest, 406 KB, long `pack.id` | 0.29 s | 0.02 s | 963 MB | 16 MB | 5,000 | 5,000 | 0 | 0 |
+| Valid, 18 KB manifest and 20 KB contract | 27.45 s | 0.01 s | 10 MB | 10 MB | 0 | 0 | 50,100 | 2 |
+| The same shape with invalid evidence | 12.30 s | 0.01 s | 1,843 MB | 10 MB | 5,010,000 | 501 | 10,020 | 2 |
+| 500,000 independent errors, 300 KB | 1.97 s | 1.95 s | 840 MB | 840 MB | 500,000 | 500,000 | 0 | 0 |
+| 1,000 operations × 1,000 obligations | over 60 s, stopped | 0.98 s | not finished | 454 MB | not finished | 1,000,000 | not finished | 2 |
+| 2,000 obligations × 501 gaps | 2.25 s | 0.21 s | 327 MB | 249 MB | 1,002,000 | 1,002,000 | 2,000 | 1 |
 
 ## What stays dangerous
 

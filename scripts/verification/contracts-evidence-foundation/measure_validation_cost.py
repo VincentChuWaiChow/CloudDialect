@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Compare what validation costs in two checkouts, one process per workload.
 
-Usage: measure_validation_cost.py RESULT_JSON BEFORE_CHECKOUT AFTER_CHECKOUT
+Usage: measure_validation_cost.py RESULT_JSON BEFORE_CHECKOUT AFTER_CHECKOUT [WORKLOAD...]
 
 Both must be disposable copies of the repository: the probe is copied into their
 examples/ and built there in release mode. Wall-clock time, CPU time and peak
 resident memory are the kernel's figures for the whole process.
+With workloads, only those are measured, and the others in RESULT_JSON stay.
 """
 
 import json
@@ -58,7 +59,8 @@ def measure(program, workload):
 
 
 def main():
-    target, *checkouts = map(Path, sys.argv[1:])
+    target, *checkouts = map(Path, sys.argv[1:4])
+    chosen = sys.argv[4:]
     programs = [build(checkout.resolve()) for checkout in checkouts]
     report = {
         "rustc": subprocess.run(["rustc", "--version"], cwd=checkouts[0] / CRATE, capture_output=True, text=True).stdout.strip(),
@@ -66,9 +68,9 @@ def main():
         "limits": {"address space": ADDRESS_SPACE, "CPU seconds": SECONDS}, "values": "median of the runs",
         "revisions": [subprocess.run(["git", "describe", "--always", "--dirty", "--abbrev=40"], cwd=checkout,
                                      capture_output=True, text=True).stdout.strip() for checkout in checkouts],
-        "workloads": {},
+        "workloads": json.loads(target.read_text())["workloads"] if chosen else {},
     }
-    for workload in WORKLOADS:
+    for workload in chosen or WORKLOADS:
         report["workloads"][workload] = dict(zip(("before", "after"), (measure(program, workload) for program in programs)))
         print(workload, json.dumps(report["workloads"][workload]), flush=True)
     target.write_text(json.dumps(report, indent=1) + "\n")
