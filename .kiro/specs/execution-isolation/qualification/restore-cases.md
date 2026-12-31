@@ -93,8 +93,8 @@ rtk proxy python3 storage_defects.py ../../../.workflow/execution-isolation-stor
 | Planted defects | [withdrawn](#planted-defects) | 150 of 150 found |
 
 The five new tests that passed before are STORE-30 without storage, STORE-40, STORE-42 and the last ones of STORE-49 and
-STORE-52.
-They keep what already worked. Some of the 94 fail before only because a function didn't exist yet, such as confirming the time.
+STORE-52. They keep what already worked. Some of the 94 fail before only because a function didn't exist yet, such as
+confirming the time.
 To repeat it, put `storage_prototype.py` and `test_storage_prototype.py` of that commit and today's
 `test_storage_repairs.py` into one directory and run the last one there.
 
