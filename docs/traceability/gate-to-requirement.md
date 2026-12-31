@@ -104,6 +104,10 @@ admitted on 2026-12-25 for structural validation, without a claim of native
 isolation. No mock, declaration, schema fixture or documentation row substitutes
 for an actual approved native or backend setup and its observed result.
 
+On 2026-12-31 the owner [decided](../../.workflow/ultracode/bg01-closure-2026-12-31/decisions.md)
+where both are shown: 3.2.41 in the gVisor experiment, before BG-01 closes, and 3.2.46
+in Spec 2's TASK-014, with the real project store. Neither has run.
+
 **BG-01 remains open.** Spec 2 UD-1–UD-5 and its runtime qualification remain
 open. The
 [BG-01 closure record](../../.kiro/specs/execution-isolation/decisions/BG-01-upstream.md#closure-record-required)

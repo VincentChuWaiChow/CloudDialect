@@ -400,7 +400,8 @@ Three of 104 inventoried cases were gated then. On 2026-12-25 two of 105 still a
 1. **Observed network-disabled validation** requires an actually constrained
    native environment; local offline catalog logic is not that observation.
 2. **Real cross-project backend denial** requires a real authenticated scoped
-   store/backend; synthetic ports cannot prove tenant isolation.
+   store/backend; synthetic ports cannot prove tenant isolation. Spec 2's TASK-014
+   has to show it since 2026-12-31.
 
 The third, **trusted snapshot/environment setup**, was admitted that day as batch
 3.2.47. It shows which catalog the library reads. It is not a signer or setup policy.

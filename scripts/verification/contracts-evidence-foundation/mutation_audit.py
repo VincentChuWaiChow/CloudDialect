@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Prove that the tests behind Spec 1 tasks 2-12 and 15 and two rules for manifests can fail.
+"""Prove that the tests behind Spec 1 tasks 2-12 and 15, two rules for manifests and the rules on what
+validation may cost (tasks 10, 13, 14 and 17) can fail.
 
 Each case plants one defect against one acceptance criterion in a disposable
 copy of the repository and names the test that must notice it, or the test file
@@ -55,9 +56,9 @@ BC, ER, VR, CI, XR = (
 )
 SCHEMA_TESTS = {BC: "behavioral_schema", ER: "evidence_schema", VR: "verification_schema", CI: "catalog_schemas", XR: "catalog_schemas"}
 INDEX, SEED = "catalog/index.json", "catalog/extension-registry.json"
-STRUCTURAL, REFERENCES, VERSION, RESERVED, MANDATORY, SEMANTIC, COMPLETENESS = (
+STRUCTURAL, REFERENCES, VERSION, RESERVED, MANDATORY, SEMANTIC, COMPLETENESS, SHORTENED, LOOKUPS, MAPPING = (
     f"{CRATE}/src/validator/{name}.rs"
-    for name in ("structural", "fragment_references", "version", "extensions", "mandatory_extensions", "semantic", "behavioral")
+    for name in ("structural", "fragment_references", "version", "extensions", "mandatory_extensions", "semantic", "behavioral", "shortened", "lookups", "fidelity")
 )
 LOADER, SNAPSHOT, EMBEDDED, CATALOG, ADDRESSES, RESOURCES = (
     f"{CRATE}/src/schema/{name}.rs" for name in ("loader", "snapshot", "embedded", "catalog", "addresses", "resources")
@@ -156,7 +157,7 @@ PAYLOAD_CLEARS = """\
             !document.as_object().is_some_and(|fields| fields.keys().any(|key| key.starts_with(&claimed)))
         })
         .map(|(index, value)| {"""
-MAJOR = "unsupported-major-version {declared:?}; see {COMPATIBILITY}"
+MAJOR = "unsupported-major-version {:?}; see {COMPATIBILITY}"
 READ_VARIABLE = '        let _ = std::env::var_os("CLOUDDIALECT_CATALOG_DIR");\n'
 DUPLICATES = "    if !uris.insert(identity(uri)) || !paths.insert(path) {"
 FOUND = "        let schema = if place.is_empty() || place.starts_with('/') {"
@@ -385,7 +386,7 @@ MUST_CATCH = {
         (8, "semantic validation ignores the environment", SEMANTIC, swap(
             "        let structural = self.validate_structural", READ_VARIABLE + "        let structural = self.validate_structural")),
         (8, "manifest validation ignores the environment", MANIFEST_VALIDATOR, swap(
-            "        let local = self.validate_manifest", READ_VARIABLE + "        let local = self.validate_manifest")),
+            "        let (local, manifest) = Self::check_local", READ_VARIABLE + "        let (local, manifest) = Self::check_local")),
     ],
     ("catalog_snapshot", "exact_p0_binary_encoding_matches_independent_sha256_vector"): [
         (8, "digest encoding is fixed", SNAPSHOT, swap("hasher.update(length.to_be_bytes());", "let _ = length;")),
@@ -609,9 +610,10 @@ MUST_CATCH = {
     ],
     ("structural_validation", "actual_production_dispatch_enforces_every_version_disposition"): [
         (11, "unsupported MAJOR has its category", STRUCTURAL, swap("ErrorCategory::UnsupportedMajorVersion,", "ErrorCategory::UnsupportedVersion,")),
-        (11, "unsupported MAJOR names the version", STRUCTURAL, swap(MAJOR, "unsupported-major-version; see {COMPATIBILITY}")),
-        (11, "unsupported MAJOR names the category", STRUCTURAL, swap(MAJOR, "{declared:?}; see {COMPATIBILITY}")),
-        (11, "unsupported MAJOR cites the policy", STRUCTURAL, swap(MAJOR, "unsupported-major-version {declared:?}")),
+        (11, "unsupported MAJOR names the version", STRUCTURAL, swap(
+            MAJOR + '",\n                        shortened(&declared)', MAJOR + '",\n                        "a version"')),
+        (11, "unsupported MAJOR names the category", STRUCTURAL, swap(MAJOR, "{:?}; see {COMPATIBILITY}")),
+        (11, "unsupported MAJOR cites the policy", STRUCTURAL, swap(MAJOR, "unsupported-major-version {:?}")),
     ],
     ("extension_validation", "reserved_warnings_coexist_with_minor_warning_without_promoting_failures"): [
         (12, "failure does not hide the warning", STRUCTURAL, swap(
@@ -688,6 +690,55 @@ MUST_CATCH = {
         (16, "128 levels are not too many", MANIFEST_VALIDATOR, swap("depth == 129", "depth == 128")),
         (16, "arrays count as levels", MANIFEST_VALIDATOR, swap("DeValue::Array(array) => array.into_iter().collect(),\n", "")),
         (16, "the offset is that of the first deep value", MANIFEST_VALIDATOR, swap("value.span().start).min()", "value.span().start).max()")),
+    ],
+    ("validation_cost", "an_error_holds_a_short_identifier_and_the_result_the_whole_one"): [
+        (10, "long identifiers are shortened", SHORTENED, swap("if value.len() <= LONGEST {", "if true {")),
+        (10, "128 bytes stay exact", SHORTENED, swap("if value.len() <= LONGEST {", "if value.len() < LONGEST {")),
+        (10, "129 bytes are shortened", SHORTENED, swap("if value.len() <= LONGEST {", "if value.len() <= LONGEST + 1 {")),
+        (10, "the full length is given", SHORTENED, swap("start}… [{} bytes]\", value.len()", "start}… [{} bytes]\", start.len()")),
+    ],
+    ("validation_cost", "a_long_unsupported_version_is_quoted_in_short_also_in_gaps"): [
+        (10, "an unsupported MAJOR is quoted in short", STRUCTURAL, swap(
+            '"unsupported-major-version {:?}; see {COMPATIBILITY}",\n                        shortened(&declared)',
+            '"unsupported-major-version {:?}; see {COMPATIBILITY}",\n                        declared')),
+        (10, "an unsupported version is quoted in short", STRUCTURAL, swap(
+            '"unsupported-version {:?}; see {COMPATIBILITY}",\n                        shortened(&declared)',
+            '"unsupported-version {:?}; see {COMPATIBILITY}",\n                        declared')),
+    ],
+    ("validation_cost", "a_field_path_is_never_shortened"): [
+        (17, "field paths stay whole", MAPPING, swap("field_path: Some(path),", "field_path: Some(shortened(&path).into_owned()),")),
+    ],
+    ("validation_cost", "a_shortened_identifier_never_splits_a_character"): [
+        (10, "no character is split", SHORTENED, swap("value.floor_char_boundary(KEPT)", "KEPT")),
+    ],
+    ("validation_cost", "a_long_pack_identifier_is_short_in_errors_and_whole_in_the_semantic_result"): [
+        (10, "a long pack.id is shortened", MANIFEST_VALIDATOR, swap("Some(shortened(&manifest.pack.id).into_owned())", "Some(manifest.pack.id.clone())")),
+        (17, "a long pack.id is shortened in fidelity errors", MAPPING, swap("Some(shortened(&manifest.pack.id).into_owned())", "Some(manifest.pack.id.clone())")),
+    ],
+    ("validation_cost", "descriptions_quote_long_identifiers_in_short"): [
+        (13, "a description quotes evidence in short", SEMANTIC, swap("                    shortened(id)\n", "                    id\n")),
+        (14, "a gap quotes evidence in short", COMPLETENESS, swap("let name = shortened(id);", "let name = id;")),
+        (17, "a description quotes an obligation in short", MAPPING, swap("shortened(&operation.id), shortened(obligation)", "shortened(&operation.id), obligation")),
+        (17, "a shortened obligation keeps its place", MAPPING, swap('format!(" (obligations[{place}])")', "{ let _ = place; String::new() }")),
+    ],
+    ("validation_cost", "each_operation_is_compared_on_its_own_with_a_contract_that_is_read_once"): [
+        (17, "a contract is read once", LOOKUPS, swap("if !self.contracts.contains_key(&question) {", "if true {")),
+        (17, "every operation is compared", MAPPING, swap(
+            "for (index, operation) in manifest.operations.iter().enumerate() {", "for (index, operation) in manifest.operations.iter().enumerate().take(1) {")),
+    ],
+    ("validation_cost", "errors_inside_shared_evidence_appear_once_and_still_fail_every_contract"): [
+        (13, "located errors appear once", LOOKUPS, swap("mem::replace(errors, every_time)", "{ let _: Vec<ValidatorError> = every_time; let _ = mem::size_of::<u8>(); errors.clone() }")),
+        (13, "a known failure still fails", SEMANTIC, swap("if failed { Err(errors) }", "if failed && !errors.is_empty() { Err(errors) }")),
+    ],
+    ("validation_cost", "a_missing_document_is_asked_for_once_and_reported_at_every_reference"): [
+        (13, "an error without a place is repeated", LOOKUPS, swap("error.field_path.is_none()", "error.field_path.is_none() && false")),
+    ],
+    ("validation_cost", "another_version_and_another_kind_are_other_questions"): [
+        (13, "a version is part of the question", LOOKUPS, swap("(id.to_owned(), version.to_owned())", '(id.to_owned(), if true { String::new() } else { version.to_owned() })')),
+    ],
+    ("validation_cost", "completeness_asks_once_and_reports_every_gap_of_every_obligation"): [
+        (14, "evidence is asked for once", COMPLETENESS, swap(".entry(reference)", ".entry((reference, id))")),
+        (14, "every obligation gets its gaps", COMPLETENESS, swap("for text in texts {", "for text in texts.drain(..) {")),
     ],
 }
 

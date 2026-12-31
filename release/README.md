@@ -47,7 +47,9 @@ The policy was exercised with cargo-deny 0.20.2. The current locked graph fails
 screening on `MIT-0`, `Unicode-3.0` and the scanner's inability to identify this
 crate's custom Community License. The license text exists; that last diagnostic
 is not a finding that the repository has no license. See the
-[named findings](../.workflow/ultracode/release-tooling/results/license-incompatibilities.json).
+[named findings](../.workflow/ultracode/release-tooling/results/license-incompatibilities.json)
+and the [scan of 2026-12-31](../.workflow/ultracode/bg01-closure-2026-12-31/results/license-scan.txt)
+with cargo-deny 0.22.3, which rejects the same packages.
 Any allow-list addition or root-license clarification requires separate owner
 approval; syntax migration alone does not approve additional licenses.
 On 2026-10-29 the owner chose to retain the seven-license policy and leave

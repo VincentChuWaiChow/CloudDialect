@@ -1,5 +1,6 @@
 use serde_json::Value;
 
+use super::shortened::shortened_field;
 use crate::{ErrorCategory, ValidatorError};
 
 /// Called only after structural success by semantic/reference consumers.
@@ -10,14 +11,8 @@ pub(super) fn check_mandatory_extensions(document: &Value) -> Vec<ValidatorError
         return Vec::new();
     };
     let error = |category, path: String, description: String| ValidatorError {
-        document_id: document
-            .get("id")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        format_version: document
-            .get("format_version")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
+        document_id: shortened_field(document.get("id").and_then(Value::as_str)),
+        format_version: shortened_field(document.get("format_version").and_then(Value::as_str)),
         category,
         field_path: Some(path),
         description,

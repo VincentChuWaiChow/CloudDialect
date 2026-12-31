@@ -188,10 +188,8 @@ fn declared_core_evidence_references_resolve_uniquely_without_scanning_opaque_pa
     let result = evaluate(&v, DocumentKind::BehavioralContract, &contract, &store);
     assert_eq!(result.outcome, SemanticOutcome::Pass, "{result:?}");
     assert!(result.errors.is_empty());
-    assert_eq!(
-        *store.calls.borrow(),
-        vec![(EVIDENCE_ID.to_owned(), None); 3]
-    );
+    // Three references ask one question (Req 8.7).
+    assert_eq!(*store.calls.borrow(), [(EVIDENCE_ID.to_owned(), None)]);
     let output = serde_json::to_value(result).unwrap();
     for field in [
         "accepted",
@@ -243,7 +241,7 @@ fn missing_ambiguous_or_unavailable_evidence_reports_every_referring_path_safely
             );
         }
         assert!(!format!("{result:?}").contains("STORE_PRIVATE_DETAIL"));
-        assert_eq!(store.calls.borrow().len(), 3);
+        assert_eq!(store.calls.borrow().len(), 1);
     }
 }
 

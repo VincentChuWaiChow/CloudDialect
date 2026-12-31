@@ -371,6 +371,7 @@ The labels below retain the original full-conformance baseline, not a claim that
    - Evidence status: `MISSING`
 
 7. THE Validator SHALL expose separate JSON and TOML semantic entrypoints receiving the P0-E DocumentStore, with trusted explicit DocumentKind for JSON, failing on missing, ambiguous, corrupt, wrong-type or unavailable referenced records rather than consulting ambient paths or another project.
+   - One answer per call (owner decision 2026-12-31): within one public call, THE Validator SHALL ask the store at most once for each document kind, identifier and requested version, check that answer completely, and use it for every reference to it in that call. It SHALL NOT keep an answer after the call. Every operation SHALL still be compared with its contract on its own. An error that names a place inside a referenced document SHALL appear once per call, however many references lead there; an error without such a place SHALL appear for every reference, at the referring field.
    - Verification method: JSON/TOML signature consumer tests and store fixtures with exact-version success and all named failure modes; no network or cross-project fallback.
    - Evidence status: `MISSING`
 
@@ -468,6 +469,7 @@ The labels below retain the original full-conformance baseline, not a claim that
 #### Acceptance Criteria
 
 1. WHEN THE Validator encounters any validation failure — structural, semantic, or version-related — THE Validator SHALL return an error response that includes: the document identifier (if parseable from the document), the document-format version (if parseable), the failure category drawn from `{structural, semantic, version, unresolvable-reference}`, the specific field path expressed in dot-notation, and a human-readable description; IF the document is not parseable at all, THEN THE Validator SHALL return an error response containing the failure category `unparseable` and the byte offset or line number at which parsing failed.
+   - Long identifiers and versions (owner decision 2026-12-31): an error is one of many, so it SHALL NOT hold a document identifier or version of unlimited length. Up to 128 bytes, `document_id` and `format_version` hold the exact value. A longer value is replaced by its first 96 bytes, or fewer so that no character is cut, followed by `… [N bytes]`, where N is its full length. The same holds for an identifier or version of a referenced document, an operation or an obligation that a description quotes once per reference or comparison; if an obligation identifier is shortened, the description also gives the obligation's index. A shortened value is for reading, never for comparing identities. The `document_id` and `format_version` of the phase result itself keep the full value, and field paths are never shortened. (`ManifestValidationResult` has neither field; its caller holds the manifest.)
    - Verification method: Conformance fixture exercising each failure category, including an unparseable document, and asserting all required error fields are present in each case.
    - Evidence status: `MISSING`
 

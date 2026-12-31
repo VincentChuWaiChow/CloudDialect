@@ -2,7 +2,11 @@
 
 use serde_json::Value;
 
-use super::{artifact_hash::verify_content_hash, mandatory_extensions::check_mandatory_extensions};
+use super::{
+    artifact_hash::verify_content_hash,
+    mandatory_extensions::check_mandatory_extensions,
+    shortened::{shortened, shortened_field},
+};
 use crate::{
     DocumentKind, DocumentStore, ErrorCategory, StoredDocument, StructuralOutcome, Validator,
     ValidatorError,
@@ -19,8 +23,8 @@ pub(crate) fn resolve_document(
 ) -> Result<StoredDocument, Vec<ValidatorError>> {
     let failure = |path: Option<&str>, description: &str| {
         vec![ValidatorError {
-            document_id: Some(id.to_owned()),
-            format_version: format_version.map(str::to_owned),
+            document_id: shortened_field(Some(id)),
+            format_version: shortened_field(format_version),
             category: ErrorCategory::UnresolvableReference,
             field_path: path.map(str::to_owned),
             description: description.to_owned(),
@@ -63,7 +67,7 @@ pub(crate) fn resolve_document(
         for error in &mut errors {
             error
                 .format_version
-                .get_or_insert_with(|| stored.reference.format_version.clone());
+                .get_or_insert_with(|| shortened(&stored.reference.format_version).into_owned());
         }
         errors
     };
@@ -93,10 +97,12 @@ pub(crate) fn resolve_document(
             .errors
             .into_iter()
             .map(|mut error| {
-                error.document_id.get_or_insert_with(|| id.to_owned());
                 error
-                    .format_version
-                    .get_or_insert_with(|| stored.reference.format_version.clone());
+                    .document_id
+                    .get_or_insert_with(|| shortened(id).into_owned());
+                error.format_version.get_or_insert_with(|| {
+                    shortened(&stored.reference.format_version).into_owned()
+                });
                 error
             })
             .collect());
