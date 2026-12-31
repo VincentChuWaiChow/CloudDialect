@@ -39,6 +39,7 @@ REASONS = {
 }
 # Refusals that the audit of the run records. Lost races ("state") aren't among them.
 DENIALS = ("EVIDENCE_IDENTITY_MISMATCH", "BUDGET_EXHAUSTED", "ACCOUNTING_UNKNOWN", "CLEANUP_UNCONFIRMED", "expired")
+ENDING = ("stopping", "ended", "expired", "deleted")  # Steps that are possible in every condition of a run.
 ACTIVE = ("prepared", "running", "verifying", "stopping")
 TERMINAL = ("accepted", "rejected", "blocked", "cancelled")
 SETTINGS = {"journal_mode": "DELETE", "synchronous": "EXTRA", "foreign_keys": "ON", "secure_delete": "ON"}
@@ -231,7 +232,13 @@ class Store:
         self.doomed = set()  # Runs to stop whose "stopping" couldn't be written.
         self.unexpected = set()  # What the last pass found in "files" and didn't touch.
         self.db = self.files = None
-        self.handle, self.id = enter(self.place)
+        try:
+            self.handle, self.id = enter(self.place)
+        except Refused as refusal:
+            if refusal.code == "RECOVERY_BLOCKED":  # Without its name the core can't tell which ones are its own.
+                with contextlib.suppress(Refused):
+                    refusal.containers = sorted(name for name in self.running() if name.startswith("clouddialect-"))
+            raise
         try:
             left = self.left_over()
             self.connect()
@@ -318,11 +325,12 @@ class Store:
 
     def now(self):
         """The time for dates and refusals. It never goes back. Deleting needs "actual", the clock itself."""
-        now, passed = self.clocks()
-        if abs((now - self.started[0]) - (passed - self.started[1])) > self.limits[0]:
-            raise Refused("CLOCK_UNCONFIRMED")
-        self.actual, self.seen = now, max(self.seen, now)
-        return self.seen
+        with self.guard:
+            now, passed = self.clocks()
+            if abs((now - self.started[0]) - (passed - self.started[1])) > self.limits[0]:
+                raise Refused("CLOCK_UNCONFIRMED")
+            self.actual, self.seen = now, max(self.seen, now)
+            return self.seen
 
     def query(self, statement, values=()):
         try:
@@ -394,19 +402,28 @@ class Store:
             try:
                 self.write_step(who, run, name, expects, change, files, note)
             except Refused as refusal:
-                if refusal.code == "RECOVERY_BLOCKED":  # Note it, or somebody could put the rows back.
+                if refusal.code == "RECOVERY_BLOCKED" and name not in ENDING:  # Note it, or somebody could put the rows back.
                     with contextlib.suppress(Refused):
                         self.find_change(who, run)
                 if refusal.code in DENIALS:
                     with contextlib.suppress(Refused):  # It is refused, whether this can be written or not.
-                        self.write_step(who, run, "refused", ACTIVE, lambda row: None,
-                                        note={"step": name, "code": refusal.code})
+                        self.note_refusal(who, run, {"step": name, "code": refusal.code})
                 raise
+
+    def note_refusal(self, who, run, note):
+        """Once for each caller and reason until the next step. Otherwise repeating an order fills the disk."""
+        for event in self.rows("event", who, run, "number DESC"):
+            body = parse(event["body"])
+            if body.get("step") != "refused":
+                break
+            if (body.get("note"), body.get("actor")) == (note, who.name):
+                return
+        self.write_step(who, run, "refused", ACTIVE, lambda row: None, note=note)
 
     def write_step(self, who, run, name, expects, change, files=(), note=None):
         """One transaction: the row in its new state, new files and the event, or nothing at all."""
         key, head = (who.tenant, who.project, run), None
-        ending = name in ("stopping", "ended", "expired", "deleted")
+        ending = name in ENDING
         try:
             now = self.now()
             if not ending:
@@ -579,8 +596,9 @@ class Store:
             raise Refused("AUDIT_UNAVAILABLE")
         if not amount(reserved) or not reserved:
             raise Refused("BUDGET_UNCONFIGURED")
-        now = self.now()
-        with self.written(who, run, {"input": content}) as files:
+        # One admission at a time, so that a crash never leaves two files of a run that doesn't exist.
+        with self.guard, self.written(who, run, {"input": content}) as files:
+            now = self.now()
             self.step(who, run, "admitted", (None,), lambda row: row.update(
                 state="prepared", policy=self.policy, obligations=obligations, reserved=reserved, used=0,
                 admitted=now), files)
@@ -706,6 +724,7 @@ class Store:
         return (min(row["ended"], self.approval_until(row)) if sound else row["ended"]) + CONTENT_DAYS * DAY
 
     def list(self, who):
+        self.now()
         found = self.query("SELECT * FROM run WHERE tenant = ? AND project = ? ORDER BY run", who[:2])
         return [row["run"] for row in found if self.is_visible(row)]
 
@@ -718,6 +737,7 @@ class Store:
             not self.sound(who, row["run"], row) and not self.marked(who, row["run"], row))
 
     def visible(self, who, run, decision=True):
+        self.now()  # Without a clock that can be believed nothing is read.
         row = self.row(who, run)
         if not self.is_visible(row):
             raise Refused("PERMISSION_DENIED")  # The same answer whether it exists or not.
@@ -774,10 +794,16 @@ class Store:
     def expire(self, who, run):
         with self.guard:
             if self.row(who, run)["content"] == "kept":
-                there = []
-                with contextlib.suppress(OSError), opened(folder(who, run), inside=self.files) as inside:
-                    there = names(inside)
-                missing = [kind for kind, name, _ in self.file_rows(who, run) if name not in there]
+                there = ()
+                try:
+                    with opened(folder(who, run), inside=self.files) as inside:
+                        there = names(inside)
+                except FileNotFoundError:
+                    pass
+                except OSError:
+                    there = None
+                missing = "unknown" if there is None else [
+                    kind for kind, name, _ in self.file_rows(who, run) if name not in there]
                 self.step(who, run, "expired", TERMINAL, lambda row: row.update(content="expired"),
                           note={"missing": missing} if missing else None)
             cleared = False
@@ -806,7 +832,12 @@ class Store:
     def tidy(self):
         """Once a day and at every start."""
         with self.guard:
-            self.now()
+            try:
+                self.now()
+            except Refused:
+                with contextlib.suppress(Refused):
+                    self.left_over()  # Nobody can say how long they have been running.
+                raise
             self.count()
             self.unexpected.clear()
             problem = None

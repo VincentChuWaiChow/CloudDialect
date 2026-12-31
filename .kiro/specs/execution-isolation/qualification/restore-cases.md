@@ -1,6 +1,6 @@
 # Storage cases: TASK-004
 
-Status: **STORE-01 to STORE-46 pass in the prototype. UD-4 is OPEN.** The owner rejected the first report on
+Status: **STORE-01 to STORE-47 pass in the prototype. UD-4 is OPEN.** The owner rejected the first report on
 2026-12-31. The [revised report](#report) waits for the owner. The rules are in
 [UD-4](../decisions/UD-4-persistence.md).
 
@@ -55,6 +55,7 @@ for that there is only SQLite's documentation and the honesty of the disk.
 | STORE-44 | A trigger in the database; an event that can't be read | `[RECOVERY_BLOCKED]`; the containers of that run still stop and other runs go on |
 | STORE-45 | Database of another store, a copied store, a second name for the database, a FIFO as journal | `[RECOVERY_BLOCKED]`, and no container of the original is stopped |
 | STORE-46 | Answers of the runtime that are no list of names; stopping while other work holds the lock; several runs on a full disk; a container that comes back | Not confirmed; every container stops, and the pass tries again |
+| STORE-47 | From the code review: the clock jumps while a container runs; a changed run can't be ended; two admissions of one run at once; `id` is lost; the same refusal again and again; a directory can't be opened once | The container stops and nothing is read; the pass goes on; one file at a time; the containers are named; recorded once; the audit says "unknown" instead of "missing" |
 
 Restoring from a backup isn't tested, because there are no backups. REQ-007.9 and REQ-009.9 stay MISSING.
 
@@ -73,7 +74,7 @@ root, which only STORE-40 needs:
 ```sh
 cd scripts/verification/execution-isolation
 rtk proxy python3 test_storage_prototype.py   # STORE-01 to STORE-19 and STORE-41, about 1 minute
-rtk proxy python3 test_storage_repairs.py     # STORE-20 to STORE-46, about 15 seconds
+rtk proxy python3 test_storage_repairs.py     # STORE-20 to STORE-47, about 15 seconds
 rtk proxy python3 storage_defects.py ../../../.kiro/specs/execution-isolation/qualification/storage-defects.txt
 ```
 
@@ -82,17 +83,19 @@ rtk proxy python3 storage_defects.py ../../../.kiro/specs/execution-isolation/qu
 | | Before the repair | Now |
 |---|---|---|
 | The 40 older tests | 40 pass | 40 pass, [adapted](#changes-to-the-older-tests) |
-| The 57 new tests | 54 fail against the prototype of commit `7c358cf` | 57 pass |
+| The 64 new tests | 61 fail against the prototype of commit `7c358cf` | 64 pass |
 | Killed at each system call | about 1,750 calls, 203 in a commit | about 2,595 calls, 220 in a commit; the recovery after it was killed too, about 2,500 times |
-| Planted defects | [withdrawn](#planted-defects) | 110 of 110 found |
+| Planted defects | [withdrawn](#planted-defects) | 120 of 120 found |
 
 The three new tests that passed before are STORE-30 without storage, STORE-40 and STORE-42. They keep what already
-worked. Some of the 54 fail before only because a function didn't exist yet, such as confirming the time.
+worked. Some of the 61 fail before only because a function didn't exist yet, such as confirming the time.
+To repeat it, put `storage_prototype.py` and `test_storage_prototype.py` of that commit and today's
+`test_storage_repairs.py` into one directory and run the last one there.
 
 ### Findings and repairs
 
 "Before" is what the prototype of commit `7c358cf` did. "R" marks what five independent reviews of the first repair
-found; there, "before" is that first repair.
+found, and "C" what the code review after them found. There, "before" is the version that they read.
 
 | Finding | Requirement | Root cause | Repair | Cases |
 |---|---|---|---|---|
@@ -113,6 +116,13 @@ found; there, "before" is that first repair.
 | A refused acceptance left no trace | 9.2 | Refusals were rolled back with their step | An event of its own | STORE-34 |
 | A whole run removed from the database wasn't noticed | 9.4 | A chain can't show that it is missing | The database counts its runs | STORE-35 |
 | Evidence and verification documents were never stored | 7.6, 9.2 | The first prototype left them out | Part of CP-3, the approval and the audit | STORE-37, 38 |
+| C: a clock jump left containers running and open runs readable | 9.6, 7.6 | Only the pass and ended runs looked at the clock | Every read looks; the pass stops all containers first | STORE-47 |
+| C: a changed run in a damaged database made the core call itself without end | 9.6 | Noting the change was a step that noted changes | Not for the steps that end a run | STORE-47 |
+| C: a crash during two admissions of one run left content without a deadline | 7.6 | Both wrote their file first | One admission at a time | STORE-47 |
+| C: a slow thread could set the time back, so a sound run counted as changed (found by reading) | 9.4 | No lock around the time | Lock | STORE-47 |
+| C: a store without `id` left its containers running and said nothing | 9.6 | The name was only there | They are named; stopping them is up to the operator | STORE-47 |
+| C: each repeated refusal made the audit longer and all work slower | 9.2 | No limit | Once for each caller and reason until the next step | STORE-47 |
+| C: the audit could call files missing that were there | 7.8 | Any error counted as an empty directory | "Unknown" | STORE-47 |
 | The `fsync` of a new store wasn't tested | 9.1 | No case for it | Case, also with interruptions | STORE-39 |
 
 ### Changes to the older tests
@@ -133,7 +143,7 @@ The largest gap was STORE-08: it promised stdout, stderr and logs, which the pro
 
 The number in the first report, 85 of 87, is **withdrawn**: the list wasn't kept, so nobody can check it.
 The definitions are now in [storage_defects.py](../../../../scripts/verification/execution-isolation/storage_defects.py)
-and the results in [storage-defects.txt](storage-defects.txt). All 110 are found, each by a named test. Among them are the three
+and the results in [storage-defects.txt](storage-defects.txt). All 120 are found, each by a named test. Among them are the three
 that were missed before: `BEGIN` without `IMMEDIATE`, a new store without `fsync`, and a budget used up exactly.
 The author of the prototype and the reviewers chose the defects, so this shows that these mistakes are noticed, not
 that every mistake is.

@@ -41,7 +41,7 @@ found | containers of other stores are stopped | test_store_27_two_stores_on_one
 found | two stores use the same container names | test_store_23_clock_far_ahead
 found | others may open the store | test_store_28_wrong_place
 found | database may be a link | test_store_23_confirming_the_time
-found | pass deletes a file that is being written | test_store_13_daily_pass_all_the_time
+found | pass deletes a file that is being written | test_store_13_files_without_a_row
 found | end of a container isn't checked | test_store_29_no_step_while_a_container_runs
 found | acceptance doesn't check the containers | test_store_29_no_step_while_a_container_runs
 found | no answer counts as a cleanup | test_store_29_no_step_while_a_container_runs
@@ -97,6 +97,16 @@ found | deletion of a project ends at the first error | test_store_46_every_cont
 found | pass doesn't stop left-over containers | test_store_46_unconfirmed_cleanup_is_charged_and_tried_again
 found | uncertain cleanup isn't charged | test_store_46_unconfirmed_cleanup_is_charged_and_tried_again
 found | wrong report can be replaced | test_store_33_use_that_is_no_amount
+found | containers go on when the clock jumps | test_store_47_clock_jumps_while_a_container_runs
+found | content of an open run is read without a clock | test_store_47_clock_jumps_while_a_container_runs
+found | list without a clock | test_store_47_clock_jumps_while_a_container_runs
+found | noting a change calls itself | test_store_47_changed_run_that_cannot_be_ended
+found | two admissions write at once | test_store_47_two_admissions_never_write_at_once
+found | time is set by two threads | test_store_47_time_of_two_threads
+found | containers of a store without a name aren't named | test_store_47_store_that_lost_its_name
+found | every repeated refusal is recorded | test_store_34_refusals_are_recorded
+found | refusal of another caller is taken for a repeated one | test_store_47_repeated_refusals
+found | directory that can't be opened counts as empty | test_store_47_directory_that_cannot_be_opened_once
 found | digest isn't checked | test_store_37_every_document
 found | files aren't checked at acceptance | test_store_26_links_instead_of_files
 found | document may be missing at acceptance | test_store_38_no_acceptance_with_a_document_missing
@@ -109,4 +119,4 @@ found | one sync less in each commit | test_store_01_all_steps
 found | unclear commit is always an error | test_commit_that_reports_an_error_but_happened
 found | dispatch without the lock | test_store_04_cancelled_while_the_container_is_created
 
-110 defects, 110 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.
+120 defects, 120 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.

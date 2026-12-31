@@ -8,7 +8,8 @@ One coordinator process owns one SQLite database and one directory of files, on 
 It locks the store's directory as long as it lives; a second coordinator doesn't start. Only its user may open
 the directory (mode 0700). The operator creates the store once; the core never creates a database by itself.
 The file `id`, written last, names the store and the inode of its directory. The database holds the same name.
-If one of them doesn't fit, the core doesn't start: a copy of a store isn't that store.
+If one of them doesn't fit, the core doesn't start: a copy of a store isn't that store. Without its name the core
+can't know which containers are its own. Then it stops none and names all that start with `clouddialect-`.
 
 ## What is stored, and for how long
 
@@ -89,7 +90,8 @@ simply repeats the write.
   A report that is no such number ends the run with `[ACCOUNTING_UNKNOWN]` and charges the whole reservation; so
   does a cleanup that isn't confirmed. A later report can't replace it.
 - **Refusals** of dispatch, CP-2, CP-3 and CP-4 for a wrong identity, budget, cleanup or deadline are audit events
-  with their reason. An order that only came too late isn't recorded.
+  with their reason, once for each caller and reason until the next step. Otherwise repeating an order could fill
+  the disk. An order that only came too late isn't recorded.
 - **Waiting for approval** is the state `verifying` with recorded results. `committing` is never stored,
   because CP-4 is one transaction.
 - **Dispatch and stop exclude each other.** One lock covers the intent and the creation of the container.
@@ -179,7 +181,8 @@ them yet.
    for all of them.
 6. **An order to stop that couldn't be written** is still forgotten at a restart. The caller got an error and has
    to repeat it. Until then a run that waits for approval could be accepted.
-7. **Refused requests from other projects:** whether they need a record of their own, which would be a new kind of data.
+7. **A store whose `id` is lost** leaves its containers running until the operator stops them.
+8. **Refused requests from other projects:** whether they need a record of their own, which would be a new kind of data.
 
 ## Closure
 

@@ -59,7 +59,7 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
   - [ ] 1.4 TASK-004 Prove the storage rules with a prototype
     - SQLite and files with synthetic data; kill the process at every step.
     - Files: `scripts/verification/execution-isolation/`, `qualification/restore-cases.md`.
-    - Tests: STORE-01 to STORE-46.
+    - Tests: STORE-01 to STORE-47.
     - Done criteria: [closure of UD-4](decisions/UD-4-persistence.md#closure).
     - Estimate: 4h. Dependencies: none.
     - Design: DES-007, DES-009, DES-010.
@@ -184,7 +184,7 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
   - [ ] 11.1 TASK-017 Implement ordered cancellation, recovery and acceptance commitment
     - Implement state transition table/CP-0–CP-4, current-policy/accounting/effect checks, immutable terminal attempts, and acceptance ordering. Document transient versus permanent failures; no blanket retry or replay of uncertain writes.
     - Files: `EXEC/src/recovery.rs`, `EXEC/tests/recovery.rs`, `EXEC/tests/fixtures/checkpoint-cases.json`.
-    - Tests: STORE-02 to STORE-04, STORE-17, STORE-18, STORE-29 to STORE-33, STORE-41, STORE-42 and STORE-46 again with the Rust code; every permitted/forbidden transition, cancellation-before/after-commit, unknown cleanup/effects, corrupt checkpoint, late old-attempt output, retry budget preservation, duplicate commit readback.
+    - Tests: STORE-02 to STORE-04, STORE-17, STORE-18, STORE-29 to STORE-33, STORE-41, STORE-42, STORE-46 and STORE-47 again with the Rust code; every permitted/forbidden transition, cancellation-before/after-commit, unknown cleanup/effects, corrupt checkpoint, late old-attempt output, retry budget preservation, duplicate commit readback.
     - Done criteria: model/state tests demonstrate safe continuation or terminal blocker at each boundary; final ordering/durability must still pass real integrated fault injection in 12.2.
     - Estimate: 4h. Dependencies: 1.7.
     - Design: DES-010.

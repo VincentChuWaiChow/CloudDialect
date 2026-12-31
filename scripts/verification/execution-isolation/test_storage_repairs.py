@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cases STORE-20 to STORE-49: what the first report on UD-4 didn't cover. Synthetic data only.
+"""Cases STORE-20 to STORE-47: what the first report on UD-4 didn't cover. Synthetic data only.
 
 Run against the first prototype, they show the defects. Its files are in commit 7c358cf.
 """
@@ -869,8 +869,8 @@ class Repairs(unittest.TestCase):
         self.refused("EVIDENCE_IDENTITY_MISMATCH", self.accept, store)
         store.policy = "policy 1"
         events, sound = store.audit(ANN, "r1")
-        self.assertEqual([event["step"] for event in events[-2:]], ["refused", "refused"])
-        for event in events[-2:]:
+        self.assertEqual([event["step"] for event in events[-2:]], ["verified", "refused"])
+        for event in events[-1:]:  # The second one has the same reason.
             self.assertEqual(event["note"], {"step": "accepted", "code": "EVIDENCE_IDENTITY_MISMATCH"})
             self.assertEqual((event["actor"], event["time"], event["run"]["policy"]), ("ann", NOW, "policy 1"))
         self.assertEqual((sound, store.status(ANN, "r1")["state"]), (True, "verifying"))
@@ -1066,6 +1066,106 @@ class Repairs(unittest.TestCase):
 
         store.step(ANN, "r1", "dispatched", ("prepared",), change)
         self.assertEqual(answers, ["SQLITE_BUSY"])
+
+    # STORE-47: found by the code review of the repair
+
+    def test_store_47_clock_jumps_while_a_container_runs(self):
+        store = self.open()
+        self.until("worker", store)
+        self.clock.now += 400 * DAY
+        self.refused("CLOCK_UNCONFIRMED", store.read, ANN, "r1", "input")
+        self.refused("CLOCK_UNCONFIRMED", store.status, ANN, "r1")
+        self.refused("CLOCK_UNCONFIRMED", store.audit, ANN, "r1")
+        self.refused("CLOCK_UNCONFIRMED", store.list, ANN)
+        self.refused("CLOCK_UNCONFIRMED", store.tidy)
+        self.assertEqual(self.containers.running(), [])
+
+    def test_store_47_changed_run_that_cannot_be_ended(self):
+        store, write = self.open(), Store.write
+        self.until("accepted", store)
+        self.until("worker", store, "r2")
+        self.edit("UPDATE run SET used = 1 WHERE run = 'r1'")
+        self.containers.create(store.name(ANN, "gone", "worker"))
+
+        def damaged(statement, values):
+            if statement.startswith("INSERT INTO event"):
+                error = sqlite3.DatabaseError("database disk image is malformed")
+                error.sqlite_errorcode = sqlite3.SQLITE_CORRUPT
+                raise error
+            write(store, statement, values)
+
+        with mock.patch.object(store, "write", damaged):
+            self.refused("RECOVERY_BLOCKED", store.tidy)
+        self.assertEqual(self.containers.running(), [store.status(ANN, "r2")["container"]])
+
+    def test_store_47_two_admissions_never_write_at_once(self):
+        """Otherwise a crash leaves two files of a run that doesn't exist, and nobody deletes them."""
+        store, step, most = self.open(), Store.step, []
+
+        def slow(*arguments, **options):
+            time.sleep(0.1)
+            most.append(len(self.files()))
+            step(store, *arguments, **options)
+
+        def admit():
+            with contextlib.suppress(Refused):
+                store.admit(ANN, "r1", b"x", 1, 1)
+
+        with mock.patch.object(store, "step", slow):
+            threads = [threading.Thread(target=admit) for _ in range(2)]
+            [thread.start() for thread in threads]
+            [thread.join() for thread in threads]
+        self.assertEqual(most, [1, 2])  # The second one finds the file of the admitted run beside its own.
+
+    def test_store_47_time_of_two_threads(self):
+        """The time is read and kept in one go. Otherwise a slow thread sets it back, and sound runs look changed."""
+        store, entered = self.open(), []
+
+        def clock():
+            free = []
+            other = threading.Thread(target=lambda: free.append(store.guard.acquire(blocking=False)))
+            other.start()
+            other.join()
+            entered.append(free)
+            return self.clock.now
+
+        with mock.patch.object(store, "clock", clock):
+            store.now()
+        self.assertEqual(entered, [[False]])
+
+    def test_store_47_store_that_lost_its_name(self):
+        """The core can't know which containers are its own, so it names them all and stops none."""
+        self.until("worker", self.open())
+        self.stores.pop().close()
+        (self.place / "id").write_bytes(b"")
+        with self.assertRaises(Refused) as caught:
+            self.open()
+        self.assertEqual((caught.exception.code, caught.exception.containers), ("RECOVERY_BLOCKED", self.containers.running()))
+        self.assertEqual(len(self.containers.running()), 1)
+
+    def test_store_47_repeated_refusals(self):
+        store = self.open()
+        self.until("verified", store)
+        for _ in range(3):
+            self.refused("EVIDENCE_IDENTITY_MISMATCH", store.accept, ANN, "r1", "0" * 64)
+            self.refused("EVIDENCE_IDENTITY_MISMATCH", store.accept, ANN._replace(name="amy"), "r1", "0" * 64)
+        events = store.audit(ANN, "r1")[0]
+        self.assertEqual([event["actor"] for event in events if event["step"] == "refused"], ["ann", "amy"])
+
+    def test_store_47_directory_that_cannot_be_opened_once(self):
+        store, opened, failed = self.open(), storage.opened, []
+        self.until("accepted", store)
+
+        def fails(name, *arguments, **options):
+            if name == storage.folder(ANN, "r1") and not failed:
+                failed.append(name)
+                raise OSError(24, "Too many open files")
+            return opened(name, *arguments, **options)
+
+        with mock.patch.object(storage, "opened", fails):
+            store.delete(ANN)
+        notes = [event["note"] for event in store.audit(ANN, "r1")[0] if event["step"] == "expired"]
+        self.assertEqual((notes, self.files()), ([{"missing": "unknown"}], []))
 
 
 if __name__ == "__main__":
