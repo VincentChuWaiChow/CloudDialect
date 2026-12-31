@@ -1,6 +1,6 @@
 # Storage cases: TASK-004
 
-Status: **STORE-01 to STORE-47 pass in the prototype. UD-4 is OPEN.** The owner rejected the first report on
+Status: **STORE-01 to STORE-48 pass in the prototype. UD-4 is OPEN.** The owner rejected the first report on
 2026-12-31. The [revised report](#report) waits for the owner. The rules are in
 [UD-4](../decisions/UD-4-persistence.md).
 
@@ -56,6 +56,7 @@ for that there is only SQLite's documentation and the honesty of the disk.
 | STORE-45 | Database of another store, a copied store, a second name for the database, a FIFO as journal | `[RECOVERY_BLOCKED]`, and no container of the original is stopped |
 | STORE-46 | Answers of the runtime that are no list of names; stopping while other work holds the lock; several runs on a full disk; a container that comes back | Not confirmed; every container stops, and the pass tries again |
 | STORE-47 | From the code review: the clock jumps while a container runs; a changed run can't be ended; two admissions of one run at once; `id` is lost; the same refusal again and again; a directory can't be opened once | The container stops and nothing is read; the pass goes on; one file at a time; the containers are named; recorded once; the audit says "unknown" instead of "missing" |
+| STORE-48 | From the review of STORE-47: the pass stopped a container because of the clock or the number of runs, then all is well again; documents for a run that doesn't exist; writing without a clock; `id` with another name | The run ends with `[ACCOUNTING_UNKNOWN]` and its result doesn't count; nothing is written; the containers are named, or it says that nobody knows |
 
 Restoring from a backup isn't tested, because there are no backups. REQ-007.9 and REQ-009.9 stay MISSING.
 
@@ -74,7 +75,7 @@ root, which only STORE-40 needs:
 ```sh
 cd scripts/verification/execution-isolation
 rtk proxy python3 test_storage_prototype.py   # STORE-01 to STORE-19 and STORE-41, about 1 minute
-rtk proxy python3 test_storage_repairs.py     # STORE-20 to STORE-47, about 15 seconds
+rtk proxy python3 test_storage_repairs.py     # STORE-20 to STORE-48, about 15 seconds
 rtk proxy python3 storage_defects.py ../../../.kiro/specs/execution-isolation/qualification/storage-defects.txt
 ```
 
@@ -83,19 +84,19 @@ rtk proxy python3 storage_defects.py ../../../.kiro/specs/execution-isolation/qu
 | | Before the repair | Now |
 |---|---|---|
 | The 40 older tests | 40 pass | 40 pass, [adapted](#changes-to-the-older-tests) |
-| The 64 new tests | 61 fail against the prototype of commit `7c358cf` | 64 pass |
+| The 69 new tests | 66 fail against the prototype of commit `7c358cf` | 69 pass |
 | Killed at each system call | about 1,750 calls, 203 in a commit | about 2,595 calls, 220 in a commit; the recovery after it was killed too, about 2,500 times |
 | Planted defects | [withdrawn](#planted-defects) | 120 of 120 found |
 
 The three new tests that passed before are STORE-30 without storage, STORE-40 and STORE-42. They keep what already
-worked. Some of the 61 fail before only because a function didn't exist yet, such as confirming the time.
+worked. Some of the 66 fail before only because a function didn't exist yet, such as confirming the time.
 To repeat it, put `storage_prototype.py` and `test_storage_prototype.py` of that commit and today's
 `test_storage_repairs.py` into one directory and run the last one there.
 
 ### Findings and repairs
 
 "Before" is what the prototype of commit `7c358cf` did. "R" marks what five independent reviews of the first repair
-found, and "C" what the code review after them found. There, "before" is the version that they read.
+found, "C" what the code review after them found, and "I" what an independent review of the repairs of "C" found. There, "before" is the version that they read.
 
 | Finding | Requirement | Root cause | Repair | Cases |
 |---|---|---|---|---|
@@ -123,6 +124,10 @@ found, and "C" what the code review after them found. There, "before" is the ver
 | C: a store without `id` left its containers running and said nothing | 9.6 | The name was only there | They are named; stopping them is up to the operator | STORE-47 |
 | C: each repeated refusal made the audit longer and all work slower | 9.2 | No limit | Once for each caller and reason until the next step | STORE-47 |
 | C: the audit could call files missing that were there | 7.8 | Any error counted as an empty directory | "Unknown" | STORE-47 |
+| I: after a clock jump the pass stopped a container, and its partial result could still be accepted | 3.9, 10.12 | The pass left no trace of it. The repair of "C" made this possible | Such a run ends, with its whole reservation charged | STORE-48 |
+| I: a wrong number of runs kept all containers running | 9.6 | The pass gave up before it stopped any | It stops them first | STORE-48 |
+| I: a crash while documents of a run that doesn't exist were written left content without a deadline | 7.6 | Files came before the check | The run is checked first, and the clock too | STORE-48 |
+| I: with a damaged `id`, or without an answer from the runtime, nothing was said about containers | 9.6 | Only a missing `id` was covered | Named in every such case; "unknown" isn't "none" | STORE-48 |
 | The `fsync` of a new store wasn't tested | 9.1 | No case for it | Case, also with interruptions | STORE-39 |
 
 ### Changes to the older tests

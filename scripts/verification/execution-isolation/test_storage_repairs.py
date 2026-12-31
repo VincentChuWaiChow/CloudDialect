@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cases STORE-20 to STORE-47: what the first report on UD-4 didn't cover. Synthetic data only.
+"""Cases STORE-20 to STORE-48: what the first report on UD-4 didn't cover. Synthetic data only.
 
 Run against the first prototype, they show the defects. Its files are in commit 7c358cf.
 """
@@ -1166,6 +1166,105 @@ class Repairs(unittest.TestCase):
             store.delete(ANN)
         notes = [event["note"] for event in store.audit(ANN, "r1")[0] if event["step"] == "expired"]
         self.assertEqual((notes, self.files()), ([{"missing": "unknown"}], []))
+
+    # STORE-48: found by an independent review of the repairs of STORE-47
+
+    def stopped_by_the_pass(self, last, code, spoil, restore):
+        """The pass stops a container because it can't trust the clock or the database. Then all is well again."""
+        self.again()
+        store = self.open()
+        self.until("verified", store, "r2")  # First, because it stops all containers.
+        self.until(last, store)
+        self.assertEqual(len(self.containers.running()), 1)
+        spoil()
+        self.refused(code, store.tidy)
+        self.assertEqual(self.containers.running(), [])
+        restore()
+        return store
+
+    def test_store_48_result_of_a_stopped_container(self):
+        def jump(days):
+            self.clock.now += days * DAY
+
+        for last, complete in (
+            ("worker", lambda store: store.worked(ANN, "r1", b"partial", 5)),
+            ("verifier", lambda store: base.steps(store)["verified"]()),
+        ):
+            for code, spoil, restore in (
+                ("CLOCK_UNCONFIRMED", lambda: jump(400), lambda: jump(-400)),
+                ("RECOVERY_BLOCKED", lambda: self.edit("UPDATE store SET runs = runs + 1"),
+                 lambda: self.edit("UPDATE store SET runs = runs - 1")),
+            ):
+                for early in (True, False):  # Before the next good pass, or only the pass itself.
+                    with self.subTest(last=last, code=code, early=early):
+                        store = self.stopped_by_the_pass(last, code, spoil, restore)
+                        if early:
+                            self.refused("ACCOUNTING_UNKNOWN", complete, store)
+                        else:
+                            store.tidy()
+                        status = store.status(ANN, "r1")
+                        self.assertEqual((status["state"], status["reason"], status["container"]),
+                                         ("blocked", "ACCOUNTING_UNKNOWN", None))
+                        self.assertEqual(status["used"], status["reserved"])
+                        store.tidy()
+                        self.accept(store, "r2")  # It had no container, so nothing was lost.
+
+    def test_store_48_finished_before_the_pass(self):
+        """Its container had already gone when the pass stopped the others, so its result is complete."""
+        store = self.open()
+        self.until("worker", store)
+        stop_all(store)
+        self.clock.now += 400 * DAY
+        self.refused("CLOCK_UNCONFIRMED", store.tidy)
+        self.clock.now -= 400 * DAY
+        store.worked(ANN, "r1", b"candidate", 5)
+        self.assertEqual(store.status(ANN, "r1")["state"], "verifying")
+
+    def test_store_48_documents_of_a_run_that_does_not_exist(self):
+        """Nothing is written for it. A crash would leave three files that no pass deletes."""
+        store, step, there = self.open(), Store.step, []
+
+        def watched(*arguments, **options):
+            there.append(len(self.files()))
+            step(store, *arguments, **options)
+
+        with mock.patch.object(store, "step", watched):
+            self.refused("PERMISSION_DENIED", store.worked, ANN, "typo", b"c", 1)
+            self.refused("PERMISSION_DENIED", store.verified, ANN, "typo", b"o", ["pass"], 1, b"e", b"v")
+        self.assertEqual((sum(there), self.files()), (0, []))
+
+    def test_store_48_nothing_is_written_without_a_clock(self):
+        store, clocks, there = self.open(), Store.clocks, []
+        self.until("worker", store)
+        before = len(self.files())
+        self.clock.now += 400 * DAY
+
+        def watched():
+            there.append(len(self.files()))
+            return clocks(store)
+
+        with mock.patch.object(store, "clocks", watched):
+            self.refused("CLOCK_UNCONFIRMED", store.admit, ANN, "r2", b"x", 1, 1)
+            self.refused("CLOCK_UNCONFIRMED", store.worked, ANN, "r1", b"c", 1)
+        self.assertEqual(set(there), {before})
+
+    def test_store_48_store_with_another_name(self):
+        """Its own containers don't have this name. So all are named, and "unknown" is no empty list."""
+        self.until("worker", self.open())
+        self.stores.pop().close()
+        found = (self.place / "id").read_bytes()
+        for content in ((b"1" if found[:1] == b"0" else b"0") + found[1:], b""):
+            with self.subTest(content):
+                (self.place / "id").write_bytes(content)
+                with self.assertRaises(Refused) as caught:
+                    self.open()
+                self.assertEqual((caught.exception.code, getattr(caught.exception, "containers", "nothing")),
+                                 ("RECOVERY_BLOCKED", self.containers.running()))
+                self.assertEqual(len(self.containers.running()), 1)
+        with mock.patch.object(self.containers, "running", side_effect=OSError):
+            with self.assertRaises(Refused) as caught:
+                self.open()
+        self.assertIsNone(getattr(caught.exception, "containers", "nothing"))
 
 
 if __name__ == "__main__":

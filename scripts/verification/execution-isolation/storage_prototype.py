@@ -230,21 +230,21 @@ class Store:
         self.guard = threading.RLock()
         self.writing = set()  # Files of steps that are still going on.
         self.doomed = set()  # Runs to stop whose "stopping" couldn't be written.
+        self.halted = set()  # Containers that a pass stopped, although their runs were active.
         self.unexpected = set()  # What the last pass found in "files" and didn't touch.
-        self.db = self.files = None
+        self.db = self.files = self.handle = None
         try:
             self.handle, self.id = enter(self.place)
-        except Refused as refusal:
-            if refusal.code == "RECOVERY_BLOCKED":  # Without its name the core can't tell which ones are its own.
-                with contextlib.suppress(Refused):
-                    refusal.containers = sorted(name for name in self.running() if name.startswith("clouddialect-"))
-            raise
-        try:
             left = self.left_over()
             self.connect()
             self.recover(left)
-        except BaseException:
+        except BaseException as error:
             self.close()
+            if isinstance(error, Refused) and error.code == "RECOVERY_BLOCKED":
+                # If its name is missing or wrong, the core can't tell which ones are its own.
+                error.containers = None  # Nobody knows.
+                with contextlib.suppress(Refused):
+                    error.containers = sorted(name for name in self.running() if name.startswith("clouddialect-"))
             raise
 
     def close(self):
@@ -280,6 +280,12 @@ class Store:
             if name.startswith(f"clouddialect-{self.id}-") and name not in used:
                 self.halt(name)
         return self.running()
+
+    def halt_all(self):
+        """The clock or the database can't be trusted. The runs lose their containers, so their results are partial."""
+        with contextlib.suppress(Refused):
+            self.halted |= self.running()
+            self.left_over()
 
     def both(self, who, run):
         return {self.name(who, run, role) for role in ("worker", "verifier")}
@@ -445,6 +451,8 @@ class Store:
                     raise Refused("state")
                 if key in self.doomed and not ending:
                     raise Refused("AUDIT_UNAVAILABLE")
+                if row["container"] in self.halted and not ending:
+                    raise Refused("ACCOUNTING_UNKNOWN")
                 if name in ("dispatched", "worked", "verified", "accepted") and now >= self.approval_until(row):
                     raise Refused("expired")
                 used = row["used"] if row["events"] else 0
@@ -523,6 +531,10 @@ class Store:
 
     @contextlib.contextmanager
     def written(self, who, run, contents):
+        self.now()
+        # Nobody would delete the files that a crash leaves for a run that doesn't exist.
+        if "input" not in contents and not self.row(who, run):
+            raise Refused("PERMISSION_DENIED")
         with contextlib.ExitStack() as stack:
             yield [stack.enter_context(self.file(who, run, kind, content)) for kind, content in contents.items()]
 
@@ -834,11 +846,10 @@ class Store:
         with self.guard:
             try:
                 self.now()
+                self.count()
             except Refused:
-                with contextlib.suppress(Refused):
-                    self.left_over()  # Nobody can say how long they have been running.
+                self.halt_all()
                 raise
-            self.count()
             self.unexpected.clear()
             problem = None
             try:
@@ -862,14 +873,18 @@ class Store:
                     self.unexpected.add(directory)
             if problem:
                 raise problem
+            self.halted.clear()  # All of their runs have ended.
 
     def keep_periods(self, who, run):
         self.find_change(who, run)
         row = self.row(who, run)
         if row["ended"] is None:
             if self.actual < self.approval_until(row):
-                return
-            self.stop(who, run, "APPROVAL_EXPIRED")
+                if row["container"] not in self.halted:
+                    return
+                self.stop(who, run, "ACCOUNTING_UNKNOWN")
+            else:
+                self.stop(who, run, "APPROVAL_EXPIRED")
             row = self.row(who, run)
         until = self.content_until(row, self.sound(who, run, row))
         if row["content"] == "expired" or row["content"] == "kept" and self.actual >= until:

@@ -8,8 +8,9 @@ One coordinator process owns one SQLite database and one directory of files, on 
 It locks the store's directory as long as it lives; a second coordinator doesn't start. Only its user may open
 the directory (mode 0700). The operator creates the store once; the core never creates a database by itself.
 The file `id`, written last, names the store and the inode of its directory. The database holds the same name.
-If one of them doesn't fit, the core doesn't start: a copy of a store isn't that store. Without its name the core
-can't know which containers are its own. Then it stops none and names all that start with `clouddialect-`.
+If one of them doesn't fit, the core doesn't start: a copy of a store isn't that store. With a missing or wrong name
+the core can't know which containers are its own. So whenever it doesn't start because of `[RECOVERY_BLOCKED]`, it names
+all that still run and start with `clouddialect-`, or says that the runtime didn't answer.
 
 ## What is stored, and for how long
 
@@ -52,8 +53,9 @@ read with special tools.
 
 **Clock.** Dates decide what is deleted, so a wrong clock must not decide alone. While the core runs, its clock
 may differ by at most **1 hour** from the time that has really passed. At a start it may be at most 1 hour
-behind the last recorded step or pass, or **7 days** ahead of it. Otherwise it is `[CLOCK_UNCONFIRMED]`: containers
-are stopped, and nothing is read, written or deleted until the operator confirms the time. The time for
+behind the last recorded step or pass, or **7 days** ahead of it. Otherwise it is `[CLOCK_UNCONFIRMED]`:
+nothing is read, written or deleted until the clock is within the limit again, or until the operator confirms the time
+at a start. The next daily pass or start stops all containers of the store, so they may go on for up to a day. The time for
 dates and refusals never goes back. A file is deleted only when the clock itself has reached the deadline too.
 A run with a date in the future counts as changed.
 
@@ -90,7 +92,7 @@ simply repeats the write.
   A report that is no such number ends the run with `[ACCOUNTING_UNKNOWN]` and charges the whole reservation; so
   does a cleanup that isn't confirmed. A later report can't replace it.
 - **Refusals** of dispatch, CP-2, CP-3 and CP-4 for a wrong identity, budget, cleanup or deadline are audit events
-  with their reason, once for each caller and reason until the next step. Otherwise repeating an order could fill
+  with their code, once for each caller, step and code until the next step. A second cause with the same code isn't seen. Otherwise repeating an order could fill
   the disk. An order that only came too late isn't recorded.
 - **Waiting for approval** is the state `verifying` with recorded results. `committing` is never stored,
   because CP-4 is one transaction.
@@ -99,7 +101,9 @@ simply repeats the write.
 - **Stopping doesn't need the database.** Container names follow from tenant, project, run and role, and
   start with `clouddialect-` and the name of the store. An order to stop always stops both containers of the run,
   whatever its row says. It does so at once, before it waits for other work, and again after `stopping`. The daily
-  pass stops containers of this store that no active run uses. So a damaged or changed database never keeps a container alive.
+  pass stops containers of this store that no active run uses. So a damaged or changed database never keeps a container alive for longer than a day.
+- **If the pass can't trust the clock or the number of runs,** it stops all containers of the store. What they did so
+  far is partial. So their runs can't go on and end with `[ACCOUNTING_UNKNOWN]` at the next pass that works.
 - **If `stopping` can't be written,** the container is stopped anyway, the caller gets an error, and the
   core refuses every further step of this run except stopping it. After a
   restart it no longer knows that, so the caller has to repeat the order.
@@ -119,7 +123,7 @@ simply repeats the write.
   and the clock, end runs as described above, finish begun deletions. Files without a row are deleted at the
   start and by the daily pass, unless a step that is still going on writes them. Two exceptions: a changed run
   keeps all its files until its period has ended, and a directory without a run is reported instead
-  if it holds more than one file, because a crash leaves only one.
+  if it holds more than one file, because a crash leaves only one: for a run that doesn't exist only the input is written.
 - **New store:** database, then its directory, then `id`, then both directories again, each with `fsync`. A store
   without `id` never starts.
 
@@ -180,8 +184,9 @@ them yet.
 5. **CP-3** stores the evidence and the verification document together with the observations, so that the approval is
    for all of them.
 6. **An order to stop that couldn't be written** is still forgotten at a restart. The caller got an error and has
-   to repeat it. Until then a run that waits for approval could be accepted.
-7. **A store whose `id` is lost** leaves its containers running until the operator stops them.
+   to repeat it. Until then a run that waits for approval could be accepted. The reason can be a full disk or a clock
+   that isn't confirmed.
+7. **A store whose `id` is lost or damaged** leaves its containers running until the operator stops them.
 8. **Refused requests from other projects:** whether they need a record of their own, which would be a new kind of data.
 
 ## Closure
