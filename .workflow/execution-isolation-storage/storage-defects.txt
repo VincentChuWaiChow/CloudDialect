@@ -93,7 +93,7 @@ found | container that starts during a stop | test_store_03_interrupted
 found | deletion of a project ends at the first error | test_store_46_every_container_stops_without_storage
 found | pass doesn't stop left-over containers | test_store_46_unconfirmed_cleanup_is_charged_and_tried_again
 found | uncertain cleanup isn't charged | test_store_46_unconfirmed_cleanup_is_charged_and_tried_again
-found | wrong report can be replaced | test_store_33_use_that_is_no_amount
+found | wrong report can be replaced | test_store_48_result_of_a_stopped_container
 found | containers go on when the clock jumps | test_store_47_clock_jumps_while_a_container_runs
 found | containers go on when a run is missing | test_store_35_whole_run_removed_or_added
 found | containers go on when the runs can't be read | test_store_49_runs_that_cannot_be_read
@@ -110,9 +110,15 @@ found | changed row names the container to stop | test_store_49_changed_name_wit
 found | new container counts as stopped | test_store_49_container_that_starts_after_a_bad_pass
 found | row isn't read after the dispatch as part of it | test_store_49_row_that_cannot_be_read_after_the_dispatch
 found | list doesn't note a change | test_store_51_change_found_by_the_list
-found | wrong use is noticed after everything else | test_store_33_use_that_is_no_amount
+found | wrong use isn't looked at first | test_store_33_use_that_is_no_amount
+found | wrong use is forgotten if it can't be written | test_store_33_use_that_is_no_amount
+found | late report dooms a run without a container | test_store_52_wrong_use_in_the_wrong_step
+found | wrong use in the wrong step ends the run | test_store_52_wrong_use_in_the_wrong_step
+found | number that the tables don't allow isn't damage | test_store_52_largest_number_of_an_event
+found | number of an event can be any | test_store_52_largest_number_of_an_event
+found | too large a number isn't refused | test_store_52_number_that_cannot_grow
+found | closed store writes | test_store_52_closed_store_writes_nothing
 found | wrong use of a late report ends a finished run | test_store_51_wrong_use_after_the_result
-found | wrong use is noticed after the files | test_store_51_wrong_use_and_something_else_wrong
 found | audit doesn't note a change | test_store_51_change_found_by_the_audit
 found | closed store stops containers | test_store_51_closed_store_stops_nothing
 found | run that can't be read ends the sweep | test_store_51_run_that_cannot_be_read_during_the_sweep
@@ -145,4 +151,4 @@ found | one sync less in each commit | test_store_01_all_steps
 found | unclear commit is always an error | test_commit_that_reports_an_error_but_happened
 found | dispatch without the lock | test_store_04_cancelled_while_the_container_is_created
 
-146 defects, 146 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.
+152 defects, 152 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.
