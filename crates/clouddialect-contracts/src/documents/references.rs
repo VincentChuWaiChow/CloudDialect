@@ -54,6 +54,7 @@ pub struct StoredDocument {
 /// Contract references require `Some(exact_version)`. `None` is reserved for
 /// globally unique evidence IDs and must resolve to exactly one version or error.
 /// `Ok(None)` means missing; `Err` means a safe resolution failure, not absence.
+/// One validation call asks each question at most once and uses the answer throughout (Req 8.7).
 /// Implementors must not search other projects or fall back to ambient catalogs.
 /// Callers must still validate returned identity, version, type, bytes and hash.
 /// These obligations are not enforced or authenticated by implementing the trait.

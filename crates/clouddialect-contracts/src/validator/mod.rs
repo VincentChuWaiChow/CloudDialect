@@ -3,12 +3,14 @@
 
 mod artifact_hash;
 mod behavioral;
-pub(crate) mod document_resolution;
+mod document_resolution;
 mod extensions;
 mod fidelity;
 mod fragment_references;
+pub(crate) mod lookups;
 mod mandatory_extensions;
 mod semantic;
+pub(crate) mod shortened;
 mod structural;
 mod verification_semantics;
 mod version;
@@ -16,6 +18,7 @@ mod version;
 pub use artifact_hash::verify_artifact_hash;
 pub use behavioral::check_evidence_completeness;
 pub use fidelity::check_fidelity_mapping;
+pub(crate) use fidelity::{at_binding, check_fidelity};
 pub use structural::Validator;
 
 /// Independently invocable structural and semantic, non-accepting phases.

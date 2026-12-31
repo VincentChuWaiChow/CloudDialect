@@ -2,6 +2,8 @@
 mod documents;
 #[path = "../src/validator/mandatory_extensions.rs"]
 mod mandatory_extensions;
+#[path = "../src/validator/shortened.rs"]
+mod shortened;
 
 use clouddialect_contracts::{CatalogSnapshot, StructuralOutcome, Validator};
 pub use clouddialect_contracts::{ErrorCategory, ValidatorError};

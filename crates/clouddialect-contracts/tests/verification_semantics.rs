@@ -3,6 +3,8 @@ use serde_json::{Value, json};
 
 #[path = "support/documents.rs"]
 mod documents;
+#[path = "../src/validator/shortened.rs"]
+mod shortened;
 #[path = "../src/validator/verification_semantics.rs"]
 mod verification_semantics;
 

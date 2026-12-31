@@ -112,7 +112,7 @@ fn observed_and_inferred_support_can_be_evidence_complete_but_never_verification
         let result = check(&contract(), &store);
         assert_eq!(result.outcome, BehavioralOutcome::EvidenceComplete);
         assert!(result.blocking_gaps.is_empty());
-        assert_eq!(store.calls.get(), 2);
+        assert_eq!(store.calls.get(), 1);
     }
 }
 

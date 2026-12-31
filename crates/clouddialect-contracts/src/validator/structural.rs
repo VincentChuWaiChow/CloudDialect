@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     fragment_references::unresolvable_references,
+    shortened::{shortened, shortened_field},
     version::{VersionCheckResult, check_version_compatibility},
 };
 use crate::{
@@ -88,7 +89,10 @@ impl Validator {
                     result,
                     ErrorCategory::UnsupportedMajorVersion,
                     "format_version",
-                    &format!("unsupported-major-version {declared:?}; see {COMPATIBILITY}"),
+                    &format!(
+                        "unsupported-major-version {:?}; see {COMPATIBILITY}",
+                        shortened(&declared)
+                    ),
                 );
             }
             VersionCheckResult::UnsupportedVersion => {
@@ -96,7 +100,10 @@ impl Validator {
                     result,
                     ErrorCategory::UnsupportedVersion,
                     "format_version",
-                    &format!("unsupported-version {declared:?}; see {COMPATIBILITY}"),
+                    &format!(
+                        "unsupported-version {:?}; see {COMPATIBILITY}",
+                        shortened(&declared)
+                    ),
                 );
             }
         };
@@ -329,8 +336,8 @@ fn fail(
 ) -> StructuralResult {
     result.outcome = StructuralOutcome::Fail;
     result.errors.push(ValidatorError {
-        document_id: result.document_id.clone(),
-        format_version: result.format_version.clone(),
+        document_id: shortened_field(result.document_id.as_deref()),
+        format_version: shortened_field(result.format_version.as_deref()),
         category,
         field_path: Some(path.to_owned()),
         description: description.to_owned(),
@@ -401,8 +408,8 @@ fn collect_errors(error: &ValidationError<'_, '_>, result: &mut StructuralResult
     let path = instance_path(String::new(), &error.instance_location.tokens);
     let mut push = |path: String, description: &str| {
         result.errors.push(ValidatorError {
-            document_id: result.document_id.clone(),
-            format_version: result.format_version.clone(),
+            document_id: shortened_field(result.document_id.as_deref()),
+            format_version: shortened_field(result.format_version.as_deref()),
             category: ErrorCategory::Structural,
             field_path: Some(if path.is_empty() {
                 "$".to_owned()

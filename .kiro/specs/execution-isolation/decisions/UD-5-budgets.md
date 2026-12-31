@@ -29,7 +29,7 @@ refuses to run anything until measured limits are approved (REQ-003.1).
   source that 256 host tasks are roughly 80 busy guest processes. LIM-04 measures it.
 - **A run is the worker plus the verifier.** Both draw on the same CPU time, wall clock and output.
   All limits sit on the run's cgroup, and its counters survive the containers.
-- **Validating counts too.** Spec 1's validator can need gigabytes for a small hostile document
+- **Validating counts too.** Spec 1's validator can need a gigabyte for a small hostile document
   ([known limits](../../../../docs/compatibility-policy.md#documents-from-outside)). So the core never
   runs it on documents from outside in its own process, but in a child process below the run's cgroup. The
   child gets a systemd scope of its own there, because a slice holds no processes, and enters it before

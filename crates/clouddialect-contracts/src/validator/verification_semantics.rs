@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use boon::{Compiler, Schemas};
 use serde_json::{Value, json};
 
+use super::shortened::shortened_field;
 use crate::{ErrorCategory, ValidatorError, VerificationResult};
 
 /// The consumer first validates the same bytes against its active schema.
@@ -13,8 +14,8 @@ pub(super) fn check_verification(document: &VerificationResult) -> Vec<Validator
     let mut errors = Vec::new();
     let mut report = |path: String, description: &str| {
         errors.push(ValidatorError {
-            document_id: Some(document.id.clone()),
-            format_version: Some(document.format_version.clone()),
+            document_id: shortened_field(Some(&document.id)),
+            format_version: shortened_field(Some(&document.format_version)),
             category: ErrorCategory::Semantic,
             field_path: Some(path),
             description: description.to_owned(),

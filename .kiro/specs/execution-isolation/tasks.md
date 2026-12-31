@@ -18,9 +18,9 @@ Earlier preparation, its counts and the Firecracker plan are history: see the [v
 | Order | Step | Task | Needs first | Blocked by |
 |---|---|---|---|---|
 | 1, done | Prototypes of the [protocol](qualification/ipc-cases.md#report) and the [storage rules](qualification/restore-cases.md#report) | 1.2, 1.4 | Nothing | Nobody |
-| 2, written | The [first test](qualification/isolation-plan.md#order) and its manual workflow; not run | 1.1 | Nothing | Nobody |
-| **3, next** | One harmless run: ISO-00 and LIM-00 | 1.1 | Step 2 merged | Owner approves the run |
-| 4 | Write and run all other cases and measurements | 1.1, 1.2, 1.3, 1.5 | Step 3 passed | Owner approves the run and the CPU time |
+| 2, done | The [first test](qualification/isolation-plan.md#order) and its manual workflow | 1.1 | Nothing | Nobody |
+| 3, done | One harmless run: ISO-00 and LIM-00 [passed](qualification/isolation-plan.md#runs) | 1.1 | Step 2 merged | Owner approves the run |
+| **4, next** | All other cases and measurements are [written](qualification/isolation-plan.md#order); run them | 1.1, 1.2, 1.3, 1.5 | Step 3 passed | Owner approves the run and the CPU time |
 | 5 | Close BG-01 | 1.6 | Step 4, and the open points in [BG-01](decisions/BG-01-upstream.md#needed-to-close) | Owner decides and signs |
 | 6 | Accept the reports and set real limits | 1.1 to 1.6 | Steps 1, 4, 5 | Owner |
 | 7 | Build the engine | 1.7 to 11.1 | Step 6 | Owner authorizes implementation |
@@ -155,7 +155,11 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
     - Files: `EXEC/src/project.rs`, `EXEC/tests/project.rs`, `EXEC/tests/fixtures/project-cases.json`.
     - Tests: STORE-08 to STORE-14, STORE-19 to STORE-28, STORE-37 to STORE-40 and STORE-45 again with the Rust code; the only shared content is what the operator admitted; no cache exists.
     - Done criteria: access across tenants and across projects of one tenant fails; no path deletes cloud resources; a missing retention rule blocks the launch.
-    - Estimate: 4h. Dependencies: 1.7.
+    - Fixture 3.2.46 of Spec 1, `integration/scoped-store/same-tenant-cross-project-denial`, moved here from BG-01 ([owner decision 1](../../../.workflow/ultracode/bg01-closure-2026-12-31/decisions.md)). It isn't optional. It uses Spec 1's `DocumentStore` on this storage, never a synthetic or temporary one, and shows that:
+      - another tenant gets nothing, and neither does another project of the same tenant;
+      - the authorized project gets its document;
+      - a missing, ambiguous or unauthorized reference is an error and never falls back to another document.
+    - Estimate: 4h without that fixture. Dependencies: 1.7.
     - Design: DES-007.
     - _Requirements: REQ-001, REQ-006, REQ-007, REQ-010_
 
