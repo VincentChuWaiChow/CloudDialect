@@ -180,6 +180,8 @@ them yet.
 
 1. **Clock:** 1 hour while running and at a start, 7 days ahead at a start. After a week off the operator has to
    confirm the time. A wrong clock within these limits can still delete up to 7 days early at each start.
+   A clock that is off by more than 1 hour ends all runs whose containers are working, with their whole reservation
+   charged.
 2. **Changed runs** count their periods from the day the change was found. The alternative is to delete them by a date
    that nobody can trust.
 3. **A run that is missing or too many** blocks the whole store, like any other damage. No repair exists.
