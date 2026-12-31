@@ -283,9 +283,18 @@ class Store:
 
     def halt_all(self):
         """The clock or the database can't be trusted. The runs lose their containers, so their results are partial."""
-        with contextlib.suppress(Refused):
-            self.halted |= self.running()
-            self.left_over()
+        try:
+            found = {name for name in self.running() if name.startswith(f"clouddialect-{self.id}-")}
+        except Refused:
+            found = set()
+            with contextlib.suppress(Refused):
+                found = {row["container"] for _, _, row in self.everything() if row["container"] and not row["ended"]}
+        self.halt_active(found)
+
+    def halt_active(self, found):
+        self.halted |= found
+        for name in found:
+            self.halt(name)
 
     def both(self, who, run):
         return {self.name(who, run, role) for role in ("worker", "verifier")}
@@ -449,9 +458,11 @@ class Store:
                 # is noted again, because the old date means nothing either.
                 if row["state"] not in expects and not (broken and (row["ended"] is None or name == "ended")):
                     raise Refused("state")
+                if name == "admitted":  # An order to stop a run that didn't exist means nothing.
+                    self.doomed.discard(key)
                 if key in self.doomed and not ending:
                     raise Refused("AUDIT_UNAVAILABLE")
-                if row["container"] in self.halted and not ending:
+                if row["container"] in self.halted and not ending and name != "refused":
                     raise Refused("ACCOUNTING_UNKNOWN")
                 if name in ("dispatched", "worked", "verified", "accepted") and now >= self.approval_until(row):
                     raise Refused("expired")
@@ -532,9 +543,13 @@ class Store:
     @contextlib.contextmanager
     def written(self, who, run, contents):
         self.now()
-        # Nobody would delete the files that a crash leaves for a run that doesn't exist.
-        if "input" not in contents and not self.row(who, run):
-            raise Refused("PERMISSION_DENIED")
+        # Nobody would delete the files that a crash leaves for a run that doesn't exist, or soon won't.
+        if "input" not in contents:
+            row = self.row(who, run)
+            if row is None:
+                raise Refused("PERMISSION_DENIED")
+            if row["ended"] is not None:
+                raise Refused("state")
         with contextlib.ExitStack() as stack:
             yield [stack.enter_context(self.file(who, run, kind, content)) for kind, content in contents.items()]
 
@@ -717,10 +732,11 @@ class Store:
 
     def end(self, who, run, reason, spent=None, clean=True):
         def change(row):
+            known = amount(spent) and row["container"] not in self.halted
             if amount(spent):
                 row["used"] += spent
             # Unknown use, also that of a container that may still run, is the whole reservation.
-            if not clean or not amount(spent) and (row["container"] or spent is not None):
+            if not clean or not known and (row["container"] or spent is not None):
                 row["used"] = max(row["used"], row["reserved"])
             row.update(state=REASONS[reason], reason=reason, container=None if clean else row["container"])
 
@@ -847,6 +863,7 @@ class Store:
             try:
                 self.now()
                 self.count()
+                runs = self.everything()
             except Refused:
                 self.halt_all()
                 raise
@@ -857,12 +874,17 @@ class Store:
                     self.write("UPDATE store SET seen = max(seen, ?)", (self.seen,))
             except Refused as refusal:
                 problem = refusal
-            for who, run, _ in self.everything():
+            for who, run, _ in runs:
                 try:
                     self.keep_periods(who, run)
                 except Refused as refusal:  # The other runs still get their turn.
                     problem = problem or refusal
-            runs = self.everything()
+                    self.halt_active(self.both(who, run))  # Nobody can say whether it may go on.
+            try:
+                runs = self.everything()
+            except Refused:
+                self.halt_all()
+                raise
             with contextlib.suppress(Refused):  # Also those that couldn't be stopped when their run ended.
                 self.left_over({row["container"] for _, _, row in runs if row["ended"] is None})
             owners = {folder(who, run): (who, run) for who, run, _ in runs}

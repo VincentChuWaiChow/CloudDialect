@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cases STORE-20 to STORE-48: what the first report on UD-4 didn't cover. Synthetic data only.
+"""Cases STORE-20 to STORE-49: what the first report on UD-4 didn't cover. Synthetic data only.
 
 Run against the first prototype, they show the defects. Its files are in commit 7c358cf.
 """
@@ -1265,6 +1265,118 @@ class Repairs(unittest.TestCase):
             with self.assertRaises(Refused) as caught:
                 self.open()
         self.assertIsNone(getattr(caught.exception, "containers", "nothing"))
+
+    # STORE-49: found by the review of the repairs of STORE-48
+
+    def test_store_49_runs_that_cannot_be_read(self):
+        store = self.open()
+        for number in range(30):
+            self.until("worker", store, f"r{number}")
+        size = store.query("PRAGMA page_size")[0]["page_size"]
+        root = store.query("SELECT rootpage FROM sqlite_master WHERE name = 'run'")[0]["rootpage"]
+        with open(self.place / "db", "r+b") as file:
+            file.seek((root - 1) * size)
+            file.write(b"\xff" * 200)
+        store.query("PRAGMA shrink_memory")  # So that it reads the page again.
+        self.refused("RECOVERY_BLOCKED", store.tidy)
+        self.assertEqual(self.containers.running(), [])
+
+    def test_store_49_runs_that_cannot_be_read_after_the_periods(self):
+        store, everything, asked = self.open(), Store.everything, []
+        self.until("worker", store)
+
+        def once():
+            asked.append(1)
+            if len(asked) > 1:
+                raise Refused("RECOVERY_BLOCKED")
+            return everything(store)
+
+        with mock.patch.object(store, "everything", once):
+            self.refused("RECOVERY_BLOCKED", store.tidy)
+        self.assertEqual(self.containers.running(), [])
+
+    def test_store_49_one_run_that_cannot_be_read(self):
+        store, rows = self.open(), Store.rows
+        self.until("worker", store)
+        self.until("worker", store, "r2")
+
+        def damaged(table, who, run, order="1"):
+            if (table, run) == ("event", "r1"):
+                raise Refused("RECOVERY_BLOCKED")
+            return rows(store, table, who, run, order)
+
+        with mock.patch.object(store, "rows", damaged):
+            self.refused("RECOVERY_BLOCKED", store.tidy)
+        self.assertEqual(self.containers.running(), [store.status(ANN, "r2")["container"]])
+        store.tidy()
+        self.assertEqual([store.status(ANN, run)["reason"] for run in ("r1", "r2")], ["ACCOUNTING_UNKNOWN", None])
+
+    def test_store_49_documents_of_a_run_that_has_ended(self):
+        """Its row may be deleted while they are being written. Then nobody would delete them."""
+        store, file, asked = self.open(), Store.file, []
+        self.until("accepted", store)
+
+        def watched(*arguments):
+            asked.append(arguments[2])
+            return file(store, *arguments)
+
+        with mock.patch.object(store, "file", watched):
+            self.refused("state", store.worked, ANN, "r1", b"c", 1)
+            self.refused("state", store.verified, ANN, "r1", b"o", ["pass"], 1, b"e", b"v")
+        self.assertEqual(asked, [])
+
+    def test_store_49_stop_of_a_run_that_does_not_exist(self):
+        store = self.open()
+        self.clock.now += 400 * DAY
+        self.refused("CLOCK_UNCONFIRMED", store.stop, ANN, "r1", "CANCELLED")
+        self.clock.now -= 400 * DAY
+        self.until("worker", store)
+        self.assertEqual(store.status(ANN, "r1")["state"], "running")
+
+    def test_store_49_user_stops_a_stopped_container(self):
+        store = self.open()
+        self.until("worker", store)
+        self.clock.now += 400 * DAY
+        self.refused("CLOCK_UNCONFIRMED", store.tidy)
+        self.clock.now -= 400 * DAY
+        store.stop(ANN, "r1", "CANCELLED", spent=0)
+        status = store.status(ANN, "r1")
+        self.assertEqual((status["state"], status["used"]), ("cancelled", status["reserved"]))
+
+    def test_store_49_refused_result_is_recorded(self):
+        store = self.open()
+        self.until("worker", store)
+        self.clock.now += 400 * DAY
+        self.refused("CLOCK_UNCONFIRMED", store.tidy)
+        self.clock.now -= 400 * DAY
+        self.refused("ACCOUNTING_UNKNOWN", store.worked, ANN, "r1", b"partial", 5)
+        self.assertEqual([event["note"]["code"] for event in store.audit(ANN, "r1")[0] if event["step"] == "refused"],
+                         ["ACCOUNTING_UNKNOWN"])
+
+    def test_store_49_pass_without_a_list_of_containers(self):
+        """It stops the containers that the database names, and their results don't count."""
+        store = self.open()
+        self.until("worker", store)
+        self.clock.now += 400 * DAY
+        with mock.patch.object(self.containers, "running", side_effect=OSError):
+            self.refused("CLOCK_UNCONFIRMED", store.tidy)
+        self.assertEqual(self.containers.running(), [])
+        self.clock.now -= 400 * DAY
+        self.refused("ACCOUNTING_UNKNOWN", store.worked, ANN, "r1", b"partial", 5)
+
+    def test_store_49_lists_that_differ(self):
+        """What is stopped and what counts as stopped come from the same list."""
+        store, running, asked = self.open(), self.containers.running, []
+        self.until("worker", store)
+
+        def late():
+            asked.append(1)
+            return [] if len(asked) == 1 else running()
+
+        self.clock.now += 400 * DAY
+        with mock.patch.object(self.containers, "running", late):
+            self.refused("CLOCK_UNCONFIRMED", store.tidy)
+        self.assertEqual(set(running()), {store.name(ANN, "r1", "worker")} - store.halted)
 
 
 if __name__ == "__main__":

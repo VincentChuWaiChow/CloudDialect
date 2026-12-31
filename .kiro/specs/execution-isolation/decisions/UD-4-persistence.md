@@ -102,8 +102,10 @@ simply repeats the write.
   start with `clouddialect-` and the name of the store. An order to stop always stops both containers of the run,
   whatever its row says. It does so at once, before it waits for other work, and again after `stopping`. The daily
   pass stops containers of this store that no active run uses. So a damaged or changed database never keeps a container alive for longer than a day.
-- **If the pass can't trust the clock or the number of runs,** it stops all containers of the store. What they did so
-  far is partial. So their runs can't go on and end with `[ACCOUNTING_UNKNOWN]` at the next pass that works.
+- **If the pass can't trust the clock or can't read the runs,** it stops all containers of the store, and if it can't
+  check one run, those of that run. Without a list from the runtime it stops those that the database names. What they
+  did so far is partial. So their runs can't go on and end with `[ACCOUNTING_UNKNOWN]` and the whole reservation at the
+  next pass that works. That is also so if another program locks the database for longer than SQLite waits.
 - **If `stopping` can't be written,** the container is stopped anyway, the caller gets an error, and the
   core refuses every further step of this run except stopping it. After a
   restart it no longer knows that, so the caller has to repeat the order.
@@ -123,7 +125,7 @@ simply repeats the write.
   and the clock, end runs as described above, finish begun deletions. Files without a row are deleted at the
   start and by the daily pass, unless a step that is still going on writes them. Two exceptions: a changed run
   keeps all its files until its period has ended, and a directory without a run is reported instead
-  if it holds more than one file, because a crash leaves only one: for a run that doesn't exist only the input is written.
+  if it holds more than one file, because a crash leaves only one: documents are written only for a run that exists and hasn't ended.
 - **New store:** database, then its directory, then `id`, then both directories again, each with `fsync`. A store
   without `id` never starts.
 
