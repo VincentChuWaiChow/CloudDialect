@@ -66,6 +66,21 @@ fn invalid_local_manifest_never_queries_store() {
 }
 
 #[test]
+fn a_repeated_operation_id_fails_before_the_store_is_asked() {
+    let v = ManifestValidator::new(CatalogSnapshot::embedded().unwrap());
+    let store = Missing(Cell::new(0));
+    let data = input().replace("\"delete_object\"", "\"upload_object\"");
+    let result = v.validate_manifest_semantic(data.as_bytes(), &store);
+    assert_eq!(result.outcome, SemanticOutcome::Fail);
+    assert_eq!(result.errors.len(), 1);
+    assert_eq!(
+        result.errors[0].field_path.as_deref(),
+        Some("operations[1].id")
+    );
+    assert_eq!(store.0.get(), 0);
+}
+
+#[test]
 fn unsupported_without_contracts_is_semantic_pass_not_authority() {
     let v = ManifestValidator::new(CatalogSnapshot::embedded().unwrap());
     let store = Missing(Cell::new(0));

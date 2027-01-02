@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove that the tests behind Spec 1 tasks 2-12 and 15, two rules for manifests and the rules on what
+"""Prove that the tests behind Spec 1 tasks 2-12 and 15, three rules for manifests and the rules on what
 validation may cost (tasks 10, 13, 14 and 17) can fail.
 
 Each case plants one defect against one acceptance criterion in a disposable
@@ -690,6 +690,17 @@ MUST_CATCH = {
         (16, "128 levels are not too many", MANIFEST_VALIDATOR, swap("depth == 129", "depth == 128")),
         (16, "arrays count as levels", MANIFEST_VALIDATOR, swap("DeValue::Array(array) => array.into_iter().collect(),\n", "")),
         (16, "the offset is that of the first deep value", MANIFEST_VALIDATOR, swap("value.span().start).min()", "value.span().start).max()")),
+    ],
+    ("manifest_validation", "every_repeated_operation_id_is_reported_where_it_stands"): [
+        (16, "a repeated operation id fails", MANIFEST_VALIDATOR, swap("if !operation_ids.insert(&operation.id) {", "if !operation_ids.insert(&operation.id) && false {")),
+        (16, "equal entries repeat an id too", MANIFEST_VALIDATOR, swap(
+            "if !operation_ids.insert(&operation.id) {",
+            "if !operation_ids.insert(&operation.id) && !manifest.operations[..index].contains(operation) {")),
+        (16, "operation ids differ in case", MANIFEST_VALIDATOR, swap("operation_ids.insert(&operation.id)", "operation_ids.insert(operation.id.to_lowercase())")),
+        (16, "the repetition is reported where it stands", MANIFEST_VALIDATOR, swap('"operations[{index}].id"', '"operations[{}].id", index - 1')),
+    ],
+    ("manifest_semantic", "a_repeated_operation_id_fails_before_the_store_is_asked"): [
+        (16, "a repeated operation id fails locally", MANIFEST_VALIDATOR, swap("if local.outcome == ManifestOutcome::Fail {", "if false {")),
     ],
     ("validation_cost", "an_error_holds_a_short_identifier_and_the_result_the_whole_one"): [
         (10, "long identifiers are shortened", SHORTENED, swap("if value.len() <= LONGEST {", "if true {")),
