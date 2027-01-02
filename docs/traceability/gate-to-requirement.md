@@ -97,16 +97,19 @@ native isolation. The
 [current run report](../../.workflow/ultracode/execution-isolation-implementation/final-report.md)
 tracks later work without retroactively changing that snapshot's scope.
 
-Two qualification cases remain gated. Observed network-disabled validation (the
-unadmitted half of batch 3.2.41) and real same-tenant cross-project backend
-denial (3.2.46) are absent. Trusted snapshot environment setup (3.2.47) was
+Two qualification cases are absent from the corpus: observed network-disabled
+validation (the unadmitted half of batch 3.2.41) and real same-tenant cross-project
+backend denial (3.2.46). Trusted snapshot environment setup (3.2.47) was
 admitted on 2026-12-25 for structural validation, without a claim of native
 isolation. No mock, declaration, schema fixture or documentation row substitutes
 for an actual approved native or backend setup and its observed result.
 
 On 2026-12-31 the owner [decided](../../.workflow/ultracode/bg01-closure-2026-12-31/decisions.md)
 where both are shown: 3.2.41 in the gVisor experiment, before BG-01 closes, and 3.2.46
-in Spec 2's TASK-014, with the real project store. Neither has run.
+in Spec 2's TASK-014, with the real project store. 3.2.41
+[passed](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53241722633) on
+2027-01-02, outside this corpus and beside gVisor, so it shows nothing about gVisor's
+isolation; 3.2.46 has not run.
 
 **BG-01 remains open.** Spec 2 UD-1–UD-5 and its runtime qualification remain
 open. The

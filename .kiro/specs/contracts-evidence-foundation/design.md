@@ -259,7 +259,7 @@ format_version = "1.0.0"
 
 1. `[pack].id` must match the dot-separated reverse-domain-name grammar. Traceability: Requirement 5.1.
 2. `[pack].version`, `[compatibility].catalog_min`, `[compatibility].catalog_max` must be SemVer 2.0.0. Traceability: Requirement 5.1, 5.4.
-3. Each `[[operations]]` entry's `behavioral_fidelity` must be one of `full` / `partial` / `unsupported`. Traceability: Requirement 5.2.
+3. Each `[[operations]]` entry's `behavioral_fidelity` must be one of `full` / `partial` / `unsupported`, and its `id` must not repeat that of an earlier entry, because one identifier could then have two classifications. Identifiers are compared byte for byte, like the keys of `[contracts]`. Each repetition is a `semantic` error at `operations[N].id`, in the local phase, so the document store isn't asked. `check_fidelity_mapping` leaves this rule to its caller, like all local rules. Traceability: Requirement 5.2.
 4. Each `[contracts.*]` entry must carry `id` and `format_version` and must NOT include the body of the contract document. Traceability: Requirement 5.3.
 5. If any `[[operations]]` entry declares `behavioral_fidelity` as `full` or `partial`, the `[[toolchain]]` array must be present and non-empty. Traceability: Requirement 5.5.
 6. `[x]` fields are accepted and preserved; they must not conflict with top-level core keys. Traceability: Requirement 5.6.
