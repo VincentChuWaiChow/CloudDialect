@@ -4,7 +4,7 @@ Status: **INCOMPLETE**. What is missing is listed in [BG-01](../decisions/BG-01-
 
 ## Identity
 
-Commit `26274ad12647746e56fb316ecce710de12218914`, crate `clouddialect-contracts` 0.1.0, documents and
+Commit `43b2b5f1161e94a0cec45488189e62813634fbe0`, crate `clouddialect-contracts` 0.1.0, documents and
 catalog 1.0.0. The digests show that bytes are the same, not that anybody approved them.
 
 | What | SHA-256 |
@@ -20,8 +20,8 @@ catalog 1.0.0. The digests show that bytes are the same, not that anybody approv
 | Whole catalog, as the crate computes it | `63d19c97a4e746cbe8fde66aa46c953f514ebeb677957aabe8e2192fd623cbfa` |
 
 Git trees: `catalog` is `8d27391f6d3f44a460f6fdd50793c2ebeda73d94`, the crate is
-`6a0271906b0398af9b1d809039b74094c7f5f1d4`. Against the commit recorded before, `460f317`, only the
-validator, its tests and one comment changed, not the files above or the public API
+`c94119ac37e68c364f82d8e6d3e91ed6dc063501`. Against `460f317`, recorded in December, only the
+validators, their tests and two comments changed, not the files above or the public API
 ([report](../../../../.workflow/ultracode/bg01-closure-2026-12-31/report.md)).
 
 ## Checks

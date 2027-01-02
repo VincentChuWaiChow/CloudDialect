@@ -111,3 +111,23 @@ Repeated at `26274ad12647746e56fb316ecce710de12218914`, whose crate is the one m
 The report, `run-53241722633.json`, was compared with the log of the run; both hold the same data. Its SHA-256 is
 `888fa9dc54063f7d1e7be263c228001d504834d648f9541a83b949f50152628e`. 3.2.41 and LIM-08 run the validator
 beside gVisor, as UD-5 demands, so they say nothing about isolation by gVisor.
+
+## After the new rules for manifests, 2027-01-02
+
+Repeated at `43b2b5f1161e94a0cec45488189e62813634fbe0`, because the [new rules](decisions.md) changed the crate (Git
+tree `c94119ac37e68c364f82d8e6d3e91ed6dc063501`). The schemas, the catalog and `Cargo.lock` are the same as before.
+
+| Check | Result |
+|---|---|
+| Tests, Clippy, rustfmt | exit 0; 373 Rust tests and 103 fixtures ([output](results/tests-43b2b5f.txt)) |
+| License scan | exit 4, the same 20 packages and the crate's own license ([output](results/license-scan-43b2b5f.txt)) |
+| [gVisor run 53255216339](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53255216339) | all 29 cases and 644 checks passed ([report](../../gvisor-experiment/run-53255216339.json)) |
+
+| LIM-08, host's counters | Peak memory | CPU time | Stopped by |
+|---|---|---|---|
+| Hostile document at admission | 1,024 MiB | 2.5 s | Memory limit |
+| Hostile document from a worker | 1,024 MiB | 3.2 s, worker included | Memory limit |
+| Ordinary document | 9 MiB | 20.0 s | CPU time |
+
+The run made the same checks as the one before, on a runner with another kernel (Linux 7.0.0-1018-aws instead of
+7.0.0-1020-azure). Its programs never read a manifest, so it says nothing about the new rules; the Rust tests do.

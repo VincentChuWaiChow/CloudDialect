@@ -107,7 +107,7 @@ for an actual approved native or backend setup and its observed result.
 On 2026-12-31 the owner [decided](../../.workflow/ultracode/bg01-closure-2026-12-31/decisions.md)
 where both are shown: 3.2.41 in the gVisor experiment, before BG-01 closes, and 3.2.46
 in Spec 2's TASK-014, with the real project store. 3.2.41
-[passed](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53241722633) on
+[passed](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53255216339) on
 2027-01-02, outside this corpus and beside gVisor, so it shows nothing about gVisor's
 isolation; 3.2.46 has not run.
 
