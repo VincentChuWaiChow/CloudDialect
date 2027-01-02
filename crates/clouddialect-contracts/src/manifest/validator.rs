@@ -125,6 +125,23 @@ impl ManifestValidator {
                 "Pack identifier must use the reverse-domain grammar",
             );
         }
+        for (path, value) in [
+            ("pack.name", &manifest.pack.name),
+            ("pack.description", &manifest.pack.description),
+            ("source.cloud", &manifest.source.cloud),
+            ("source.service", &manifest.source.service),
+            ("source.language", &manifest.source.language),
+            ("target.cloud", &manifest.target.cloud),
+            ("target.service", &manifest.target.service),
+        ] {
+            if value.is_empty() {
+                report(
+                    path,
+                    ErrorCategory::Semantic,
+                    "Manifest field must not be empty",
+                );
+            }
+        }
         for (path, version) in [
             ("pack.version", &manifest.pack.version),
             (
@@ -152,6 +169,17 @@ impl ManifestValidator {
                 report(path, category, "Expected a supported SemVer 2.0.0 value");
             }
         }
+        if let (Ok(min), Ok(max)) = (
+            parse_version(&manifest.compatibility.catalog_min),
+            parse_version(&manifest.compatibility.catalog_max),
+        ) && min.cmp_precedence(&max).is_gt()
+        {
+            report(
+                "compatibility.catalog_min",
+                ErrorCategory::Semantic,
+                "Minimum catalog version must not be above the maximum",
+            );
+        }
         for (key, reference) in &manifest.contracts {
             let path = property_path("contracts", key);
             if reference.id.is_empty() {
@@ -171,6 +199,33 @@ impl ManifestValidator {
         }
         let mut operation_ids = BTreeSet::new();
         for (index, operation) in manifest.operations.iter().enumerate() {
+            if operation.id.is_empty() {
+                report(
+                    &format!("operations[{index}].id"),
+                    ErrorCategory::Semantic,
+                    "Operation identifier must not be empty",
+                );
+            }
+            for (field, list, text) in [
+                (
+                    "assumptions",
+                    &operation.assumptions,
+                    "Operation must list its assumptions, even if there are none",
+                ),
+                (
+                    "limitations",
+                    &operation.limitations,
+                    "Operation must list its limitations, even if there are none",
+                ),
+            ] {
+                if list.is_none() {
+                    report(
+                        &format!("operations[{index}].{field}"),
+                        ErrorCategory::Semantic,
+                        text,
+                    );
+                }
+            }
             if !operation_ids.insert(&operation.id) {
                 report(
                     &format!("operations[{index}].id"),
@@ -201,6 +256,13 @@ impl ManifestValidator {
             );
         }
         for (index, dependency) in manifest.toolchain.iter().enumerate() {
+            if dependency.name.is_empty() {
+                report(
+                    &format!("toolchain[{index}].name"),
+                    ErrorCategory::Semantic,
+                    "Toolchain dependency name must not be empty",
+                );
+            }
             if VersionReq::parse(&dependency.version_range).is_err() {
                 report(
                     &format!("toolchain[{index}].version_range"),

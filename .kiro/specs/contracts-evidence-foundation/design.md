@@ -257,11 +257,11 @@ format_version = "1.0.0"
 
 **Manifest validation rules enforced by the Rust manifest validator:**
 
-1. `[pack].id` must match the dot-separated reverse-domain-name grammar. Traceability: Requirement 5.1.
-2. `[pack].version`, `[compatibility].catalog_min`, `[compatibility].catalog_max` must be SemVer 2.0.0. Traceability: Requirement 5.1, 5.4.
-3. Each `[[operations]]` entry's `behavioral_fidelity` must be one of `full` / `partial` / `unsupported`, and its `id` must not repeat that of an earlier entry, because one identifier could then have two classifications. Identifiers are compared byte for byte, like the keys of `[contracts]`. Each repetition is a `semantic` error at `operations[N].id`, in the local phase, so the document store isn't asked. `check_fidelity_mapping` leaves this rule to its caller, like all local rules. Traceability: Requirement 5.2.
+1. `[pack].id` must match the dot-separated reverse-domain-name grammar. `name` and `description` of `[pack]`, `cloud`, `service` and `language` of `[source]`, and `cloud` and `service` of `[target]` must not be empty. Only the empty string counts as empty, here and in the rules below. Traceability: Requirement 5.1.
+2. `[pack].version`, `[compatibility].catalog_min`, `[compatibility].catalog_max` must be SemVer 2.0.0. `catalog_min` must not be above `catalog_max` by SemVer precedence, which ignores build metadata; the error is at `compatibility.catalog_min`. Whether the active catalog lies between them isn't checked here. Traceability: Requirement 5.1, 5.4.
+3. Each `[[operations]]` entry's `behavioral_fidelity` must be one of `full` / `partial` / `unsupported`, and its `id` must not be empty. Nor may it repeat that of an earlier entry, because one identifier could then have two classifications. Identifiers are compared byte for byte, like the keys of `[contracts]`. Each empty identifier and each repetition is a `semantic` error at `operations[N].id`; a second empty one gets both errors. Every entry, `unsupported` ones too, must have `assumptions` and `limitations`, where `[]` states that there are none; a missing list is a `semantic` error at `operations[N].assumptions` or `operations[N].limitations`. In the Rust type both stay `Option`, so that the public API doesn't change. All these errors belong to the local phase, so the document store isn't asked. `check_fidelity_mapping` leaves these rules to its caller, like all local rules. Traceability: Requirement 5.2.
 4. Each `[contracts.*]` entry must carry `id` and `format_version` and must NOT include the body of the contract document. Traceability: Requirement 5.3.
-5. If any `[[operations]]` entry declares `behavioral_fidelity` as `full` or `partial`, the `[[toolchain]]` array must be present and non-empty. Traceability: Requirement 5.5.
+5. If any `[[operations]]` entry declares `behavioral_fidelity` as `full` or `partial`, the `[[toolchain]]` array must be present and non-empty. No entry may have an empty `name`, whatever the operations are. Traceability: Requirement 5.5.
 6. `[x]` fields are accepted and preserved; they must not conflict with top-level core keys. Traceability: Requirement 5.6.
 7. An operation with `behavioral_fidelity = "unsupported"` is retained in the parsed operation list and returned through the same listing interface as other operations. Traceability: Requirement 5.7.
 8. `[capabilities]` is required and follows P0-B: explicit supported format_version and typed requirements (explicit empty array allowed), exact fields/closed actions/unique IDs/known operation_id. Declarations describe needs only; unknown resource resolution or prohibited worker authority is denied by Spec 2 admission. `[x]` never grants or overrides a capability. Traceability: Requirement 5.8.
@@ -1101,23 +1101,23 @@ Annotated JSON Schema skeleton (key fields with types and constraints):
 The manifest is validated by a TOML-to-struct deserialization step followed by a programmatic validation pass in the Rust validator. There is no external JSON Schema for the TOML manifest; the TOML crate deserializes into typed Rust structs, and validation rules are enforced in code. The following represents the Rust struct layout:
 
 ```toml
-# Normative TOML structure — all fields listed
+# Normative TOML structure — all fields listed. Section 3.3 has the rules on values.
 
 [pack]
 id      = "<reverse-domain-name string>"          # required
 version = "<SemVer 2.0.0>"                        # required
-name    = "<string>"                              # required
-description = "<string>"                          # required
+name    = "<string>"                              # required, nonempty
+description = "<string>"                          # required, nonempty
 
 [source]
-cloud                  = "<string>"               # required
-service                = "<string>"               # required
-language               = "<string>"               # required
+cloud                  = "<string>"               # required, nonempty
+service                = "<string>"               # required, nonempty
+language               = "<string>"               # required, nonempty
 language_version_range = "<SemVer 2.0.0 range>"  # required
 
 [target]
-cloud   = "<string>"                              # required
-service = "<string>"                              # required
+cloud   = "<string>"                              # required, nonempty
+service = "<string>"                              # required, nonempty
 
 [schema_refs]
 contract_schema_version            = "<SemVer>"  # required
@@ -1125,7 +1125,7 @@ evidence_record_schema_version     = "<SemVer>"  # required
 verification_result_schema_version = "<SemVer>"  # required
 
 [compatibility]
-catalog_min = "<SemVer>"                          # required
+catalog_min = "<SemVer>"                          # required, not above catalog_max
 catalog_max = "<SemVer>"                          # required
 
 [capabilities]
@@ -1134,15 +1134,15 @@ requirements = []                                 # required; or typed array-of-
 
 [[operations]]
 # One entry per supported operation
-id                  = "<string>"                  # required
+id                  = "<string>"                  # required, nonempty, unique
 behavioral_fidelity = "full | partial | unsupported"  # required
-assumptions         = ["<string>"]                # optional, default []
-limitations         = ["<string>"]                # optional, default []
+assumptions         = ["<string>"]                # required, [] if there are none
+limitations         = ["<string>"]                # required, [] if there are none
 
 [[toolchain]]
 # One entry per toolchain dependency
 # Required non-empty if any operation is full or partial
-name          = "<string>"                        # required
+name          = "<string>"                        # required, nonempty
 version_range = "<SemVer 2.0.0 range>"           # required
 
 [contracts]

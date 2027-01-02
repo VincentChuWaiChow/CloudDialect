@@ -38,6 +38,8 @@ limitations = []
 [[operations]]
 id = "delete_object"
 behavioral_fidelity = "unsupported"
+assumptions = []
+limitations = []
 [[toolchain]]
 name = "boto3"
 version_range = ">=1.28.0"
@@ -84,6 +86,7 @@ fn complete_toml_10_manifest_passes_without_acceptance_or_external_reference_cla
     input["contracts"]["upload_object"]["id"] = "not-in-any-instance-store".into();
     input["schema_refs"]["contract_schema_version"] = "99.0.0".into();
     input["compatibility"]["catalog_min"] = "9.0.0".into();
+    input["compatibility"]["catalog_max"] = "9.0.0".into();
     assert_eq!(validate(&input).outcome, ManifestOutcome::Pass);
 }
 
@@ -129,6 +132,9 @@ fn all_version_fields_use_full_semver_syntax_without_conflating_spaces() {
         ] {
             let mut input = value();
             input[section][field] = version.into();
+            if field == "catalog_min" {
+                input[section]["catalog_max"] = "2.0.0".into();
+            }
             assert_eq!(
                 validate(&input).outcome,
                 ManifestOutcome::Pass,
@@ -151,6 +157,179 @@ fn all_version_fields_use_full_semver_syntax_without_conflating_spaces() {
             &format!("{section}.{field}"),
             ErrorCategory::UnsupportedVersion,
         );
+    }
+}
+
+/// The only errors are semantic ones at these places, in this order.
+fn fails_only_at(result: ManifestValidationResult, expected: &[(&str, &str)]) {
+    assert_eq!(result.outcome, ManifestOutcome::Fail, "{result:?}");
+    let errors: Vec<_> = result
+        .semantic_errors
+        .iter()
+        .map(|error| {
+            assert_eq!(error.category, ErrorCategory::Semantic);
+            (
+                error.field_path.as_deref().unwrap(),
+                error.description.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(errors, expected);
+}
+
+// Req 5.2
+#[test]
+fn every_operation_lists_its_assumptions_and_limitations_even_if_there_are_none() {
+    let texts = [
+        (
+            "assumptions",
+            "Operation must list its assumptions, even if there are none",
+        ),
+        (
+            "limitations",
+            "Operation must list its limitations, even if there are none",
+        ),
+    ];
+    let without = |input: &mut toml::Value, index: usize, field: &str| {
+        let entry = input["operations"][index].as_table_mut().unwrap();
+        entry.remove(field).unwrap();
+    };
+    for fidelity in ["full", "partial", "unsupported"] {
+        for index in [0, 1] {
+            let mut both = value();
+            both["operations"][index]["behavioral_fidelity"] = fidelity.into();
+            for (field, text) in texts {
+                let mut input = both.clone();
+                without(&mut input, index, field);
+                let path = format!("operations[{index}].{field}");
+                fails_only_at(validate(&input), &[(&path, text)]);
+            }
+            for (field, _) in texts {
+                without(&mut both, index, field);
+            }
+            let paths = texts.map(|(field, _)| format!("operations[{index}].{field}"));
+            fails_only_at(
+                validate(&both),
+                &[(&paths[0], texts[0].1), (&paths[1], texts[1].1)],
+            );
+        }
+    }
+    // Every operation is checked, not only the first incomplete one.
+    let mut input = value();
+    let entries = input["operations"].as_array_mut().unwrap();
+    entries.push(entries[0].clone());
+    entries[2]["id"] = "other".into();
+    for index in [0, 2] {
+        without(&mut input, index, "limitations");
+    }
+    fails_only_at(
+        validate(&input),
+        &[
+            ("operations[0].limitations", texts[1].1),
+            ("operations[2].limitations", texts[1].1),
+        ],
+    );
+}
+
+// Req 5.1
+#[test]
+fn every_empty_field_of_pack_source_and_target_is_reported() {
+    let paths = [
+        "pack.description",
+        "pack.name",
+        "source.cloud",
+        "source.language",
+        "source.service",
+        "target.cloud",
+        "target.service",
+    ];
+    let mut all = value();
+    for path in paths {
+        let (section, field) = path.split_once('.').unwrap();
+        let mut input = value();
+        // Only the empty string counts as empty.
+        input[section][field] = " ".into();
+        assert_eq!(validate(&input).outcome, ManifestOutcome::Pass, "{path}");
+        input[section][field] = "".into();
+        all[section][field] = "".into();
+        fails_only_at(
+            validate(&input),
+            &[(path, "Manifest field must not be empty")],
+        );
+    }
+    fails_only_at(
+        validate(&all),
+        &paths.map(|path| (path, "Manifest field must not be empty")),
+    );
+}
+
+// Req 5.5
+#[test]
+fn every_toolchain_dependency_needs_a_name_whatever_the_operations_are() {
+    for fidelity in ["full", "unsupported"] {
+        let mut input = value();
+        input["operations"][0]["behavioral_fidelity"] = fidelity.into();
+        let tools = input["toolchain"].as_array_mut().unwrap();
+        tools.resize(4, tools[0].clone());
+        tools[0]["name"] = "".into();
+        // Only the empty string counts as empty.
+        tools[1]["name"] = " ".into();
+        tools[3]["name"] = "".into();
+        let text = "Toolchain dependency name must not be empty";
+        fails_only_at(
+            validate(&input),
+            &[("toolchain[0].name", text), ("toolchain[3].name", text)],
+        );
+    }
+}
+
+// Req 5.4
+#[test]
+fn the_minimum_catalog_version_is_not_above_the_maximum() {
+    let with = |min: &str, max: &str| {
+        let mut input = value();
+        input["compatibility"]["catalog_min"] = min.into();
+        input["compatibility"]["catalog_max"] = max.into();
+        validate(&input)
+    };
+    for (min, max) in [
+        ("1.0.0", "1.0.0"),
+        ("1.9.0", "1.10.0"),
+        ("1.0.0-rc.1", "1.0.0"),
+        ("1.0.0-rc.2", "1.0.0-rc.10"),
+        // Build metadata doesn't count.
+        ("1.0.0+b", "1.0.0+a"),
+    ] {
+        let result = with(min, max);
+        assert_eq!(result.outcome, ManifestOutcome::Pass, "{min} {max}");
+    }
+    for (min, max) in [
+        ("9.0.0", "1.0.0"),
+        ("1.10.0", "1.9.0"),
+        ("1.0.1", "1.0.0"),
+        ("1.0.0", "1.0.0-rc.1"),
+        ("1.0.0-rc.10", "1.0.0-rc.2"),
+    ] {
+        fails_only_at(
+            with(min, max),
+            &[(
+                "compatibility.catalog_min",
+                "Minimum catalog version must not be above the maximum",
+            )],
+        );
+    }
+    // A version that can't be read is the only error.
+    let (version, unsupported) = (ErrorCategory::Version, ErrorCategory::UnsupportedVersion);
+    let huge = "18446744073709551616.0.0";
+    for (min, max, path, category) in [
+        ("9", "1.0.0", "compatibility.catalog_min", version),
+        ("9.0.0", "1", "compatibility.catalog_max", version),
+        (huge, "1.0.0", "compatibility.catalog_min", unsupported),
+        ("9.0.0", huge, "compatibility.catalog_max", unsupported),
+    ] {
+        let result = with(min, max);
+        assert_eq!(result.semantic_errors.len(), 1, "{result:?}");
+        fails_at(&result, path, category);
     }
 }
 
@@ -290,6 +469,42 @@ fn extensions_preserve_toml_values_but_cannot_shadow_top_level_core_tables() {
 
 // Req 5.2
 #[test]
+fn every_empty_operation_id_is_reported_where_it_stands() {
+    let mut input = value();
+    input["operations"][1]["id"] = "".into();
+    input["operations"][1]["behavioral_fidelity"] = "partial".into();
+    let found = |result: ManifestValidationResult| -> Vec<_> {
+        assert_eq!(result.outcome, ManifestOutcome::Fail, "{result:?}");
+        result
+            .semantic_errors
+            .into_iter()
+            .map(|error| {
+                assert_eq!(error.category, ErrorCategory::Semantic);
+                (error.field_path.unwrap(), error.description)
+            })
+            .collect()
+    };
+    let error = |index, text: &str| (format!("operations[{index}].id"), text.to_owned());
+    let empty = "Operation identifier must not be empty";
+    assert_eq!(found(validate(&input)), [error(1, empty)]);
+    // Nothing else asks for the identifier of an unsupported operation.
+    input["operations"][1]["behavioral_fidelity"] = "unsupported".into();
+    assert_eq!(found(validate(&input)), [error(1, empty)]);
+    // A second empty identifier is also a repetition.
+    input["operations"][0]["id"] = "".into();
+    assert_eq!(
+        found(validate(&input)),
+        [
+            error(0, empty),
+            // Errors at the same place are sorted by their text.
+            error(1, "Operation identifier must be unique"),
+            error(1, empty)
+        ]
+    );
+}
+
+// Req 5.2
+#[test]
 fn every_repeated_operation_id_is_reported_where_it_stands() {
     let with_ids = |ids: &[&str]| {
         let mut input = value();
@@ -303,7 +518,7 @@ fn every_repeated_operation_id_is_reported_where_it_stands() {
         }
         validate(&input)
     };
-    let result = with_ids(&["a", "b", "a", "c", "a", "b", "", "d", "e", "f", "", "a"]);
+    let result = with_ids(&["a", "b", "a", "c", "a", "b", "g", "d", "e", "f", "g", "a"]);
     assert_eq!(result.outcome, ManifestOutcome::Fail);
     let errors: Vec<_> = result
         .semantic_errors
@@ -334,7 +549,7 @@ fn every_repeated_operation_id_is_reported_where_it_stands() {
         ErrorCategory::Semantic,
     );
     // Identifiers are compared byte for byte, like the keys of `[contracts]`.
-    let result = with_ids(&["a", "A", "a ", "\u{e9}", "e\u{301}"]);
+    let result = with_ids(&["a", "A", "a ", " ", "\u{e9}", "e\u{301}"]);
     assert_eq!(result.outcome, ManifestOutcome::Pass, "{result:?}");
 }
 
