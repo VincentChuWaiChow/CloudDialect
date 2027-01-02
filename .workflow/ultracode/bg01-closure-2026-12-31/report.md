@@ -69,7 +69,7 @@ Three reviewers who hadn't written the repair, all read-only.
 | A long unsupported version was still quoted in full, once per blocking gap | Repaired, with a test that failed before |
 | Nothing tested that field paths stay whole | Test added |
 | Blocking gaps multiply long obligation identifiers and assumption texts | Not repaired: Req 11.4 wants them in full. Documented; owner decision |
-| Documents said that 3.2.41 is a case of the experiment already | Corrected: the case is in a separate change |
+| Documents said that 3.2.41 is a case of the experiment already | Corrected on 2026-12-31: the case was in a separate change then |
 | Notes under Spec 1's tasks were imprecise; the release guide cited only the October scan | Corrected |
 | 11 findings on the cases 3.2.41 and LIM-08 | Sent to their author, who repaired all of them |
 
@@ -108,5 +108,6 @@ Repeated at `26274ad12647746e56fb316ecce710de12218914`, whose crate is the one m
 | Hostile document from a worker | 1,024 MiB | 2.7 s, worker included | Memory limit |
 | Ordinary document | 13 MiB | 20.0 s | CPU time |
 
-The report was compared with the log of the run; both hold the same data. 3.2.41 and LIM-08 run the validator
+The report, `run-53241722633.json`, was compared with the log of the run; both hold the same data. Its SHA-256 is
+`888fa9dc54063f7d1e7be263c228001d504834d648f9541a83b949f50152628e`. 3.2.41 and LIM-08 run the validator
 beside gVisor, as UD-5 demands, so they say nothing about isolation by gVisor.

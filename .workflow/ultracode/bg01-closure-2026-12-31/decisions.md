@@ -14,4 +14,10 @@ Shortened here. **These decisions close no gate, start no engine, and allow no r
 | 6 | Final approval of BG-01 | Withheld |
 
 On 2027-01-01 the owner also decided that the **number of errors gets no limit**. The validator reports all
-of them, and the limits of its process protect the core. If LIM-08 ever fails, this has to be decided again.
+of them, and the limits of its process protect the core.
+It rests on LIM-08: should that case ever fail, the question has to go back to the owner.
+
+On 2027-01-02 the owner approved **one** [run](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53241722633) of all gVisor cases on commit
+`26274ad12647746e56fb316ecce710de12218914`, in the project thread "Write the remaining gVisor cases". The
+proposed limits, among them 20 s of CPU time, were allowed for that run only. That approval is used up, and it
+accepts neither the limits nor the report.
