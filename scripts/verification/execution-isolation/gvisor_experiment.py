@@ -192,7 +192,7 @@ class Experiment:
             "image": gvisor.IMAGE, "validator": gvisor.digest(VALIDATOR) if VALIDATOR.is_file() else None,
             "ceilings": {"limits": gvisor.LIMITS, "CPU time": gvisor.CPU_TIME, "wall clock": WALL_CLOCK,
                          "cleanup": CLEANUP, "output": OUTPUT, "workspace": WORKSPACE},
-            "proposed, not approved ceilings": {
+            "tolerances": {
                 "memory tolerance": gvisor.MEMORY_TOLERANCE, "order within": gvisor.ORDER_WITHIN,
                 "largest sample gap": gvisor.SAMPLE_GAP,
                 "one workspace": ONE_WORKSPACE},

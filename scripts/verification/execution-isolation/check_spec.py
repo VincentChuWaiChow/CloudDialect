@@ -45,9 +45,10 @@ def main():
             criteria.add(f"{n}.{i}")
     require(len(criteria) >= 100, "unexpected loss of criterion coverage")
     register = (SPEC / "decisions/README.md").read_text()
-    # The decisions are made, their gates aren't closed. Closing one is an owner's step that has to change this rule.
-    gates = re.findall(r"^\| (UD-\d) \|.*\| OPEN[^|]*\|$", register, re.M)
-    require(gates == [f"UD-{i}" for i in range(1, 6)], "five open gates")
+    # Closing a gate is an owner's step that has to change this rule. The owner closed UD-5 on 2027-01-02.
+    gates = re.findall(r"^\| (UD-\d) \|.*\| (OPEN|CLOSED)\b[^|]*\|$", register, re.M)
+    require(gates == [("UD-1", "OPEN"), ("UD-2", "OPEN"), ("UD-3", "OPEN"), ("UD-4", "OPEN"), ("UD-5", "CLOSED")],
+            "four open gates and UD-5 closed")
     threats = [line for line in req.splitlines() if re.search(r"\| T-0[1-6]:", line)]
     require(len(threats) == 6 and all(len(line.split("|")) == 9 for line in threats), "six complete threat rows")
     for gate in ("AC-05", "AC-06", "AC-08"):
@@ -111,7 +112,7 @@ def main():
                 require(not owned[left] & owned[right], f"parallel path collision: {left}, {right}")
     for path in [*SPEC.glob("*.md"), *RUN.rglob("*.md"), *RUN.glob("*.py")]:
         require(not any(line.rstrip() != line for line in path.read_text().splitlines()), f"trailing whitespace in {path.name}")
-    print(f"PASS: 10 requirement groups, {len(criteria)} atomic criteria, 6 threats, 5 open gates, {len(des_ids)} design elements, {len(leaves)} tasks, {len(waves)} parent waves; actual leaf depth {max(depths.values())} disclosed")
+    print(f"PASS: 10 requirement groups, {len(criteria)} atomic criteria, 6 threats, 4 open gates and 1 closed, {len(des_ids)} design elements, {len(leaves)} tasks, {len(waves)} parent waves; actual leaf depth {max(depths.values())} disclosed")
 
 
 if __name__ == "__main__":

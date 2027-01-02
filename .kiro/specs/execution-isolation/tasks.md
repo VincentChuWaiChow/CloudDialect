@@ -2,7 +2,7 @@
 
 ## Overview
 
-**No task is complete, and no gate is closed.** The owner [decided](decisions/README.md) the five questions on 2026-12-28. First the gates have to close, then the engine is built, then it is qualified on a supported host.
+**No task is marked complete, and one gate is closed: [UD-5](decisions/UD-5-budgets.md#closure).** TASK-005 met its done criteria, but TASK-001, on which it depends, still waits for the owner. The owner [decided](decisions/README.md) the five questions on 2026-12-28. First the gates have to close, then the engine is built, then it is qualified on a supported host.
 
 Two kinds of work must not be confused:
 

@@ -13,7 +13,7 @@ engine. It may therefore run before the gates close; the production engine may n
 
 | Stage | Where | What a pass means |
 |---|---|---|
-| 1. Feasibility | GitHub's free runner `ubuntu-24.04`, a new virtual machine per job | The cases below held for the recorded image, kernel, Docker, `runsc` and container image. Evidence for UD-1, UD-3 and UD-5, once the owner accepts the report with these limits. |
+| 1. Feasibility | GitHub's free runner `ubuntu-24.04`, a new virtual machine per job | The cases below held for the recorded image, kernel, Docker, `runsc` and container image. Evidence for UD-1 and UD-3, once the owner accepts the report with these limits; for UD-5 it is accepted. |
 | 2. Qualification | A named, supported host with pinned versions, and the real engine (TASK-018 to TASK-021) | The host may be called supported. **No host is named yet.** |
 
 GitHub updates the image and kernel of its runners about weekly and gives the job `sudo`. A pass in
@@ -99,8 +99,8 @@ How some of them are done:
   at it: a program can't hit those to the unit.
 - **LIM-06:** the host has no counter for the workspace. What fitted is the program's own statement. The
   host's evidence is the memory of the whole run, which has to stay below 160 MiB. A second place of 64 MiB
-  wouldn't fit under that, because the sandbox alone took 34 MiB in the first run. The 160 MiB are
-  **proposed**.
+  might still fit under that, so the bound is weak. The owner
+  wasn't asked about the 160 MiB [separately](../decisions/UD-5-budgets.md#measurement-plan).
 - **LIM-08** doesn't rely on a document that needs gigabytes, because such defects get repaired. The
   validator says its verdict, and then keeps the result of every further validation until the memory limit
   stops it. So the core has a verdict in hand that it must not accept. With an ordinary document
@@ -212,7 +212,8 @@ Reports of runner [1](../../../../.workflow/gvisor-experiment/run-53244213131-ru
 with every case. The owner approved this one run with the same proposed limits, for this run only. Results and what
 they don't show: [UD-5](../decisions/UD-5-budgets.md#results).
 
-The owner hasn't accepted a report, so no gate moves.
+On 2027-01-02 the owner accepted the reports of the limit cases and of the measurements, which
+[closed UD-5](../decisions/UD-5-budgets.md#closure). For the other cases the reports still wait, and their gates stay open.
 
 ## History
 

@@ -1,8 +1,9 @@
 # UD-5: what a run may use
 
-Status: **OPEN**. The owner [decided](README.md) on 2026-12-28 on ceilings for the experiments, and on 2027-01-02
-that they are the limits of version 1. LIM-00 to LIM-08 [passed in two runs](../qualification/isolation-plan.md#runs),
-and the [measurements](#results) ran once. The reports aren't accepted yet. TASK-005. REQ-001, REQ-003, REQ-010;
+Status: **CLOSED by the owner on 2027-01-02**. The owner [decided](README.md) on 2026-12-28 on ceilings for the
+experiments, and on 2027-01-02 that they are the limits of version 1. LIM-00 to LIM-08
+[passed in two runs](../qualification/isolation-plan.md#runs), the [measurements](#results) ran once, and the
+[reports are accepted](#closure). TASK-005. REQ-001, REQ-003, REQ-010;
 DES-001, DES-003, DES-010.
 
 These are the limits of every experiment and, [approved](#results) on 2027-01-02, of version 1. They make no host
@@ -78,7 +79,13 @@ It runs in the experiment for [UD-1](../qualification/isolation-plan.md) and fil
   between crossing and the order to kill, and the amount used beyond the limit. They pass if the
   order to kill came within 500 ms of crossing and the cleanup was finished 15 s after the order. The
   core reads the counters at least every 100 ms.
-- The 1 %, 500 ms and 100 ms are still **proposed**. Three runs were approved with them, each for that run only.
+- The owner accepted the 1 %, 500 ms and 100 ms on 2027-01-02, together with the reports. Two more were used in the
+  runs and weren't named in that question: the 1 ms per CPU above, and for LIM-06 that the run's memory stays below
+  160 MiB. That bound is weak. The run that looks for a second place to write peaked at 97.3 and 97.5 MiB, and runs
+  that only fill the workspace at 93.6 to 101.8 MiB. Another 64 MiB would end between 158 and 166 MiB, so it might
+  have stayed below the bound. That no second place exists therefore rests on the program's own statement and on the
+  settings that the host compares before the start: a read-only root and the one tmpfs that we ask for. For `/dev`,
+  which is a tmpfs too, only the program's statement shows that it can't be written.
 - A missing counter, or samples more than 100 ms apart, makes the result invalid, never zero.
 
 ## Results
@@ -117,8 +124,8 @@ What they don't show:
 - **How much of the workspace W1 uses.** REQ-003.1 asks for a measured limit. Only the W2 programs say how much they
   wrote.
 - **How large the input and the test programs may be.** No workload varied them. The ceiling for both
-  is reasoning, not a measurement: a worker that copies 32 MiB in a few large files still has half of its workspace. Many small files take more, because
-  a tmpfs stores whole pages of 4 KiB: 10,000 files of 32 MiB in all can need 71 MiB, which doesn't fit. Then the copy
+  is reasoning, not a measurement: a worker that copies 32 MiB in a few large files still has half of its
+  workspace. Many small files take more, because a tmpfs stores whole pages of 4 KiB: 10,000 files of 32 MiB in all can need 71 MiB, which doesn't fit. Then the copy
   fails and with it the run. The 10,000 files are an estimate; whether so many fit into the time is unknown.
 - **The limit of one attempt, and the 15 s for cleanup.** Nothing came near either.
 - **Any other host.** All three runners had the same image and kernel.
@@ -137,5 +144,14 @@ The gate closes when the measurements exist and the owner has approved real limi
 maximum and ceilings for the input and for the verifier's test programs, and has accepted the reports. A different
 supported host needs its own measurement.
 
-Done: the measurements, and the approval of the limits and of the ceilings for the input and the test programs.
-Still open: the owner's [acceptance of the reports](README.md#when-a-gate-closes).
+**Closed.** On 2027-01-02 the owner accepted the reports of LIM-00 to LIM-08 and of the measurements, after approving
+the limits and ceilings on the same day. The reports are those of the
+[two runs with every case](../qualification/isolation-plan.md#runs) and of the
+[measurements](../qualification/isolation-plan.md#measurements).
+
+What that doesn't mean:
+
+- The other gates stay open, also for the cases that ran in the same runs.
+- No host is supported, and the gaps under [Results](#results) remain. A project that needs more than these limits
+  needs a new decision.
+- The engine has to pass every case again. BG-01 asks for a new run of LIM-08 when Spec 1 changes.

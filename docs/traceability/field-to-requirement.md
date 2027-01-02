@@ -407,7 +407,7 @@ Three of 104 inventoried cases were gated then. On 2026-12-25 two of 105 still w
 The third, **trusted snapshot/environment setup**, was admitted that day as batch
 3.2.47. It shows which catalog the library reads. It is not a signer or setup policy.
 
-**BG-01 remains open**. Spec 2 UD-1–UD-5, real consumer/core-owner acceptance,
+**BG-01 remains open**. Spec 2 UD-1–UD-4, real consumer/core-owner acceptance,
 native/provider/backend qualification, measured runtime budgets, and release
 qualification remain separate and incomplete. No task is marked done here;
 NFR-2.1 field coverage alone cannot close canonical conformance, release gates,

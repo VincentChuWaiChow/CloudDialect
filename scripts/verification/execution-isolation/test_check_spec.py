@@ -77,7 +77,7 @@ class SpecGraderTests(unittest.TestCase):
 
     def test_closed_or_missing_gate_rejected(self):
         self.replace("decisions/README", "| Same run as UD-1 | OPEN", "| Same run as UD-1 | CLOSED")
-        self.reject("five open gates")
+        self.reject("four open gates and UD-5 closed")
 
 
 if __name__ == "__main__":
