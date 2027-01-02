@@ -1,6 +1,7 @@
 # UD-5: what a run may use
 
 Status: **OPEN**. The owner [decided](README.md) on 2026-12-28 on ceilings for the experiments;
+LIM-00 to LIM-08 [passed once](../qualification/isolation-plan.md#runs), but
 measurements and real limits are MISSING. TASK-005. REQ-001, REQ-003, REQ-010; DES-001, DES-003,
 DES-010.
 
@@ -26,7 +27,8 @@ refuses to run anything until measured limits are approved (REQ-003.1).
   before the deadline and couldn't be tested. 20 s is a proposal by that reasoning, not a measurement.
 - **Host tasks aren't guest processes.** The kernel counts threads, and gVisor adds its own: extra
   processes for each address space, and the threads of its kernel. A reviewer estimates from the
-  source that 256 host tasks are roughly 80 busy guest processes. LIM-04 measures it.
+  source that 256 host tasks are roughly 80 busy guest processes. In LIM-04, 113 processes
+  fitted that only wait; how many busy ones fit is not measured.
 - **A run is the worker plus the verifier.** Both draw on the same CPU time, wall clock and output.
   All limits sit on the run's cgroup, and its counters survive the containers.
 - **Validating counts too.** Spec 1's validator can need a gigabyte for a small hostile document

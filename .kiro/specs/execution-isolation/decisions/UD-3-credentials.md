@@ -1,6 +1,6 @@
 # UD-3: no credentials for workers
 
-Status: **OPEN**. The owner [decided](README.md) on 2026-12-28; test evidence is MISSING. TASK-003.
+Status: **OPEN**. The owner [decided](README.md) on 2026-12-28; the cases [passed once](../qualification/isolation-plan.md#runs), and the report waits for the owner. TASK-003.
 REQ-004, REQ-005, REQ-006, REQ-010; DES-005, DES-006, DES-010.
 
 ## Rules for version 1

@@ -1,6 +1,6 @@
 # Qualification plan for Docker with gVisor: TASK-001, TASK-003, TASK-005
 
-Status: **ISO-00 and LIM-00 passed once; everything else is NOT RUN.** See [the runs](#runs). This plan
+Status: **Every case that needs no engine passed once; the measurements are NOT RUN.** See [the runs](#runs). This plan
 approves no run.
 
 ## What the experiment is
@@ -131,8 +131,8 @@ was seen fails the case. The report lists the calls that each control made.
 
 It can't see calls inside gVisor, whose own kernel answers them. That is why this validator runs beside
 gVisor and not in it, and why this case says **nothing about gVisor's own network isolation**; that is ISO-06
-and ISO-07. The tracing itself has never been run, on any machine: only its reader and the logic of the case
-were tested offline.
+and ISO-07. The tracing ran for the first time in
+[run 53241722633](#runs).
 
 ## Report
 
@@ -145,15 +145,53 @@ test program. A case that couldn't run is `NOT RUN`, never a pass.
 | Run | Revision | Result |
 |---|---|---|
 | 2026-12-31, [run 52894648276](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/52894648276) | `7c358cf` | ISO-00 and LIM-00 **passed**, 61 comparisons |
+| 2027-01-02, [run 53241722633](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53241722633) | `26274ad` | Every case **passed**: 29 results, 644 checks. Measurements not run |
 
-[Report of that run](../../../../.workflow/gvisor-experiment/run-52894648276.json), as printed: runner image
+### First run
+
+[Report](../../../../.workflow/gvisor-experiment/run-52894648276.json), as printed: runner image
 20261129.29.1, Linux 7.0.0-1020-azure, Docker 28.0.4, systemd 255, gVisor release 20261214.0, BusyBox 1.37.0.
 The slice held the container and its limits, `cgroup.kill` emptied it in 11 ms, everything was gone after
 66 ms, and the counters outlived the container.
 
 What it doesn't show: no limit was tested under load (the peak was 34 MiB of memory and 27 host tasks). CPU
-speed is limited only on the run's cgroup, not on the container's own, so LIM-01 has to show that this is
-enough. The owner hasn't accepted a report, so no gate moves.
+speed is limited only on the run's cgroup, not on the container's own, so LIM-01 had to show that this is
+enough; it did in the next run.
+
+### Run with every case
+
+[Report](../../../../.workflow/gvisor-experiment/run-53241722633.json), as printed: same runner image, kernel,
+Docker, systemd and gVisor as the first run, but the Python image that all cases use. The owner approved this one
+run with the proposed 20 s of CPU time and the proposed tolerances, for this run only.
+
+| Limit | Found |
+|---|---|
+| CPU speed | 0.98 CPU under load, although the container's own cgroup has no CPU limit |
+| CPU time | Order to kill at most 21 ms after 20 s were used; 20.07 s used in the end |
+| Memory | Stopped by the kernel at 1 GiB, no swap |
+| Host tasks | Never above 256. The kernel refused one more; until then 113 waiting guest processes had fitted |
+| Wall clock | Order to kill at most 20 ms after 30 s |
+| Output | Order to kill less than 1 ms after 1 MiB; up to 1.50 MiB counted in the end, with both streams at once |
+| Cleanup | At most 135 ms |
+| Samples | At most 26 ms apart |
+
+Cleanup and samples are the maxima of the runs whose samples are in the report. ISO-05 b isn't among them: there
+Docker stood still on purpose, and the cleanup was rightly not confirmed.
+
+What it doesn't show:
+
+- **ISO-09 b is not solved.** A recorder in the same process as the candidate was forged. No other kind was tried,
+  so an observer that the candidate can't reach is still missing.
+- **The limit on tasks doesn't cap threads inside gVisor.** 1,000 of them were 28 tasks on the host.
+- The run that reached 256 tasks peaked at 1,007 of 1,074 MB. A heavier program probably reaches the memory limit
+  first.
+- That run ended by itself with exit status 2, without an order from the core. Probably gVisor itself ended when the
+  kernel refused it a thread; the report doesn't show which program it was. The attempt failed, as it should.
+- LIM-08 reaches its limits by validating one document again and again. That shows the limit, the kill and that
+  the verdict isn't accepted. It doesn't show that a single validation can be exhausted.
+- One run on one hosted runner. The report lists what the observers can't see.
+
+The owner hasn't accepted a report, so no gate moves.
 
 ## History
 
