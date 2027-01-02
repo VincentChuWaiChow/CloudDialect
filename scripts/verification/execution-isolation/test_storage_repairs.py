@@ -2193,6 +2193,40 @@ class Repairs(unittest.TestCase):
                          [("REVOKED", 50), ("ACCOUNTING_UNKNOWN", 100)])
         self.accept(self.open(), "other", OTHER_TENANT)
 
+    def test_store_53_pass_charges_what_was_reported(self):
+        for last, spent, used in (("worker", 7, 7), ("verified", 7, 57), ("verified", -1, 100), ("worker", None, 100)):
+            with self.subTest(last=last, spent=spent):
+                self.again()
+                store = self.open()
+                self.until(last, store)
+                with full_disk():
+                    self.refused("AUDIT_UNAVAILABLE", store.stop, ANN, "r1", "CANCELLED", spent)
+                store.tidy()
+                status = store.status(ANN, "r1")
+                self.assertEqual((status["state"], status["used"]), ("cancelled", used))
+
+    def test_store_53_order_without_a_run(self):
+        store = self.open()
+        with contextlib.suppress(Refused):
+            store.stop(ANN, None, "CANCELLED")
+        self.until("accepted", store)
+
+    def test_store_53_deletion_that_fails_while_the_store_closes(self):
+        """It enters one list before it leaves the other, so they have to be read the other way round."""
+        store, project = self.open(), ANN[:2]
+        self.until("verified", store)
+
+        class Doomed(dict):
+            def __bool__(doomed):
+                before = len(doomed) > 0
+                doomed[project] = "CANCELLED", None
+                store.deleting.clear()
+                return before
+
+        store.doomed, store.deleting = Doomed(), [project]
+        self.open()
+        self.ended()
+
     def rename(self, old, new):
         with contextlib.closing(sqlite3.connect(self.place / "db")) as db, db:
             for table in ("run", "event", "file"):

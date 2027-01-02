@@ -126,6 +126,8 @@ found | run that can't be read ends the sweep | test_store_51_run_that_cannot_be
 found | what is left counts as deleted | test_store_26_content_that_was_moved
 found | second report comes before the end of a wrong one | test_store_50_second_report_after_a_wrong_one
 found | order to stop a run that didn't exist blocks it | test_store_49_stop_of_a_run_that_does_not_exist
+found | admitted run stays one to stop | test_store_49_stop_of_a_run_that_does_not_exist
+found | order is forgotten although the admission fails | test_store_53_run_that_was_renamed
 found | waiting run goes on after a crash | test_store_53_changed_run
 found | store isn't marked as open | test_store_53_changed_run
 found | store is marked before the runs have ended | test_store_53_start_after_a_crash_fails_once
@@ -136,14 +138,14 @@ found | store stays locked if the mark can't be removed | test_store_53_mark_tha
 found | order that waits isn't known to who closes | test_store_53_order_that_arrives_during_the_acceptance
 found | order that waits is forgotten with another one | test_store_53_run_that_is_admitted_while_its_order_waits
 found | any order counts when the store closes | test_store_53_closed_in_order
-found | run that is missing counts as no order when the store closes | test_store_53_changed_run
+found | run that is missing counts as no order when the store closes | test_store_53_run_that_was_taken_away
 found | changed row counts as the end of the run | test_store_53_changed_run
 found | order that comes too late isn't told apart | test_store_53_order_that_arrives_while_the_store_closes
 found | deletion that comes too late isn't told apart | test_store_53_order_that_arrives_while_the_store_closes
 found | store says too late that it closes | test_store_53_order_that_arrives_while_the_store_closes
 found | crash ends only the first waiting run | test_store_53_one_order_of_two
 found | written order is remembered | test_store_36_what_the_audit_cannot_find
-found | deletion that waits isn't known to who closes | test_store_53_order_that_arrives_during_the_acceptance
+found | deletion that waits isn't known to who closes | test_store_53_deletion_that_fails_while_the_store_closes
 found | deletion that waits is forgotten with another one | test_store_53_two_deletions_at_once
 found | deletion that fails is forgotten | test_store_53_deletion_that_cannot_read_the_runs
 found | run that vanishes ends the deletion | test_store_53_run_that_vanishes_during_a_deletion
@@ -153,6 +155,13 @@ found | order that arrives during a step is ignored | test_store_43_change_put_b
 found | order of the core for a changed run is forgotten | test_store_53_order_of_the_core_for_a_changed_run
 found | order for a changed run never ends | test_store_53_order_that_is_carried_out_in_the_end
 found | run that is stopping counts as one to stop | test_store_53_order_that_is_carried_out_in_the_end
+found | order for a renamed run is forgotten by closing | test_store_53_changed_run
+found | pass doesn't try an order again | test_store_53_pass_charges_what_was_reported
+found | pass forgets why a run is to be stopped | test_store_53_pass_tries_again
+found | pass forgets what a run has used | test_store_53_pass_charges_what_was_reported
+found | closing reads the orders in the wrong order | test_store_53_deletion_that_fails_while_the_store_closes
+found | mark with an unclear commit is a crash | test_store_53_mark_with_an_unclear_commit
+found | start goes on without the mark | test_store_53_start_without_the_mark
 found | changed row counts as stopping | test_store_53_changed_run
 found | deletion doesn't notice that a run is missing | test_store_53_changed_run
 found | missing run of somebody else keeps the content | test_store_53_deletion_while_a_run_of_somebody_else_is_missing
@@ -185,4 +194,4 @@ found | one sync less in each commit | test_store_01_all_steps
 found | unclear commit is always an error | test_commit_that_reports_an_error_but_happened
 found | dispatch without the lock | test_store_04_cancelled_while_the_container_is_created
 
-186 defects, 186 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.
+195 defects, 195 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.

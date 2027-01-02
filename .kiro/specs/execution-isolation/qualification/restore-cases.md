@@ -89,15 +89,15 @@ rtk proxy python3 storage_defects.py ../../../.workflow/execution-isolation-stor
 | | Before the repair | Now |
 |---|---|---|
 | The 40 older tests | 40 pass | 40 pass, [adapted](#changes-to-the-older-tests) |
-| The 130 new tests | 121 fail against the prototype of commit `7c358cf` | 130 pass |
+| The 133 new tests | 123 fail against the prototype of commit `7c358cf` | 133 pass |
 | Killed at each system call | about 1,750 calls, 203 in a commit | about 2,720 calls, 232 in a commit; the recovery after it was killed too, about 2,690 times |
-| Planted defects | [withdrawn](#planted-defects) | 193 of 193 found |
+| Planted defects | [withdrawn](#planted-defects) | 195 of 195 found |
 
-The same four files were changed again on 2027-01-02 for STORE-53, which the owner asked for. Of its 28 tests, 21 fail
+The same four files were changed again on 2027-01-02 for STORE-53, which the owner asked for. Of its 31 tests, 22 fail, and one more depending on the timing,
 against the prototype of commit `26274ad`.
 
-The nine new tests that passed before are STORE-30 without storage, STORE-40, STORE-42, the last one of STORE-49, one of
-STORE-52 and four of STORE-53. They keep what already worked. One of the 121 makes the old prototype crash instead of failing. Some of the 121 fail before only because a function didn't exist yet, such as
+The ten new tests that passed before are STORE-30 without storage, STORE-40, STORE-42, the last one of STORE-49, one of
+STORE-52 and five of STORE-53. They keep what already worked. One of the 123 makes the old prototype crash instead of failing. Some of the 123 fail before only because a function didn't exist yet, such as
 confirming the time.
 To repeat it, put `storage_prototype.py` and `test_storage_prototype.py` of that commit and today's
 `test_storage_repairs.py` into one directory and run the last one there.
@@ -182,7 +182,7 @@ The largest gap was STORE-08: it promised stdout, stderr and logs, which the pro
 
 The number in the first report, 85 of 87, is **withdrawn**: the list wasn't kept, so nobody can check it.
 The definitions are now in [storage_defects.py](../../../../scripts/verification/execution-isolation/storage_defects.py)
-and the results in [storage-defects.txt](../../../../.workflow/execution-isolation-storage/storage-defects.txt). All 193 are found, 192 by a named test and one
+and the results in [storage-defects.txt](../../../../.workflow/execution-isolation-storage/storage-defects.txt). All 195 are found, 194 by a named test and one
 because a test didn't end within 2 minutes. Among them are the three
 that were missed before: `BEGIN` without `IMMEDIATE`, a new store without `fsync`, and a budget used up exactly.
 The author of the prototype and the reviewers chose the defects, so this shows that these mistakes are noticed, not
