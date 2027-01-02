@@ -2001,32 +2001,63 @@ class Repairs(unittest.TestCase):
                                 store.accept(ANN, "r1", approved)
 
     def test_store_53_two_deletions_at_once(self):
-        store, query, asked = self.open(), Store.query, []
-        guard = store.guard
+        """The end of one doesn't end the other, whether it succeeds or fails."""
+        for fails in (False, True):
+            with self.subTest(fails):
+                self.again()
+                store = self.open()
+                self.until("worker", store)
+                stop, query, seen = self.containers.stop, store.query, []
 
-        class Waits:
-            """The first deletion, and then an admission, come before the second one gets the lock."""
-            def __enter__(waits):
-                store.guard = guard
-                store.delete(ANN)
-                self.until("admitted", store)
-                return guard.__enter__()
+                def unreadable(statement, *values):
+                    if fails and seen and statement.startswith("SELECT run FROM run WHERE tenant"):
+                        raise Refused("RECOVERY_BLOCKED")
+                    return query(statement, *values)
 
-            def __exit__(waits, *error):
-                return guard.__exit__(*error)
+                def slow(name):
+                    if not seen:  # During the first deletion another one comes and ends.
+                        seen.append(1)
+                        self.refused("RECOVERY_BLOCKED", store.delete, ANN) if fails else store.delete(ANN)
+                        self.refused("AUDIT_UNAVAILABLE", store.admit, ANN, "r2", b"x", 1, 1)
+                    return stop(name)
 
-        store.guard = Waits()
+                with mock.patch.object(self.containers, "stop", slow), mock.patch.object(store, "query", unreadable):
+                    self.assertEqual(list(store.delete(ANN)), ["r1"])
+                self.until("accepted", store, "r2")
+
+    def test_store_53_deletion_that_fails_during_another_one(self):
+        """The first one has ended well, the second one can't read the runs."""
+        store = self.open()
+        self.until("worker", store)
+        query, asked = store.query, []
 
         def unreadable(statement, *values):
             if statement.startswith("SELECT run FROM run WHERE tenant"):
                 asked.append(1)
-                if len(asked) == 2:
+                if len(asked) == 1:
+                    store.delete(ANN)
                     raise Refused("RECOVERY_BLOCKED")
-            return query(store, statement, *values)
+            return query(statement, *values)
 
         with mock.patch.object(store, "query", unreadable):
             self.refused("RECOVERY_BLOCKED", store.delete, ANN)
-        self.refused("AUDIT_UNAVAILABLE", store.dispatch, ANN, "r1")
+        self.refused("AUDIT_UNAVAILABLE", store.admit, ANN, "r2", b"x", 1, 1)
+        store.delete(ANN)
+        self.until("accepted", store, "r2")
+
+    def test_store_53_run_that_vanishes_during_a_deletion(self):
+        """The pass deletes its rows after 180 days."""
+        store = self.open()
+        for run in ("r1", "r2"):
+            self.until("accepted", store, run)
+        row = store.row
+
+        def vanishes(who, run):
+            return None if run == "r1" else row(who, run)
+
+        with mock.patch.object(store, "row", vanishes):
+            self.assertEqual(list(store.delete(ANN)), ["r2"])
+        self.until("accepted", store, "r3")
 
     def test_store_53_deletion_while_a_run_of_somebody_else_is_missing(self):
         store = self.open()

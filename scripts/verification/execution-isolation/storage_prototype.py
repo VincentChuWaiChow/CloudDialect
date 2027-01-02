@@ -231,6 +231,7 @@ class Store:
         self.guard = threading.RLock()
         self.writing = set()  # Files of steps that are still going on.
         self.doomed = set()  # Runs, or whole projects, to stop as long as "stopping" isn't written.
+        self.deleting = []  # Projects that are being deleted, once for each deletion.
         self.ready = self.closing = False  # Has the start written that the store is open? Is it being closed?
         self.halted = set()  # Containers that a pass stopped, although their runs were active.
         self.unexpected = set()  # What the last pass found in "files" and didn't touch.
@@ -271,10 +272,15 @@ class Store:
         with self.transaction():  # Ask only now: getting the lock can take a while, and an order may arrive.
             self.write("UPDATE store SET open = ?", (int(still()),))
 
+    def ordered(self, who, run):
+        """Is there an order to stop this run? A deletion that fails enters "doomed" before it leaves "deleting"."""
+        project = (who.tenant, who.project)
+        return project in self.deleting or project in self.doomed or (*project, run) in self.doomed
+
     def order_left(self):
         """Is there an order to stop, not yet written, for a run that hasn't ended?"""
         self.count()  # A run that is missing may come back.
-        return any({(who.tenant, who.project, run), who[:2]} & self.doomed and not self.has_ended(who, run, row)
+        return any(self.ordered(who, run) and not self.has_ended(who, run, row)
                    and not (row["state"] == "stopping" and self.sound(who, run, row))
                    for who, run, row in self.everything())
 
@@ -532,7 +538,7 @@ class Store:
                 for file in files:
                     self.write("INSERT INTO file VALUES (?, ?, ?, ?, ?, ?)", (*key, *file))
                 self.write("INSERT INTO event VALUES (?, ?, ?, ?, ?)", (*key, last + 1, body))
-                if {key, key[:2]} & self.doomed and not ending:  # Last, because an order may have arrived meanwhile.
+                if not ending and self.ordered(who, run):  # Last, because an order may have arrived meanwhile.
                     raise Refused("AUDIT_UNAVAILABLE")
         except Refused as refusal:
             # After an unclear error the row decides whether the step happened.
@@ -881,25 +887,31 @@ class Store:
     def delete(self, who):
         """A user deletes the content of the project. The answer names what stays."""
         receipt, problem = {}, None
-        self.doomed.add(who[:2])  # Until all of its runs are stopped, or known as runs to stop.
-        if self.closing:
-            raise Refused("closed")
-        with self.guard:
-            self.doomed.add(who[:2])  # Again: another deletion may have removed it in the meantime.
+        self.deleting.append(who[:2])  # Before all that can wait or fail. Until it is removed, nothing is admitted.
+        try:
+            if self.closing:
+                raise Refused("closed")
             runs = [row["run"] for row in self.query(
                 "SELECT run FROM run WHERE tenant = ? AND project = ? ORDER BY run", who[:2])]
-        for run in runs:  # Without the lock, because stopping takes time and others want to work.
-            ended = False
-            with contextlib.suppress(Refused):
-                ended = self.has_ended(who, run, self.row(who, run))
-            if not ended:
-                with contextlib.suppress(Refused):  # Below it is tried again.
-                    self.stop(who, run, "CANCELLED")
-        try:
-            self.count()  # A run that is missing may come back.
-            self.doomed.discard(who[:2])
-        except Refused as refusal:
-            problem = refusal
+            for run in runs:  # Without the lock, because stopping takes time and others want to work.
+                ended = False
+                with contextlib.suppress(Refused):
+                    row = self.row(who, run)
+                    ended = row is None or self.has_ended(who, run, row)
+                if not ended:
+                    with contextlib.suppress(Refused):  # Below it is tried again.
+                        self.stop(who, run, "CANCELLED")
+            self.doomed.discard(who[:2])  # An earlier deletion may have failed.
+            try:
+                self.count()  # A run that is missing may come back.
+            except Refused as refusal:
+                problem = refusal
+                self.doomed.add(who[:2])
+        except BaseException:
+            self.doomed.add(who[:2])
+            raise
+        finally:
+            self.deleting.remove(who[:2])
         self.now()
         for run in runs:
             try:

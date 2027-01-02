@@ -48,6 +48,7 @@ found | word of the runtime counts as a cleanup | test_store_30_stop_without_an_
 found | only the worker is stopped | test_store_29_no_step_while_a_container_runs
 found | start without an answer about containers | test_store_30_stop_without_an_answer
 found | order to stop is forgotten without storage | test_store_30_stop_without_storage
+found | order is forgotten because of what a row says | test_store_53_changed_run
 found | container that couldn't be created goes on | test_store_31_container_that_cannot_be_created
 found | dispatch when the budget is used up exactly | test_store_32_limits_of_the_budget
 found | dispatch doesn't check the budget | test_store_32_limits_of_the_budget
@@ -90,7 +91,7 @@ found | answer that is no list | test_store_46_answers_that_are_no_list_of_names
 found | names of another form | test_store_46_answers_that_are_no_list_of_names
 found | stop waits for other work | test_store_46_stop_does_not_wait_for_other_work
 found | container that starts during a stop | test_store_03_interrupted
-found | deletion of a project ends at the first error | test_store_46_every_container_stops_without_storage
+found | deletion of a project ends at the first error | test_store_53_deletion_goes_on_after_an_error
 found | pass doesn't stop left-over containers | test_store_46_unconfirmed_cleanup_is_charged_and_tried_again
 found | uncertain cleanup isn't charged | test_store_46_unconfirmed_cleanup_is_charged_and_tried_again
 found | wrong report can be replaced | test_store_48_result_of_a_stopped_container
@@ -125,6 +126,39 @@ found | run that can't be read ends the sweep | test_store_51_run_that_cannot_be
 found | what is left counts as deleted | test_store_26_content_that_was_moved
 found | second report comes before the end of a wrong one | test_store_50_second_report_after_a_wrong_one
 found | order to stop a run that didn't exist blocks it | test_store_49_stop_of_a_run_that_does_not_exist
+found | waiting run goes on after a crash | test_store_53_changed_run
+found | store isn't marked as open | test_store_53_changed_run
+found | store is marked before the runs have ended | test_store_53_start_after_a_crash_fails_once
+found | order that couldn't be written is forgotten by closing | test_store_53_changed_run
+found | closing in order counts as a crash | test_store_53_closed_in_order
+found | closing asks for orders before it has the lock | test_store_53_order_that_arrives_while_the_store_closes
+found | store stays locked if the mark can't be removed | test_store_53_mark_that_cannot_be_removed
+found | order that waits isn't known to who closes | test_store_53_order_that_arrives_during_the_acceptance
+found | order that waits is forgotten with another one | test_store_53_run_that_is_admitted_while_its_order_waits
+found | any order counts when the store closes | test_store_53_closed_in_order
+found | run that is missing counts as no order when the store closes | test_store_53_changed_run
+found | changed row counts as the end of the run | test_store_53_changed_run
+found | order that comes too late isn't told apart | test_store_53_order_that_arrives_while_the_store_closes
+found | deletion that comes too late isn't told apart | test_store_53_order_that_arrives_while_the_store_closes
+found | store says too late that it closes | test_store_53_order_that_arrives_while_the_store_closes
+found | crash ends only the first waiting run | test_store_53_one_order_of_two
+found | written order is remembered | test_store_36_what_the_audit_cannot_find
+found | deletion that waits isn't known to who closes | test_store_53_order_that_arrives_during_the_acceptance
+found | deletion that waits is forgotten with another one | test_store_53_two_deletions_at_once
+found | deletion that fails is forgotten | test_store_53_deletion_that_cannot_read_the_runs
+found | run that vanishes ends the deletion | test_store_53_run_that_vanishes_during_a_deletion
+found | deletion stops only one run | test_store_53_order_that_cannot_be_written
+found | deletion holds the lock all the time | test_store_53_deletion_lets_others_work
+found | order that arrives during a step is ignored | test_store_43_change_put_back_after_it_was_found
+found | order of the core for a changed run is forgotten | test_store_53_order_of_the_core_for_a_changed_run
+found | order for a changed run never ends | test_store_53_order_that_is_carried_out_in_the_end
+found | run that is stopping counts as one to stop | test_store_53_order_that_is_carried_out_in_the_end
+found | changed row counts as stopping | test_store_53_changed_run
+found | deletion doesn't notice that a run is missing | test_store_53_changed_run
+found | missing run of somebody else keeps the content | test_store_53_deletion_while_a_run_of_somebody_else_is_missing
+found | deletion blocks the project for ever | test_store_53_deletion_that_cannot_read_the_runs
+found | project that couldn't be deleted goes on | test_store_53_changed_run
+found | deletion asks for the time before it stops | test_store_53_order_that_arrives_during_the_acceptance
 found | step of such a run isn't refused | test_store_48_result_of_a_stopped_container
 found | pass doesn't end such a run | test_store_48_result_of_a_stopped_container
 found | documents of a run that doesn't exist are written | test_store_48_documents_of_a_run_that_does_not_exist
@@ -151,4 +185,4 @@ found | one sync less in each commit | test_store_01_all_steps
 found | unclear commit is always an error | test_commit_that_reports_an_error_but_happened
 found | dispatch without the lock | test_store_04_cancelled_while_the_container_is_created
 
-152 defects, 152 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.
+186 defects, 186 found, 0 not found. Python 3.13.18, SQLite 3.55.0, Linux 6.18.44-fc-v5796.

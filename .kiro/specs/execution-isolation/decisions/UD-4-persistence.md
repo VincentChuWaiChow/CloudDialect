@@ -47,7 +47,7 @@ start, whichever comes first. The audit then says that the content is gone and s
 "deleted" only when nothing is left in the run's directory, and names files that weren't there any more. Until
 then the run stays "expired", every pass tries again, and its audit isn't deleted either.
 If a user deletes a project's data earlier, its active runs are cancelled first; then the same happens
-at once. If that can't be written, it is an [order to stop that can't be written](#orders-to-stop-that-cant-be-written).
+at once. Until all of them are stopped, the project admits no run. If that can't be written, it is an [order to stop that can't be written](#orders-to-stop-that-cant-be-written).
 No approval can come in between. The answer names what stays: the audit metadata, who may read
 it, and until when (REQ-007.8).
 "Deleted" means unlinked, and for the database `secure_delete=ON`. It doesn't mean that a disk can't be
