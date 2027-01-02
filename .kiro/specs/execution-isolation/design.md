@@ -43,7 +43,7 @@ flowchart LR
 | Spec 1 partially implemented; full conformance/handoff incomplete | BG-01 must deliver a qualified compatible dependency before executable integration; API presence and unit tests alone do not close the gate. |
 | Linux only | UD-1 needs gVisor and cgroup v2. macOS and Windows are unsupported and fail closed; no Linux host is qualified yet. |
 | Security controls outside model context | Tools and output are data; concrete operations pass external policy guards. |
-| No ceiling for the input size, and no staffing/cost baseline | UD-5 reference measurements precede budgets; task estimates are planning estimates, not delivery promises. |
+| No staffing/cost baseline | UD-5 reference measurements precede budgets; task estimates are planning estimates, not delivery promises. |
 | Existing licensing and document-format ownership | No dependency additions or license changes here; new dependencies require compatible-license review during implementation. |
 | Five decisions made, none proved | Fail closed until a gate's evidence is accepted. If evidence contradicts a decision, revise the record first, then this design and the tasks. |
 
@@ -200,7 +200,7 @@ fn propose_acceptance(binding: &VerificationBinding, result: &BehavioralResult, 
 
 Depends on contracts, isolated execution, trusted test/oracle selection, source-authenticated observations, ProjectStore and RecoveryCoordinator's final commit gate. `AuthenticatedObservations` is not created by parsing worker JSON marked “trusted.” Qualification must attack runner import shadowing, forged result files, logs and disabled instrumentation. How far an observation can be trusted is an [open risk of UD-1](decisions/UD-1-isolation.md#open-risks); while forged evidence can't be told apart, no obligation that rests on it is accepted.
 
-BehavioralResult is the upstream type, with fields/outcomes deliberately unspecified here pending BG-01. `Deferred`/`EvidenceComplete` never authorize acceptance. Missing/unknown/failed/skipped/stale obligations map to `BlockingGap` or the agreed upstream error mapping. No conversion from structural/semantic success to behavioral pass. Acceptance requires complete current evidence, fresh approval, matching hashes, cleanup confirmation, valid policy/accounting and durable commit. Positive-control acceptance tests accompany all negative suites.
+`prepare` refuses a suite other than the admitted one. BehavioralResult is the upstream type, with fields/outcomes deliberately unspecified here pending BG-01. `Deferred`/`EvidenceComplete` never authorize acceptance. Missing/unknown/failed/skipped/stale obligations map to `BlockingGap` or the agreed upstream error mapping. No conversion from structural/semantic success to behavioral pass. Acceptance requires complete current evidence, fresh approval, matching hashes, cleanup confirmation, valid policy/accounting and durable commit. Positive-control acceptance tests accompany all negative suites.
 
 ### Component: AuditJournal
 
@@ -240,7 +240,7 @@ These are **logical internal data contracts**, not selected IPC/JSON schemas. No
 | Entity / typed handle | Required content and validation | Relationships / query needs |
 |---|---|---|
 | `AuthenticatedCaller`, `Scope` | Validated identity and tenant/project authority from operator integration, not worker claims | One caller may have explicit grants to multiple scopes; every lookup rechecks the requested scope. |
-| `AdmittedContext` | Scope, RunId, AttemptId, InputIdentity, pack/toolchain digests, policy revision, profile ID, mode, reservation and durable admission refs | One run has multiple distinct attempts; admission keyed by scope/run/attempt. |
+| `AdmittedContext` | Scope, RunId, AttemptId, InputIdentity, identity of the protected suite (the test programs), pack/toolchain digests, policy revision, profile ID, mode, reservation and durable admission refs | One run has multiple distinct attempts; admission keyed by scope/run/attempt. |
 | `InputSnapshot`, `ArtifactRef` | Exact bytes/material digests; required origin input and producing attempt for outputs; no path-only identity | Immutable candidate maps to one producing context; scoped digest lookup never bypasses authorization. |
 | `ApprovedProfile`, `ResourceDemand`, `UsageReceipt` | Finite bounds with explicit units, measured workload ID, support evidence, observed consumption or unknown-accounting marker | Profile and enforcement evidence version bound to run; UD-5 supplies actual values. |
 | `EffectiveGrant` | Concrete action/resource/purpose/project, policy binding, validity | Grant does not outlive its valid policy/attempt. |
