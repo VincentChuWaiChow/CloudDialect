@@ -123,7 +123,7 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
   - [ ] 5.1 TASK-011 Implement external authorization and immutable admission
     - Implement grant intersection, separate propose/approve/deploy/delete categories, fresh approval checks, revocation, admitted executable/dependency identity and signer/provenance policy. Consume agreed capability representation only.
     - Files: `EXEC/src/policy.rs`, `EXEC/tests/policy.rs`, `EXEC/tests/fixtures/admission-cases.json`.
-    - Tests: pre-candidate grant succeeds with bound input/context and no future digest; candidate-specific grant or approval requires frozen verification binding; unknown declarations, optional-extension escalation, tamper/substitution, disallowed signer/version, malicious valid signature, expired approval, project mismatch and missing policy; an input at the [ceiling](decisions/UD-5-budgets.md#accounting) is admitted, and one byte or one entry more is refused before anything starts.
+    - Tests: pre-candidate grant succeeds with bound input/context and no future digest; candidate-specific grant or approval requires frozen verification binding; unknown declarations, optional-extension escalation, tamper/substitution, disallowed signer/version, malicious valid signature, expired approval, project mismatch and missing policy; an input, and test programs, at the [ceiling](decisions/UD-5-budgets.md#accounting) are admitted, and one byte or one entry more is refused before anything starts.
     - Done criteria: denied cases never dispatch; approvals and signatures cannot waive isolation/verification; real Spec 1 fixtures validate consumed input.
     - Estimate: 4h. Dependencies: 1.7.
     - Design: DES-004.

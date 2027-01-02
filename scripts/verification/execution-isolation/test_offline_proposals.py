@@ -227,7 +227,8 @@ class OfflineProposalTests(unittest.TestCase):
                   if name not in ("purpose", "accepted_by_owner_on")}
         self.assertEqual(record["approved_limits"], limits | {
             "for": "version 1", "approved_by_owner_on": "2027-01-02", "cpu_time_seconds": 20,
-            "input_bytes": 32 * 1024 * 1024, "input_files": 10_000})
+            "input_bytes": 32 * 1024 * 1024, "input_files": 10_000,
+            "test_program_bytes": 32 * 1024 * 1024, "test_program_files": 10_000})
         self.assertEqual(record["not_approved"], {
             "tolerances of the experiment": "memory 1 %, order to stop within 500 ms, samples at most 100 ms apart, "
                                             "160 MiB of memory to show a single workspace"})
@@ -236,24 +237,24 @@ class OfflineProposalTests(unittest.TestCase):
         self.assertEqual([" ".join(approval.split()) for approval in approvals], [
             "Its ceiling is **32 MiB and 10,000 files**, approved by the owner on 2027-01-02; a larger project is "
             "refused before launch",
+            "The admitted test programs, which only the verifier gets, have the same ceiling, counted separately: "
+            "**32 MiB and 10,000 files**, approved by the owner on 2027-01-02",
             "**Approved by the owner on 2027-01-02:** the ceilings above, 20 s of CPU time included, are the limits of "
             "version 1",
             "## Closure The gate closes when the measurements exist and the owner has approved real limits with a stated "
             "margin above the W1 maximum and ceilings for the input and for the verifier's test programs, and has "
             "accepted the reports"])
-        for open_item in ("Status: **OPEN**", "The ceiling for the input is reasoning, not a measurement",
+        for open_item in ("Status: **OPEN**", "The ceiling for both\n  is reasoning, not a measurement",
                           "1 %, 500 ms and 100 ms are still **proposed**",
-                          "Still open: a ceiling for\nthe verifier's test programs, and the owner's "
-                          "[acceptance of the reports]",
-                          "How to count is our reading and not part of that approval.",
+                          "Still open: the owner's [acceptance of the reports]",
+                          "**How to count** is our reading and not part of these approvals.",
                           "also directories, links and further names of the same file",
                           "The refusal is `[BUDGET_EXHAUSTED]`"):
             self.assertIn(open_item, text)
         register = read("decisions/README.md")
         self.assertEqual(register.count("the report waits for the owner |"), 2)
-        self.assertIn("with 20 seconds of CPU time. Input: 32 MiB and 10,000 files. |", register)
-        self.assertIn("limits approved](UD-5-budgets.md#results); the reports and a ceiling for "
-                      "the verifier's test programs wait for the owner |", register)
+        self.assertIn("with 20 seconds of CPU time. Input and test programs: 32 MiB and 10,000 files each. |", register)
+        self.assertIn("limits approved](UD-5-budgets.md#results); the reports wait for the owner |", register)
 
     def test_runs_in_the_text_are_what_the_reports_say(self):
         plan = read("qualification/isolation-plan.md")

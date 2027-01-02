@@ -44,12 +44,13 @@ supported. The core refuses to run anything without approved limits (REQ-003.1).
 - **Input and results on disk** aren't part of the workspace. A result can't be larger than the
   output limit, because it only leaves through stdout. The size of the input is recorded before
   launch. Its ceiling is **32 MiB and 10,000 files**, approved by the owner on 2027-01-02; a larger project is refused
-  before launch.
-  How to count is our reading and not part of that approval. The input is everything that the worker may read of the
-  project. Sizes are those that the file system states, also for files with holes. Every name below the root counts
+  before launch. The admitted test programs, which only the verifier gets, have the same ceiling, counted separately:
+  **32 MiB and 10,000 files**, approved by the owner on 2027-01-02.
+- **How to count** is our reading and not part of these approvals. The input is everything that the worker may read of
+  the project. Sizes are those that the file system states, also for files with holes. Every name below the root counts
   as a file, also directories, links and further names of the same file, and links aren't followed. Exactly 32 MiB or
-  10,000 is admitted. The refusal is `[BUDGET_EXHAUSTED]`.
-  **Still without a ceiling:** the admitted test programs that only the verifier gets.
+  10,000 is admitted. Too much of either is refused before the worker starts, so that no run ends for it halfway. The
+  refusal is `[BUDGET_EXHAUSTED]`.
 - **After an interruption** the ledger in the database counts. If the use of an interrupted attempt
   is unknown, the whole reservation stays charged and the run ends as `[ACCOUNTING_UNKNOWN]`.
 
@@ -114,8 +115,8 @@ What they don't show:
   and can need a gigabyte. Two containers like W1 would leave about 3.8 times for CPU time; that is an estimate.
 - **How much of the workspace W1 uses.** REQ-003.1 asks for a measured limit. Only the W2 programs say how much they
   wrote.
-- **How large the input may be.** No workload varied it. The ceiling for the input is reasoning, not a measurement: a
-  worker that copies 32 MiB in a few large files still has half of its workspace. Many small files take more, because
+- **How large the input and the test programs may be.** No workload varied them. The ceiling for both
+  is reasoning, not a measurement: a worker that copies 32 MiB in a few large files still has half of its workspace. Many small files take more, because
   a tmpfs stores whole pages of 4 KiB: 10,000 files of 32 MiB in all can need 71 MiB, which doesn't fit. Then the copy
   fails and with it the run. The 10,000 files are an estimate; whether so many fit into the time is unknown.
 - **The limit of one attempt, and the 15 s for cleanup.** Nothing came near either.
@@ -135,5 +136,5 @@ The gate closes when the measurements exist and the owner has approved real limi
 maximum and ceilings for the input and for the verifier's test programs, and has accepted the reports. A different
 supported host needs its own measurement.
 
-Done: the measurements, and the approval of the limits and of the ceiling for the input. Still open: a ceiling for
-the verifier's test programs, and the owner's [acceptance of the reports](README.md#when-a-gate-closes).
+Done: the measurements, and the approval of the limits and of the ceilings for the input and the test programs.
+Still open: the owner's [acceptance of the reports](README.md#when-a-gate-closes).
