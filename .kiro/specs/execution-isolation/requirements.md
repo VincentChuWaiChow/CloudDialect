@@ -6,7 +6,7 @@
 
 CloudDialect is source-available under CloudDialect Community License 1.0. Commercial use requires a separate executed license. This specification does not change the licensing model.
 
-**Status: conditional specification, not implementation-ready.** All requirement evidence is `MISSING`. Documentation validation is not implementation or security evidence. The owner made the five mandated architecture [decisions](decisions/README.md) on 2026-12-28; their evidence is missing.
+**Status: conditional specification, not implementation-ready.** All requirement evidence is `MISSING`. Documentation validation is not implementation or security evidence. The owner made the five mandated architecture [decisions](decisions/README.md) on 2026-12-28; no evidence for them is accepted yet.
 
 **Source hierarchy:** the supplied execution-isolation brief defines intent and includes research pages 12–13 excerpts; checked-in Spec 1 documents define the intended dependency; current source defines what exists. The full research PDF was not independently extracted in this run. The source snapshot is `ad2b4bd0823c1a092e9a331c69a600ecad96bb6c`.
 

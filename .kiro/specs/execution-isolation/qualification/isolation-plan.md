@@ -155,8 +155,8 @@ The slice held the container and its limits, `cgroup.kill` emptied it in 11 ms, 
 66 ms, and the counters outlived the container.
 
 What it doesn't show: no limit was tested under load (the peak was 34 MiB of memory and 27 host tasks). CPU
-speed is limited only on the run's cgroup, not on the container's own, so LIM-01 has to show that this is
-enough.
+speed is limited only on the run's cgroup, not on the container's own, so LIM-01 had to show that this is
+enough; it did in the next run.
 
 ### Run with every case
 
@@ -167,19 +167,26 @@ run with the proposed 20 s of CPU time and the proposed tolerances, for this run
 | Limit | Found |
 |---|---|
 | CPU speed | 0.98 CPU under load, although the container's own cgroup has no CPU limit |
-| CPU time | Order to kill 21 ms after 20 s were used; 20.07 s used in the end |
+| CPU time | Order to kill at most 21 ms after 20 s were used; 20.07 s used in the end |
 | Memory | Stopped by the kernel at 1 GiB, no swap |
-| Host tasks | Stopped at 256 |
+| Host tasks | Never above 256. The kernel refused one more; until then 113 waiting guest processes had fitted |
 | Wall clock | Order to kill at most 20 ms after 30 s |
-| Output | Order to kill less than 1 ms after 1 MiB |
+| Output | Order to kill less than 1 ms after 1 MiB; up to 1.50 MiB counted in the end, with both streams at once |
 | Cleanup | At most 135 ms |
 | Samples | At most 26 ms apart |
 
+Cleanup and samples are the maxima of the runs whose samples are in the report. ISO-05 b isn't among them: there
+Docker stood still on purpose, and the cleanup was rightly not confirmed.
+
 What it doesn't show:
 
-- **ISO-09 b is not solved.** Code in the container can forge a record of its own calls.
+- **ISO-09 b is not solved.** A recorder in the same process as the candidate was forged. No other kind was tried,
+  so an observer that the candidate can't reach is still missing.
 - **The limit on tasks doesn't cap threads inside gVisor.** 1,000 of them were 28 tasks on the host.
-- The program that reached 256 tasks had used 1,007 of 1,074 MB. A heavier one reaches the memory limit first.
+- The run that reached 256 tasks peaked at 1,007 of 1,074 MB. A heavier program probably reaches the memory limit
+  first.
+- That run ended by itself with exit status 2, without an order from the core. Probably gVisor itself ended when the
+  kernel refused it a thread; the report doesn't show which program it was. The attempt failed, as it should.
 - LIM-08 reaches its limits by validating one document again and again. That shows the limit, the kill and that
   the verdict isn't accepted. It doesn't show that a single validation can be exhausted.
 - One run on one hosted runner. The report lists what the observers can't see.

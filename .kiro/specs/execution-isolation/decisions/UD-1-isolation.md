@@ -75,12 +75,13 @@ Checked on 2026-12-28 in the official documentation:
 ## Open risks
 
 - **Riskiest assumption, tested first:** a run's cgroup as the parent of a gVisor container, with
-  Docker's systemd driver. It [held once](../qualification/isolation-plan.md#runs) on 2026-12-31, for a
-  harmless program and without load. LIM-01 to LIM-07 have to show that the limits hold.
+  Docker's systemd driver. It [held once](../qualification/isolation-plan.md#runs) on 2026-12-31 for a
+  harmless program without load, and LIM-01 to LIM-07 passed once on 2027-01-02. Both on one hosted runner.
 - **Observing side effects.** The core can compare answers with results that the container never saw.
   It can't yet prove what a program *did*, for example which S3 calls it made: a recorder in the same
   container can be forged by the program next to it. Such a record doesn't count as independent
-  evidence (REQ-008.13): obligations that rest on one are never accepted, unless ISO-09 b shows a way.
+  evidence (REQ-008.13): obligations that rest on one are never accepted. ISO-09 b [showed no way](../qualification/isolation-plan.md#runs)
+  on 2027-01-02.
   TASK-015 and Spec 3 depend on that.
 - gVisor can have bugs of its own. Side channels, a compromised host and a compromised Docker daemon
   are not covered.
