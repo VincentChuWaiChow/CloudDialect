@@ -304,7 +304,7 @@ class Cases(unittest.TestCase):
                 events, sound = store.audit(ANN, run)
                 names = [event["step"] for event in events]
                 self.assertTrue(sound)
-                self.assertIn(status["state"], ("accepted", "verifying", "blocked", "cancelled"))
+                self.assertIn(status["state"], ("accepted", "blocked", "cancelled"))
                 self.assertEqual(status["state"] == "accepted", "accepted" in names)
                 self.assertEqual(status["state"] == "accepted", status["approver"] is not None)
                 if status["state"] == "blocked":
