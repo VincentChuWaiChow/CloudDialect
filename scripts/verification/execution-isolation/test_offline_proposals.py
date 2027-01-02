@@ -155,7 +155,7 @@ class OfflineProposalTests(unittest.TestCase):
     def test_measurements_are_what_the_reports_say(self):
         record = json.loads(read("qualification/budget-measurements.json"))
         reports = [json.loads((SPEC.parents[2] / path).read_text()) for path in record["reports"]]
-        self.assertEqual(len(reports), 3)
+        self.assertEqual([len(set(record["reports"])), len({json.dumps(report) for report in reports})], [3, 3])
         environment = record["environment"]
         taken = {}
         for report in reports:
@@ -178,6 +178,7 @@ class OfflineProposalTests(unittest.TestCase):
                 "host_tasks_peak": [use["pids.peak"] for use in uses],
                 "wall_clock": [use["wall_ns"] for use in uses],
                 "output": [use["output"] for use in uses],
+                "sample_gap": [round(use["largest gap between samples"] * 1e9) for use in uses],
                 "cleanup": [round(use["cleanup seconds"] * 1e9) for use in uses],
             }
             if all(use["order"] for use in uses):
@@ -189,6 +190,39 @@ class OfflineProposalTests(unittest.TestCase):
                 "p95": sorted(values)[math.ceil(0.95 * len(values)) - 1], "maximum": max(values),
             } for name, values in metrics.items()}
         self.assertEqual({entry["workload"]: entry["metrics"] for entry in record["measurements"]}, wanted)
+        self.assertIn(environment["runsc_version"].removeprefix("release-"), reports[0]["gvisor"]["archive"])
+
+    def test_results_in_the_text_are_the_measured_ones(self):
+        record, text = json.loads(read("qualification/budget-measurements.json")), read("decisions/UD-5-budgets.md")
+        found = {entry["workload"]: entry["metrics"] for entry in record["measurements"]}
+        ceilings = record["experimental_ceilings"]
+        for name, metric, scale, form, ceiling, shown in (
+            ("CPU time", "cpu_time", 1e6, "{:.2f} s", record["proposed_for_owner_approval"]["cpu_time_seconds"],
+             "20 s, proposed"),
+            ("memory", "memory_peak", 1e6, "{:.0f} MB", ceilings["memory_bytes"] / 1e6, "1,074 MB"),
+            ("host tasks", "host_tasks_peak", 1, "{:.0f}", ceilings["host_tasks"], "256"),
+            ("wall clock", "wall_clock", 1e9, "{:.2f} s", ceilings["wall_clock_seconds"], "30 s"),
+        ):
+            used = found["W1"][metric]
+            cells = [form.format(used[column] / scale) for column in ("median", "p95", "maximum")]
+            margin = ceiling / (used["maximum"] / scale)
+            self.assertIn(f"| W1 {name} | {' | '.join(cells)} | {shown} | {margin:.1f} |", text)
+        for name, row, scale, delay, unit in (
+            ("CPU time", "CPU time, 20 s", 1e6, "{:.0f}", "s"), ("wall clock", "Wall clock, 30 s", 1e9, "{:.0f}", "s"),
+            ("output", "Output, 1 MiB", 1024 * 1024, "{:.1f}", "MiB"),
+        ):
+            used = found[f"W2, {name}, beyond"]
+            self.assertIn(f"| {row} | {delay.format(used['stop_delay']['maximum'] / 1e6)} ms | "
+                          f"{used['overshoot']['maximum'] / scale:.2f} {unit}", text)
+        gap, cleanup = (max(metrics[name]["maximum"] for metrics in found.values()) for name in ("sample_gap", "cleanup"))
+        self.assertIn(f"Cleanup took at most {cleanup / 1e9:.2f} s, and samples were at most {gap / 1e6:.0f} ms", text)
+
+    def test_nothing_says_that_a_limit_is_approved(self):
+        record = json.loads(read("qualification/budget-measurements.json"))
+        self.assertTrue(record["status"].endswith("no limit approved"))
+        self.assertIn("**Proposed, not approved:** keep the ceilings", read("decisions/UD-5-budgets.md"))
+        self.assertIn("Real limits are MISSING", read("decisions/UD-5-budgets.md"))
+        self.assertIn("real limits wait for the owner", read("decisions/README.md"))
 
     def test_numbers_stated_twice_agree(self):
         register = read("decisions/README.md")

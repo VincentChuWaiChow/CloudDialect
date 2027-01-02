@@ -30,17 +30,33 @@
   "workloads": [
     {
       "id": "W0",
-      "source_digest": "git blob 281487002fed04725af48d17412428a0ef34256d",
+      "source_digest": {
+        "git objects at the revision": {
+          "scripts/verification/execution-isolation/gvisor_guest.py": "281487002fed04725af48d17412428a0ef34256d",
+          "scripts/verification/execution-isolation/gvisor_experiment.py": "9b730095be171af671d7049b18836b88eb5e1ded"
+        }
+      },
       "repetitions": "30 on each of 3 runners"
     },
     {
       "id": "W1",
-      "source_digest": "git tree 7aeb1e05b4843c74a3e0663ea8fdc4d1ae624c5f",
+      "source_digest": {
+        "git objects at the revision": {
+          "scripts/verification/execution-isolation/gvisor_guest.py": "281487002fed04725af48d17412428a0ef34256d",
+          "scripts/verification/execution-isolation/gvisor_experiment.py": "9b730095be171af671d7049b18836b88eb5e1ded",
+          "examples/python-oss-document-store": "7aeb1e05b4843c74a3e0663ea8fdc4d1ae624c5f"
+        }
+      },
       "repetitions": "30 on each of 3 runners"
     },
     {
       "id": "W2",
-      "source_digest": "git blob 281487002fed04725af48d17412428a0ef34256d",
+      "source_digest": {
+        "git objects at the revision": {
+          "scripts/verification/execution-isolation/gvisor_guest.py": "281487002fed04725af48d17412428a0ef34256d",
+          "scripts/verification/execution-isolation/gvisor_experiment.py": "9b730095be171af671d7049b18836b88eb5e1ded"
+        }
+      },
       "repetitions": "30 on each of 3 runners"
     }
   ],
@@ -50,13 +66,14 @@
     "host_tasks_peak": "tasks, pids.peak",
     "wall_clock": "nanoseconds, monotonic clock",
     "output": "bytes, stdout and stderr before dropping any",
-    "stop_delay": "nanoseconds from crossing a limit to the order to stop",
+    "stop_delay": "nanoseconds to the order to stop: for CPU time from the earliest possible crossing, for output from when the core found the data to read",
     "overshoot": "unit of the limit",
-    "cleanup": "nanoseconds from the order to stop, or else from the end of the last container, to populated 0 and container removed"
+    "cleanup": "nanoseconds from the order to stop, or else from the end of the last container, to populated 0 and container removed",
+    "sample_gap": "nanoseconds, largest gap between two readings of the counters in a run"
   },
   "not_measured": [
     "a whole run: each sample is one container, without a verifier and without the validator of Spec 1",
-    "peak use of the workspace, except by the programs' own statement",
+    "peak use of the workspace, also in W1, except by the programs' own statement",
     "the size of the input"
   ],
   "revision": "26274ad12647746e56fb316ecce710de12218914",
@@ -99,6 +116,12 @@
           "p95": 132,
           "maximum": 132
         },
+        "sample_gap": {
+          "count": 90,
+          "median": 21689515.5,
+          "p95": 24539376,
+          "maximum": 26171755
+        },
         "cleanup": {
           "count": 90,
           "median": 28149620.5,
@@ -139,6 +162,12 @@
           "median": 188.0,
           "p95": 188,
           "maximum": 188
+        },
+        "sample_gap": {
+          "count": 90,
+          "median": 22105864.5,
+          "p95": 25616045,
+          "maximum": 26435608
         },
         "cleanup": {
           "count": 90,
@@ -181,6 +210,12 @@
           "p95": 132,
           "maximum": 132
         },
+        "sample_gap": {
+          "count": 90,
+          "median": 22016900.0,
+          "p95": 25060170,
+          "maximum": 27321863
+        },
         "cleanup": {
           "count": 90,
           "median": 28652938.5,
@@ -221,6 +256,12 @@
           "median": 148.0,
           "p95": 148,
           "maximum": 148
+        },
+        "sample_gap": {
+          "count": 90,
+          "median": 22830032.0,
+          "p95": 25211746,
+          "maximum": 26753410
         },
         "cleanup": {
           "count": 90,
@@ -263,6 +304,12 @@
           "p95": 148,
           "maximum": 148
         },
+        "sample_gap": {
+          "count": 90,
+          "median": 22752180.0,
+          "p95": 25104141,
+          "maximum": 26287194
+        },
         "cleanup": {
           "count": 90,
           "median": 29157560.5,
@@ -303,6 +350,12 @@
           "median": 0.0,
           "p95": 0,
           "maximum": 0
+        },
+        "sample_gap": {
+          "count": 90,
+          "median": 23078581.5,
+          "p95": 25262611,
+          "maximum": 26404610
         },
         "cleanup": {
           "count": 90,
@@ -357,6 +410,12 @@
           "p95": 156,
           "maximum": 156
         },
+        "sample_gap": {
+          "count": 90,
+          "median": 21894720.0,
+          "p95": 24830094,
+          "maximum": 25368410
+        },
         "cleanup": {
           "count": 90,
           "median": 29022980.0,
@@ -397,6 +456,12 @@
           "median": 0.0,
           "p95": 0,
           "maximum": 0
+        },
+        "sample_gap": {
+          "count": 90,
+          "median": 21934353.5,
+          "p95": 24903002,
+          "maximum": 25501649
         },
         "cleanup": {
           "count": 90,
@@ -439,6 +504,12 @@
           "p95": 0,
           "maximum": 0
         },
+        "sample_gap": {
+          "count": 90,
+          "median": 21934973.5,
+          "p95": 24430005,
+          "maximum": 25444162
+        },
         "cleanup": {
           "count": 90,
           "median": 28622727.5,
@@ -479,6 +550,12 @@
           "median": 177.0,
           "p95": 177,
           "maximum": 177
+        },
+        "sample_gap": {
+          "count": 90,
+          "median": 21741557.5,
+          "p95": 24581577,
+          "maximum": 25882982
         },
         "cleanup": {
           "count": 90,
@@ -521,6 +598,12 @@
           "p95": 348,
           "maximum": 348
         },
+        "sample_gap": {
+          "count": 90,
+          "median": 22277953.5,
+          "p95": 24634348,
+          "maximum": 26092156
+        },
         "cleanup": {
           "count": 90,
           "median": 28413966.5,
@@ -562,6 +645,12 @@
           "p95": 132,
           "maximum": 132
         },
+        "sample_gap": {
+          "count": 90,
+          "median": 21727478.0,
+          "p95": 24573976,
+          "maximum": 25331323
+        },
         "cleanup": {
           "count": 90,
           "median": 27921881.0,
@@ -602,6 +691,12 @@
           "median": 0.0,
           "p95": 0,
           "maximum": 0
+        },
+        "sample_gap": {
+          "count": 90,
+          "median": 22572073.5,
+          "p95": 24310491,
+          "maximum": 25670646
         },
         "cleanup": {
           "count": 90,
@@ -656,6 +751,12 @@
           "p95": 156,
           "maximum": 156
         },
+        "sample_gap": {
+          "count": 90,
+          "median": 22297300.0,
+          "p95": 25148320,
+          "maximum": 26497016
+        },
         "cleanup": {
           "count": 90,
           "median": 28778130.0,
@@ -696,6 +797,12 @@
           "median": 156.0,
           "p95": 156,
           "maximum": 156
+        },
+        "sample_gap": {
+          "count": 90,
+          "median": 22007166.5,
+          "p95": 24673199,
+          "maximum": 25094771
         },
         "cleanup": {
           "count": 90,
@@ -738,6 +845,12 @@
           "p95": 156,
           "maximum": 156
         },
+        "sample_gap": {
+          "count": 90,
+          "median": 21761152.0,
+          "p95": 24412111,
+          "maximum": 26159108
+        },
         "cleanup": {
           "count": 90,
           "median": 28286033.0,
@@ -778,6 +891,12 @@
           "median": 524288.0,
           "p95": 524288,
           "maximum": 524288
+        },
+        "sample_gap": {
+          "count": 90,
+          "median": 21925376.5,
+          "p95": 25671990,
+          "maximum": 28368723
         },
         "cleanup": {
           "count": 90,
@@ -820,6 +939,12 @@
           "p95": 1048576,
           "maximum": 1048576
         },
+        "sample_gap": {
+          "count": 90,
+          "median": 21999164.0,
+          "p95": 24751289,
+          "maximum": 26015086
+        },
         "cleanup": {
           "count": 90,
           "median": 28546060.5,
@@ -860,6 +985,12 @@
           "median": 1273856.0,
           "p95": 1712128,
           "maximum": 2215936
+        },
+        "sample_gap": {
+          "count": 90,
+          "median": 21846056.5,
+          "p95": 25690819,
+          "maximum": 26290739
         },
         "cleanup": {
           "count": 90,

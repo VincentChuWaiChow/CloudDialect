@@ -76,21 +76,27 @@ It runs in the experiment for [UD-1](../qualification/isolation-plan.md) and fil
 ## Results
 
 One [run](../qualification/isolation-plan.md#measurements) on three hosted runners with the same image and kernel,
-30 samples per workload and runner. No sample broke a rule. Every figure is in
-[budget-measurements.json](../qualification/budget-measurements.json).
+30 samples per workload and runner. No sample broke a rule. The figures come from
+[budget-measurements.json](../qualification/budget-measurements.json), and a test compares them.
 
 | Use of one container | Median | 95th percentile | Maximum | Ceiling | Ceiling ÷ maximum |
 |---|---|---|---|---|---|
 | W1 CPU time | 2.22 s | 2.52 s | 2.60 s | 20 s, proposed | 7.7 |
-| W1 memory | 51 MB | 59 MB | 65 MB | 1,074 MB | 16 |
+| W1 memory | 51 MB | 59 MB | 65 MB | 1,074 MB | 16.5 |
 | W1 host tasks | 29 | 30 | 30 | 256 | 8.5 |
 | W1 wall clock | 2.33 s | 2.67 s | 2.78 s | 30 s | 10.8 |
 
-| Limit enforced by the core | Latest order to kill after crossing | Most used beyond the limit |
+The runners differed: the most CPU time that W1 used was 2.35 s, 1.98 s and 2.60 s. The reports don't name the
+processor.
+
+| Limit enforced by the core | Latest order to kill | Most used beyond the limit |
 |---|---|---|
 | CPU time, 20 s | 23 ms | 0.09 s |
 | Wall clock, 30 s | 22 ms | 0.26 s, cleanup included |
 | Output, 1 MiB | 2.4 ms | 1.11 MiB, so 2.11 MiB in all |
+
+For CPU time the delay counts from the earliest moment at which the limit can have been crossed, so it is an upper
+bound. For output it counts from when the core found the data to read; time in Docker's pipes isn't in it.
 
 Memory and host tasks never went above their limits. Cleanup took at most 0.41 s, and samples were at most 28 ms
 apart.
@@ -98,13 +104,21 @@ apart.
 What they don't show:
 
 - **Whether real projects fit.** W1 is a small example. A large test suite may need more than 20 s of CPU time.
-- **What a whole run uses.** W1 is one container. A run has two, and Spec 1's validator on top, which wasn't measured.
-  Two containers like W1 would leave about 3.8 times for CPU time; that is an estimate.
+- **What a whole run uses.** W1 is one container. A run has two, and Spec 1's validator on top, which wasn't measured
+  and can need a gigabyte. Two containers like W1 would leave about 3.8 times for CPU time; that is an estimate.
+- **How much of the workspace W1 uses.** REQ-003.1 asks for a measured limit. Only the W2 programs say how much they
+  wrote.
 - **How large the input may be.** No workload varied it.
+- **The limit of one attempt, and the 15 s for cleanup.** Nothing came near either.
 - **Any other host.** All three runners had the same image and kernel.
 
-**Proposed, not approved:** keep the ceilings, 20 s of CPU time included, as the limits of version 1. They hold, and a
-limit that is too low refuses a run instead of letting something through.
+**Proposed, not approved:** keep the ceilings, 20 s of CPU time included, as the limits of version 1. The margin above
+the W1 maximum is the last column of the first table.
+
+- For: the kernel's limits held, and the core stopped every run with the overshoot above.
+- Against: a limit that is too low stops a run midway, and with one attempt that run is lost. Nothing here shows that
+  the limits aren't higher than needed either.
+- Memory may run out before 256 tasks: the run with the most tasks reached 1,047 of 1,074 MB.
 
 ## Closure
 
