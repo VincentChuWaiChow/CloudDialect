@@ -1,6 +1,6 @@
 # UD-1: untrusted code runs in Docker with gVisor
 
-Status: **OPEN**. The owner [decided](README.md) on 2026-12-28; test evidence is MISSING. TASK-001.
+Status: **OPEN**. The owner [decided](README.md) on 2026-12-28; the cases [passed once](../qualification/isolation-plan.md#runs), and the report waits for the owner. TASK-001.
 REQ-001, REQ-002, REQ-005, REQ-008; DES-001, DES-002, DES-008.
 
 ## Rules
