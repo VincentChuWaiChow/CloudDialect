@@ -136,6 +136,12 @@ confirmed, so the order itself can't be relied on to reach the disk. Instead the
 Once the core has begun to close, it answers a new order with `closed`: nobody has taken it, and the caller has to give it
 to the next coordinator. The same goes for an order while no coordinator runs.
 
+**The price,** accepted by the owner on 2027-01-02: after a crash, a power failure or a killed process every run that waits
+for approval has to be done again, in all projects. The same happens after closing in order if an order for an active
+run is still not written, also one of the core's own, or if the disk can't be written at that moment. The alternative was
+a second place for orders, reserved in advance. It would keep these runs, but it fails too if the disk can't be written at
+all, or if the crash comes before the order is written.
+
 ## Files
 
 - **Write:** a new file in the run's directory, with a random name that is never used again; `fsync` the
@@ -215,13 +221,8 @@ them yet.
 4. **Unknown entries** stay and are reported, so content that somebody moved by hand has to be removed by hand.
 5. **CP-3** stores the evidence and the verification document together with the observations, so that the approval is
    for all of them.
-6. **After a crash no run waits for approval any more.** The owner asked for a repair of the lost order to stop before
-   the gate closes. This is its price: after a crash, a power failure or a killed process every run that waits for approval has to
-   be done again, in all projects. The same happens after closing in order if an order for an active run couldn't be
-   written since, also one of the core's own, or if the disk can't be written at that moment. The alternative is a second
-   place for orders, reserved in advance. It would keep these runs, but it fails too if the disk can't be written at all, or if the crash comes before the order is written.
-7. **A store whose `id` is lost or damaged** leaves its containers running until the operator stops them.
-8. **Refused requests from other projects:** whether they need a record of their own, which would be a new kind of data.
+6. **A store whose `id` is lost or damaged** leaves its containers running until the operator stops them.
+7. **Refused requests from other projects:** whether they need a record of their own, which would be a new kind of data.
 
 ## Closure
 
