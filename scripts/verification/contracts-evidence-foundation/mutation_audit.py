@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Prove that the tests behind Spec 1 tasks 2-12 and 15, three rules for manifests and the rules on what
-validation may cost (tasks 10, 13, 14 and 17) can fail.
+"""Prove that the tests behind Spec 1 tasks 2-12 and 15, the rules for
+manifests on syntax, levels, operation ids, missing lists, empty fields and catalog versions (task 16),
+and the rules on what validation may cost (tasks 10, 13, 14 and 17) can fail.
 
 Each case plants one defect against one acceptance criterion in a disposable
 copy of the repository and names the test that must notice it, or the test file
@@ -691,15 +692,57 @@ MUST_CATCH = {
         (16, "arrays count as levels", MANIFEST_VALIDATOR, swap("DeValue::Array(array) => array.into_iter().collect(),\n", "")),
         (16, "the offset is that of the first deep value", MANIFEST_VALIDATOR, swap("value.span().start).min()", "value.span().start).max()")),
     ],
+    ("manifest_validation", "every_operation_lists_its_assumptions_and_limitations_even_if_there_are_none"): [
+        (16, "missing assumptions fail", MANIFEST_VALIDATOR, swap("if list.is_none() {", 'if list.is_none() && field != "assumptions" {')),
+        (16, "missing limitations fail", MANIFEST_VALIDATOR, swap("if list.is_none() {", 'if list.is_none() && field != "limitations" {')),
+        (16, "an empty list passes", MANIFEST_VALIDATOR, swap("if list.is_none() {", "if list.as_ref().is_none_or(Vec::is_empty) {")),
+        (16, "an unsupported operation needs both lists", MANIFEST_VALIDATOR, swap(
+            "if list.is_none() {", "if list.is_none() && operation.behavioral_fidelity != ManifestFidelity::Unsupported {")),
+        (16, "every operation needs both lists", MANIFEST_VALIDATOR, swap("if list.is_none() {", "if list.is_none() && index > 0 {")),
+        (16, "every missing list is reported", MANIFEST_VALIDATOR, swap("if list.is_none() {", "if list.is_none() && index < 2 {")),
+    ],
+    ("manifest_validation", "every_empty_field_of_pack_source_and_target_is_reported"): [
+        (16, "an empty pack.name fails", MANIFEST_VALIDATOR, swap('            ("pack.name", &manifest.pack.name),\n', "")),
+        (16, "an empty pack.description fails", MANIFEST_VALIDATOR, swap('            ("pack.description", &manifest.pack.description),\n', "")),
+        (16, "an empty source.cloud fails", MANIFEST_VALIDATOR, swap('            ("source.cloud", &manifest.source.cloud),\n', "")),
+        (16, "an empty source.service fails", MANIFEST_VALIDATOR, swap('            ("source.service", &manifest.source.service),\n', "")),
+        (16, "an empty source.language fails", MANIFEST_VALIDATOR, swap('            ("source.language", &manifest.source.language),\n', "")),
+        (16, "an empty target.cloud fails", MANIFEST_VALIDATOR, swap('            ("target.cloud", &manifest.target.cloud),\n', "")),
+        (16, "an empty target.service fails", MANIFEST_VALIDATOR, swap('            ("target.service", &manifest.target.service),\n', "")),
+        (16, "a space is not empty", MANIFEST_VALIDATOR, swap("if value.is_empty() {\n                report(\n                    path,", "if value.trim().is_empty() {\n                report(\n                    path,")),
+    ],
+    ("manifest_validation", "every_toolchain_dependency_needs_a_name_whatever_the_operations_are"): [
+        (16, "a nameless tool fails", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if false {")),
+        (16, "every nameless tool is reported", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if dependency.name.is_empty() && index < 3 {")),
+        (16, "the first tool needs a name too", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if dependency.name.is_empty() && index > 0 {")),
+        (16, "a space is a name", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if dependency.name.trim().is_empty() {")),
+    ],
+    ("manifest_validation", "the_minimum_catalog_version_is_not_above_the_maximum"): [
+        (16, "a minimum above the maximum fails", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.cmp_precedence(&max).is_gt() && false")),
+        (16, "equal versions pass", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.cmp_precedence(&max).is_ge()")),
+        (16, "build metadata does not count", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min > max")),
+        (16, "versions are not compared as text", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.to_string() > max.to_string()")),
+        (16, "the patch number counts", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.cmp_precedence(&max).is_gt() && (min.major, min.minor, max.pre.is_empty()) != (max.major, max.minor, min.pre.is_empty())")),
+        (16, "prereleases are not compared as text", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "(min.major, min.minor, min.patch, min.pre.is_empty(), min.pre.as_str()) > (max.major, max.minor, max.patch, max.pre.is_empty(), max.pre.as_str())")),
+    ],
+    ("manifest_validation", "every_empty_operation_id_is_reported_where_it_stands"): [
+        (16, "an empty operation id fails", MANIFEST_VALIDATOR, swap("if operation.id.is_empty() {", "if false {")),
+        (16, "an unsupported operation needs an id too", MANIFEST_VALIDATOR, swap(
+            "if operation.id.is_empty() {", "if operation.id.is_empty() && operation.behavioral_fidelity != ManifestFidelity::Unsupported {")),
+        (16, "every empty operation id is reported", MANIFEST_VALIDATOR, swap(
+            "if operation.id.is_empty() {", "if operation.id.is_empty() && !operation_ids.contains(&operation.id) {")),
+    ],
     ("manifest_validation", "every_repeated_operation_id_is_reported_where_it_stands"): [
         (16, "a repeated operation id fails", MANIFEST_VALIDATOR, swap("if !operation_ids.insert(&operation.id) {", "if !operation_ids.insert(&operation.id) && false {")),
         (16, "equal entries repeat an id too", MANIFEST_VALIDATOR, swap(
             "if !operation_ids.insert(&operation.id) {",
             "if !operation_ids.insert(&operation.id) && !manifest.operations[..index].contains(operation) {")),
         (16, "operation ids differ in case", MANIFEST_VALIDATOR, swap("operation_ids.insert(&operation.id)", "operation_ids.insert(operation.id.to_lowercase())")),
-        (16, "the repetition is reported where it stands", MANIFEST_VALIDATOR, swap('"operations[{index}].id"', '"operations[{}].id", index - 1')),
+        (16, "the repetition is reported where it stands", MANIFEST_VALIDATOR, swap(
+            'operations[{index}].id"),\n                    ErrorCategory::Semantic,\n                    "Operation identifier must be unique"',
+            'operations[{}].id", index - 1),\n                    ErrorCategory::Semantic,\n                    "Operation identifier must be unique"')),
     ],
-    ("manifest_semantic", "a_repeated_operation_id_fails_before_the_store_is_asked"): [
+    ("manifest_semantic", "a_repeated_or_empty_operation_id_fails_before_the_store_is_asked"): [
         (16, "a repeated operation id fails locally", MANIFEST_VALIDATOR, swap("if local.outcome == ManifestOutcome::Fail {", "if false {")),
     ],
     ("validation_cost", "an_error_holds_a_short_identifier_and_the_result_the_whole_one"): [

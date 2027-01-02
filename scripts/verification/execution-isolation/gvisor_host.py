@@ -51,9 +51,8 @@ MIB = 1 << 20
 MEMORY, TASKS, WORKSPACE, OUTPUT = 1024 * MIB, 256, 64 * MIB, MIB  # The ceilings of UD-5; one CPU.
 LIMITS = {"cpu.max": "100000 100000", "memory.max": str(MEMORY), "memory.swap.max": "0", "pids.max": str(TASKS)}
 PROPERTIES = {"CPUQuotaPerSecUSec": 1_000_000, "MemoryMax": MEMORY, "MemorySwapMax": 0, "TasksMax": TASKS}
-WALL_CLOCK, CLEANUP = 30, 15  # seconds
+WALL_CLOCK, CLEANUP, CPU_TIME = 30, 15, 20  # seconds
 # Proposed in UD-5, not approved. A run with these cases needs the owner's yes to each of them.
-CPU_TIME = 20  # seconds
 MEMORY_TOLERANCE = 0.01
 ORDER_WITHIN = 0.5  # seconds between crossing a limit and the order to kill
 SAMPLE_GAP = 0.1  # seconds; samples further apart make a result invalid

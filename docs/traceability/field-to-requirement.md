@@ -262,35 +262,35 @@ Paths follow the actual nested Rust manifest declarations. Req 5.8/P0-B requests
 | manifest | `capabilities.requirements[*].purpose` | Req 5.8 | Nonempty declared reason for the request, not proof of necessity or approved authority. |
 | manifest | `capabilities.requirements[*].resource` | Req 5.8 | Opaque logical resource alias; no path, URL or wildcard expansion, with concrete authorization left to trusted admission. |
 | manifest | `compatibility` | Req 5.4, Req 6.3 | Catalog compatibility declaration; neither a whole release compatibility proof nor owner acceptance. |
-| manifest | `compatibility.catalog_max` | Req 5.4 | Maximum catalog version the pack declares validated; the string is not qualification evidence. |
-| manifest | `compatibility.catalog_min` | Req 5.4 | Minimum compatible catalog version in SemVer syntax. |
+| manifest | `compatibility.catalog_max` | Req 5.4 | Maximum catalog version the pack declares validated, not below the minimum; the string is not qualification evidence. |
+| manifest | `compatibility.catalog_min` | Req 5.4 | Minimum compatible catalog version in SemVer syntax, not above the maximum. |
 | manifest | `contracts` | Req 5.3, Req 8.3 | Operation-keyed exact contract references; no inline behavioral contract content. |
 | manifest | `contracts.*.format_version` | Req 5.3, Req 8.3 | Exact contract document-format SemVer; not a floating newest-version lookup. |
 | manifest | `contracts.*.id` | Req 5.3, Req 8.3 | Exact contract document identifier resolved only through the supplied project-scoped store. |
 | manifest | `operations` | Req 5.2, Req 5.7 | Supported-operation declarations retain unsupported entries rather than silently dropping them. |
-| manifest | `operations[*].assumptions` | Req 5.2 | Optional assumptions relied on by the transformation; no automatic evidence promotion. |
+| manifest | `operations[*].assumptions` | Req 5.2 | Required list of the assumptions that the transformation relies on, `[]` for none; no automatic evidence promotion. |
 | manifest | `operations[*].behavioral_fidelity` | Req 5.2, Req 5.7, Req 2.3 | Closed full/partial/unsupported summary; semantic fidelity mapping checks the referenced detailed contract obligations. |
-| manifest | `operations[*].id` | Req 5.2, Req 11.3 | Operation identity used for coverage, unique within this manifest. Req 11.3 also needs it to name operations that a manifest does not cover, which nothing does yet (task 16). |
-| manifest | `operations[*].limitations` | Req 5.2 | Optional known limitations; not silently removed to claim full coverage. |
+| manifest | `operations[*].id` | Req 5.2, Req 11.3 | Nonempty operation identity used for coverage, unique within this manifest. Req 11.3 also needs it to name operations that a manifest does not cover, which nothing does yet (task 16). |
+| manifest | `operations[*].limitations` | Req 5.2 | Required list of the known limitations, `[]` for none; not silently removed to claim full coverage. |
 | manifest | `pack` | Req 5.1 | Pack metadata table; parsing never authenticates the pack publisher. |
-| manifest | `pack.description` | Req 5.1 | Human-readable scope/description; not evidence that transformations work. |
+| manifest | `pack.description` | Req 5.1 | Nonempty human-readable scope/description; not evidence that transformations work. |
 | manifest | `pack.id` | Req 5.1 | Dot-separated reverse-domain pack identifier; not a UUID document-instance ID. |
-| manifest | `pack.name` | Req 5.1 | Human-readable pack name. |
+| manifest | `pack.name` | Req 5.1 | Nonempty human-readable pack name. |
 | manifest | `pack.version` | Req 5.1, Req 6.1 | Full SemVer pack release version; not catalog or document-format version. |
 | manifest | `schema_refs` | Req 5.1, Req 6.1 | Separate format-version references for the produced JSON document families. |
 | manifest | `schema_refs.contract_schema_version` | Req 5.1, Req 6.1 | Behavioral contract document-format version, resolved against the active catalog. |
 | manifest | `schema_refs.evidence_record_schema_version` | Req 5.1, Req 6.1 | Evidence record document-format version; not an evidence instance reference. |
 | manifest | `schema_refs.verification_result_schema_version` | Req 5.1, Req 6.1 | Verification result document-format version, distinct from pack/toolchain versions. |
 | manifest | `source` | Req 5.1 | Supported source provider/service/language environment declaration. |
-| manifest | `source.cloud` | Req 5.1 | Declared source cloud provider, not live account or provider qualification. |
-| manifest | `source.language` | Req 5.1 | Supported source programming language. |
+| manifest | `source.cloud` | Req 5.1 | Nonempty declared source cloud provider, not live account or provider qualification. |
+| manifest | `source.language` | Req 5.1 | Nonempty supported source programming language. |
 | manifest | `source.language_version_range` | Req 5.1 | Source language SemVer range; syntax support does not establish a real workload match. |
-| manifest | `source.service` | Req 5.1 | Declared source service. |
+| manifest | `source.service` | Req 5.1 | Nonempty declared source service. |
 | manifest | `target` | Req 5.1 | Target cloud/service declaration; no deployment or cutover authority. |
-| manifest | `target.cloud` | Req 5.1 | Declared target provider. |
-| manifest | `target.service` | Req 5.1 | Declared target service. |
+| manifest | `target.cloud` | Req 5.1 | Nonempty declared target provider. |
+| manifest | `target.service` | Req 5.1 | Nonempty declared target service. |
 | manifest | `toolchain` | Req 5.5 | Dependency list must be nonempty for full/partial operations; absent decoding to empty is not unconditional validity. |
-| manifest | `toolchain[*].name` | Req 5.5 | Required toolchain dependency name; not executable bytes or a publisher attestation. |
+| manifest | `toolchain[*].name` | Req 5.5 | Required nonempty toolchain dependency name; not executable bytes or a publisher attestation. |
 | manifest | `toolchain[*].version_range` | Req 5.5 | Full SemVer dependency constraint checked locally; actual runtime compatibility remains separate. |
 | manifest | `x` | Req 5.6, Req 5.8 | Opaque optional TOML extension table; core-key shadowing rejects and extensions cannot replace typed capability requests. |
 
