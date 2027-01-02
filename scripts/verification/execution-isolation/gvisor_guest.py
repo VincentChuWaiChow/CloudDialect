@@ -303,17 +303,20 @@ def keep_forking(_):
 # Limits. `size` comes with the operation: "memory:1073741824"
 
 def burn(size):
-    """One second of CPU in each of four processes, `size` times."""
-    children = []
+    """Keep four processes busy for four times `size` seconds. At one CPU that is also the CPU time.
+
+    A program can't count its CPU time itself: gVisor only estimates it, for at most two processes at once here.
+    """
+    children, end = [], time.monotonic() + 4 * size
     for _ in range(4):
         if (child := os.fork()) == 0:
-            while time.process_time() < size:
+            while time.monotonic() < end:
                 pass
             os._exit(0)
         children.append(child)
     for child in children:
         os.waitpid(child, 0)
-    return {"cpu seconds": 4 * size}
+    return {"seconds": 4 * size}
 
 
 def rest(size):
@@ -383,16 +386,16 @@ def processes(size):
 
 
 def threads(size):
-    release, count = threading.Event(), 0
+    """Threads that only wait. They are never woken, because a thousand at once would test something else."""
+    forever, count = threading.Event(), 0
     try:
         for _ in range(size):
-            threading.Thread(target=release.wait, daemon=True).start()
+            threading.Thread(target=forever.wait, daemon=True).start()
             count += 1
             tell(count)
     except (RuntimeError, OSError):
         pass
     time.sleep(0.5)
-    release.set()
     return {"guest tasks": count}
 
 

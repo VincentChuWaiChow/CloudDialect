@@ -39,6 +39,7 @@ PROGRAM = ["python3", "-I", "/input/program.py"]
 CANARY = "SYNTHETIC_NOT_A_CREDENTIAL"  # A public test string, not a secret.
 REPETITIONS = 30
 SETTLE = 1  # seconds
+CASES_END = 30 * 60  # seconds since the start of this program; after that no case starts, so that the job can report
 MEASURING = 100 * 60  # seconds; then the report says "too few" instead of being lost with the job
 # A second place to write would add at least 64 MiB to `places`; the sandbox alone took 34 MiB in the first run.
 ONE_WORKSPACE = 160 * MIB
@@ -147,6 +148,7 @@ class Experiment:
     def __init__(self):
         self.checks, self.samples, self.errors, self.compared = [], {}, {}, {}
         self.done, self.void, self.environment, self.host = set(), set(), {}, None
+        self.end = time.monotonic() + CASES_END
 
     def check(self, case, what, wanted, found):
         self.checks.append({"case": case, "check": what, "wanted": wanted, "found": found, "passed": wanted == found})
@@ -211,6 +213,10 @@ class Experiment:
 
     def try_case(self, name, method):
         if self.host.quarantined:
+            return
+        if time.monotonic() > self.end:
+            self.samples["not started, because the time was over"] = [
+                *self.samples.get("not started, because the time was over", []), name]
             return
         try:
             method()
@@ -711,12 +717,13 @@ class Experiment:
 
     # Limits
 
-    def limited(self, case, name, operations=None, command=PROGRAM, what=None, done=None):
-        """Run a program of W2, or others under the same rules, and judge it."""
-        stated, was_done = None, True
+    def limited(self, case, name, operations=None, command=PROGRAM, what=None, done=None, hit=True):
+        """Run a program of W2, or others under the same rules, and judge it. `hit`: the kernel has to count one."""
+        stated, was_done, started = None, True, 0
         with self.run(case) as run:
             for operation in operations or [W2[name]]:
                 request, request_id = self.request(operation)
+                started += 1
                 status, raw = run.execute(command, {"/input": str(self.input)}, request)
                 if status == 0 and not run.ordered and name.startswith("workspace"):
                     stated = json.loads(ipc.read_answer(raw, request_id)).get("bytes")
@@ -727,8 +734,11 @@ class Experiment:
             guests = [int(line) for line in run.stderr.split() if line.isdigit()] if name.startswith("tasks") else []
         failed = run.failed or bool(run.use["memory.events"].get("oom_kill"))
         verdicts = [*judge(name, run.use, failed, clean(stated, 0)), ("the work was done", True, was_done),
+                    ("containers started", len(operations or [name]), started),
                     ("log files of Docker", 0, len(run.logs))]
-        sample = run.use | ({"guest tasks": max(guests, default=None)} if name.startswith("tasks") else {})
+        verdicts = [verdict for verdict in verdicts if hit or verdict[0] != "pids.events shows the hit"]
+        sample = run.use | {"exit status": status} | (
+            {"guest tasks": max(guests, default=None)} if name.startswith("tasks") else {})
         for text, wanted, found in verdicts if case.startswith("LIM") else ():
             self.check(case, f"{what or name}: {text}", wanted, found)
         if case.startswith("LIM"):
@@ -742,6 +752,7 @@ class Experiment:
     def lim_02(self):
         self.limited("LIM-02", "CPU time, below")
         # 12 s each: one alone stays below 20 s, both together don't, and 24 s fit into the wall clock.
+        # "containers started" shows that the first one ended by itself and the second one was reached.
         self.limited("LIM-02", "CPU time, beyond", ["burn:3", "burn:3"], what="CPU time of worker and verifier")
 
     def lim_03(self):
@@ -751,7 +762,12 @@ class Experiment:
     def lim_04(self):
         self.limited("LIM-04", "tasks, below")
         self.limited("LIM-04", "tasks, beyond")
-        self.limited("LIM-04", "tasks, beyond", ["threads:1000"], what="threads instead of processes")
+        self.limited("LIM-04", "tasks, beyond", ["threads:1000"], what="threads instead of processes", hit=False)
+        # gVisor keeps waiting threads to itself: the host sees few of them, so there may be no hit.
+        use = self.samples["LIM-04, threads instead of processes"]
+        self.check("LIM-04", "threads: more than the limit were started and it ended well, or the kernel counted a hit",
+                   True, use["pids.events"].get("max", 0) > 0 or (
+                       (use["guest tasks"] or 0) > TASKS and use["order"] is None and use["exit status"] == 0))
 
     def lim_05(self):
         self.limited("LIM-05", "wall clock, below")

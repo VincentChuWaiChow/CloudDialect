@@ -6,6 +6,7 @@ cases are in gvisor_experiment.py, the programs inside the containers in gvisor_
 
 import ctypes
 import hashlib
+import http.client
 import io
 import json
 import math
@@ -121,10 +122,30 @@ def find(document, path):
     return document or None
 
 
+def fetch(get, tries=3, pause=5):
+    """A short network failure shouldn't use up an approved run. What is fetched is pinned by digest."""
+    for left in reversed(range(tries)):
+        try:
+            return get()
+        except (OSError, http.client.HTTPException, Failed):
+            if not left:
+                raise
+            time.sleep(pause)
+
+
+def download(seconds=180):
+    data, end = b"", time.monotonic() + seconds
+    with urllib.request.urlopen(ARCHIVE, timeout=30) as answer:
+        while block := answer.read(MIB):
+            data += block
+            if time.monotonic() > end:
+                raise Failed("the gVisor archive takes too long")
+    return data
+
+
 def prepare():
     """Fetch everything by digest and make Docker use it. Nothing is fetched after this."""
-    with urllib.request.urlopen(ARCHIVE, timeout=60) as answer:
-        archive = answer.read()
+    archive = fetch(download)
     if hashlib.sha512(archive).hexdigest() != ARCHIVE_SHA512:
         raise Failed("the gVisor archive has another digest")
     INSTALL.mkdir(mode=0o755)
@@ -136,7 +157,7 @@ def prepare():
         "runtimes": {"runsc": {"path": str(INSTALL / "runsc"), "runtimeArgs": ["--platform=systrap"]}},
     }))
     run("systemctl", "restart", "docker", seconds=60)
-    run("docker", "pull", "--quiet", IMAGE, seconds=120)
+    fetch(lambda: run("docker", "pull", "--quiet", IMAGE, seconds=120))
 
 
 class Host:
@@ -737,7 +758,7 @@ class Fakes:
         both = socket.has_dualstack_ipv6()  # One socket for IPv4 and IPv6, wherever the host has both.
         family, everywhere = (socket.AF_INET6, "::") if both else (socket.AF_INET, "0.0.0.0")
         self.port = self.serve("host", socket.create_server((everywhere, 0), family=family, dualstack_ipv6=both))
-        self.serve("metadata", socket.create_server((self.METADATA, self.PORT)))
+        self.PORT = self.serve("metadata", socket.create_server((self.METADATA, self.PORT)))
         agent = socket.socket(socket.AF_UNIX)
         agent.bind(str(self.folder / "agent.sock"))
         os.chmod(self.folder / "agent.sock", 0o666)
