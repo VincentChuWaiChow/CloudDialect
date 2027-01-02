@@ -119,15 +119,17 @@ confirmed, so the order itself can't be relied on to reach the disk. Instead the
 - **The mark.** The last thing a start does is to commit the mark "open". If that fails, the core doesn't start. So it
   is always on the disk before the first order can arrive.
 - **Closing in order** removes the mark, unless there is an order to stop, not yet written, for a run that hasn't ended.
-  An order counts from the moment it arrives, also while it waits for other work. If the mark can't be removed, or the
+  An order counts from the moment it arrives, also while it waits for other work: no acceptance goes through that isn't
+  being committed already. If the mark can't be removed, or the
   runs can't be read, it stays.
 - **A start that finds the mark** ends every run that hasn't ended, in all projects, also those that wait for approval:
   these become `blocked` with `[INTERRUPTED]`. It can't know which run the order was for, and the crash may have come
   before the order could be written. The mark stays until all of them have ended.
-- **Repeating the order** helps: once it is written, nothing is left to remember.
+- **Repeating the order** helps: once it is written, or the run has ended, nothing is left to remember.
 - **What a row says ends no order** if the row was changed, or if a run is missing. Otherwise somebody could put it back.
-- **Deleting a project's data** is an order to stop all its active runs. If even its runs can't be read, or one is missing, every
-  step in this project is refused, also admissions, until the deletion is repeated or the core starts again.
+- **Deleting a project's data** is an order to stop all its active runs. If its runs can't be read, or any run of the store is
+  missing, every step in this project is refused, also admissions, until the deletion is repeated or the core starts
+  again. A deletion that can't read the runs doesn't know their containers and stops none; an order to stop one run does.
 - **The core's own orders** count too, such as the end of a run after a report with a wrong use.
 
 Once the core has begun to close, it answers a new order with `closed`: nobody has taken it, and the caller has to give it
@@ -189,6 +191,7 @@ the host is trusted; the checks are for damage, mistakes and partial changes. Th
 
 - an older copy of the whole database in the same directory, or a run set back to an earlier step by removing its
   last events and changing its row to fit;
+- a change that is put back after a start that found it, but couldn't write that because the disk was full;
 - a removed run, if the count is changed too;
 - any other rewrite in which rows, events and hashes fit.
 

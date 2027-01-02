@@ -272,9 +272,10 @@ class Store:
             self.write("UPDATE store SET open = ?", (int(still()),))
 
     def order_left(self):
-        """Is there an order to stop for a run that hasn't ended?"""
+        """Is there an order to stop, not yet written, for a run that hasn't ended?"""
         self.count()  # A run that is missing may come back.
         return any({(who.tenant, who.project, run), who[:2]} & self.doomed and not self.has_ended(who, run, row)
+                   and not (row["state"] == "stopping" and self.sound(who, run, row))
                    for who, run, row in self.everything())
 
     def has_ended(self, who, run, row):
@@ -495,8 +496,6 @@ class Store:
                     raise Refused("state")
                 if name == "admitted":  # An order to stop a run that didn't exist means nothing.
                     self.doomed.discard(key)
-                if {key, key[:2]} & self.doomed and not ending:
-                    raise Refused("AUDIT_UNAVAILABLE")
                 if row["container"] in self.halted and not ending and name != "refused":
                     raise Refused("ACCOUNTING_UNKNOWN")
                 if name in ("dispatched", "worked", "verified", "accepted") and now >= self.approval_until(row):
@@ -533,6 +532,8 @@ class Store:
                 for file in files:
                     self.write("INSERT INTO file VALUES (?, ?, ?, ?, ?, ?)", (*key, *file))
                 self.write("INSERT INTO event VALUES (?, ?, ?, ?, ?)", (*key, last + 1, body))
+                if {key, key[:2]} & self.doomed and not ending:  # Last, because an order may have arrived meanwhile.
+                    raise Refused("AUDIT_UNAVAILABLE")
         except Refused as refusal:
             # After an unclear error the row decides whether the step happened.
             if refusal.code != "AUDIT_UNAVAILABLE" or not head or (self.row(who, run) or {}).get("head") != head:
@@ -796,6 +797,9 @@ class Store:
                 self.doomed.discard(key)
             except Refused as refusal:
                 problem = refusal  # Whatever it says, the order is kept: the row may have been changed.
+                if refusal.code == "state":
+                    with contextlib.suppress(Refused):
+                        self.find_change(who, run)
             for name in self.both(who, run):  # Again, because one may have started in between.
                 self.halt(name)
             clean = self.gone(who, run)
@@ -884,15 +888,18 @@ class Store:
             self.doomed.add(who[:2])  # Again: another deletion may have removed it in the meantime.
             runs = [row["run"] for row in self.query(
                 "SELECT run FROM run WHERE tenant = ? AND project = ? ORDER BY run", who[:2])]
-            for run in runs:
-                ended = False
-                with contextlib.suppress(Refused):
-                    ended = self.has_ended(who, run, self.row(who, run))
-                if not ended:
-                    with contextlib.suppress(Refused):  # Below it is tried again.
-                        self.stop(who, run, "CANCELLED")
+        for run in runs:  # Without the lock, because stopping takes time and others want to work.
+            ended = False
+            with contextlib.suppress(Refused):
+                ended = self.has_ended(who, run, self.row(who, run))
+            if not ended:
+                with contextlib.suppress(Refused):  # Below it is tried again.
+                    self.stop(who, run, "CANCELLED")
+        try:
             self.count()  # A run that is missing may come back.
             self.doomed.discard(who[:2])
+        except Refused as refusal:
+            problem = refusal
         self.now()
         for run in runs:
             try:
@@ -943,6 +950,7 @@ class Store:
             if row["ended"] is None:
                 self.stop(who, run, "RECOVERY_BLOCKED")
             else:
+                self.doomed.add((who.tenant, who.project, run))
                 for name in self.both(who, run):
                     self.halt(name)
                 self.end(who, run, "RECOVERY_BLOCKED", clean=self.gone(who, run))

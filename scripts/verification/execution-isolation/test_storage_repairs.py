@@ -1978,7 +1978,8 @@ class Repairs(unittest.TestCase):
     def test_store_53_changed_run(self):
         """What a changed row says is no proof that the run has ended, or that it doesn't exist."""
         for change, back in (("state = 'accepted', ended = admitted", "state = 'verifying', ended = NULL"),
-                             ("ended = admitted", "ended = NULL"), ("run = 'x'", "run = 'r1'")):
+                             ("ended = admitted", "ended = NULL"),
+                             ("state = 'stopping'", "state = 'verifying'"), ("run = 'x'", "run = 'r1'")):
             for order in ("stop", "delete"):
                 for why in ("nothing", "full disk"):
                     for restart in (False, True):
@@ -1991,7 +1992,7 @@ class Repairs(unittest.TestCase):
                             with full_disk() if why == "full disk" else contextlib.nullcontext(), \
                                     contextlib.suppress(Refused):
                                 store.stop(ANN, "r1", "REVOKED") if order == "stop" else store.delete(ANN)
-                            if restart and change == "run = 'x'":
+                            if restart:
                                 store.close()
                             self.edit(f"UPDATE run SET {back}")
                             with self.assertRaises(Refused):
@@ -2026,6 +2027,88 @@ class Repairs(unittest.TestCase):
         with mock.patch.object(store, "query", unreadable):
             self.refused("RECOVERY_BLOCKED", store.delete, ANN)
         self.refused("AUDIT_UNAVAILABLE", store.dispatch, ANN, "r1")
+
+    def test_store_53_deletion_while_a_run_of_somebody_else_is_missing(self):
+        store = self.open()
+        self.until("accepted", store)
+        self.until("verified", store, "waiting")
+        self.until("accepted", store, "other", OTHER_TENANT)
+        self.edit("UPDATE store SET runs = runs + 1")
+        self.refused("RECOVERY_BLOCKED", store.delete, ANN)
+        self.assertEqual([store.status(ANN, run)["content"] for run in ("r1", "waiting")], ["deleted", "deleted"])
+
+    def test_store_53_order_of_the_core_for_a_changed_run(self):
+        store = self.open()
+        self.until("verified", store)
+        approved = store.status(ANN, "r1")["binding"]
+        self.edit("UPDATE run SET state = 'accepted', ended = admitted")
+        with full_disk():
+            self.refused("AUDIT_UNAVAILABLE", store.tidy)
+        self.edit("UPDATE run SET state = 'verifying', ended = NULL")
+        self.refused("AUDIT_UNAVAILABLE", store.accept, ANN, "r1", approved)
+        self.open()
+        self.ended()
+
+    def test_store_53_order_that_arrives_during_the_acceptance(self):
+        """The acceptance asks the runtime and reads all files. That takes time."""
+        for order in ("stop", "delete"):
+            with self.subTest(order):
+                self.again()
+                store = self.open()
+                self.until("verified", store)
+                load, threads = store.load, []
+
+                def slow(*arguments):
+                    if not threads:
+                        threads.append(threading.Thread(target=lambda: (
+                            store.stop(ANN, "r1", "CANCELLED") if order == "stop" else store.delete(ANN))))
+                        threads[0].start()
+                        limit = time.monotonic() + 10
+                        while not store.doomed and time.monotonic() < limit:
+                            time.sleep(0.001)
+                    return load(*arguments)
+
+                with mock.patch.object(store, "load", slow):
+                    self.refused("AUDIT_UNAVAILABLE", self.accept, store)
+                threads[0].join(10)
+                self.assertEqual(store.status(ANN, "r1")["state"], "cancelled")
+
+    def test_store_53_order_that_is_carried_out_in_the_end(self):
+        """Then nobody else loses a run that waits."""
+        store = self.open()
+        self.until("verified", store)
+        self.until("worker", store, "stopping")
+        self.until("verified", store, "other", OTHER_TENANT)
+        self.edit("UPDATE run SET state = 'accepted', ended = admitted WHERE run = 'r1'")
+        self.refused("state", store.stop, ANN, "r1", "REVOKED")
+        with mock.patch.object(store, "end", side_effect=Refused("AUDIT_UNAVAILABLE")):
+            self.refused("AUDIT_UNAVAILABLE", store.stop, ANN, "stopping", "REVOKED")
+        with full_disk():
+            self.refused("AUDIT_UNAVAILABLE", store.stop, ANN, "stopping", "REVOKED")
+        self.accept(self.open(), "other", OTHER_TENANT)
+
+    def test_store_53_deletion_lets_others_work(self):
+        """It takes the lock for each run, not for all of them."""
+        store, stop, answers = self.open(), self.containers.stop, []
+        for run in ("r1", "r2", "r3"):
+            self.until("worker", store, run)
+
+        def other():
+            store.admit(OTHER_TENANT, "other", b"x", 1, 1)
+            answers.append(store.row(ANN, "r3")["ended"])
+
+        thread = threading.Thread(target=other)
+
+        def slow(name):
+            if name == store.name(ANN, "r1", "worker") and not thread.ident:
+                thread.start()
+            time.sleep(0.05)
+            return stop(name)
+
+        with mock.patch.object(self.containers, "stop", slow):
+            store.delete(ANN)
+        thread.join(10)
+        self.assertEqual(answers, [None])
 
     def test_store_53_deletion_goes_on_after_an_error(self):
         store, step = self.open(), Store.step
