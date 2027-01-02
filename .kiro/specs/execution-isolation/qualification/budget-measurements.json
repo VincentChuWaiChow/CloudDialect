@@ -29,7 +29,7 @@
     "cleanup_seconds": 15
   },
   "not_approved": {
-    "tolerances of the experiment": "memory 1 %, order to stop within 500 ms, samples at most 100 ms apart",
+    "tolerances of the experiment": "memory 1 %, order to stop within 500 ms, samples at most 100 ms apart, 160 MiB of memory to show a single workspace",
     "input size": "no ceiling proposed"
   },
   "environment": {

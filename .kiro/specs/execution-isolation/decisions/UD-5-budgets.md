@@ -123,7 +123,8 @@ margin above the W1 maximum is the last column of the first table. What speaks f
 ## Closure
 
 The gate closes when the measurements exist and the owner has approved real limits with a stated margin above the W1
-maximum. A different supported host needs its own measurement.
+maximum and a ceiling for the size of the input, and has accepted the reports. A different supported host needs its own
+measurement.
 
 Done: the measurements and the approval of the limits. Still open: a ceiling for the size of the input, and the owner's
 [acceptance of the reports](README.md#when-a-gate-closes).

@@ -219,14 +219,45 @@ class OfflineProposalTests(unittest.TestCase):
         self.assertIn(f"Cleanup took at most {cleanup / 1e9:.2f} s, and samples were at most {gap / 1e6:.0f} ms", text)
 
     def test_only_the_limits_are_approved(self):
-        """The owner approved the limits of version 1, not the tolerances, an input ceiling or the gate."""
+        """The owner approved the limits of version 1, not the tolerances, an input ceiling, a report or the gate."""
         record, text = json.loads(read("qualification/budget-measurements.json")), read("decisions/UD-5-budgets.md")
-        self.assertEqual(record["approved_limits"]["approved_by_owner_on"], "2027-01-02")
-        self.assertEqual(sorted(record["not_approved"]), ["input size", "tolerances of the experiment"])
-        self.assertIn("**Approved by the owner on 2027-01-02:**", text)
-        self.assertIn("1 %, 500 ms and 100 ms are still **proposed**", text)
-        self.assertIn("**has no ceiling yet**", text)
-        self.assertIn("Status: **OPEN**", text)
+        self.assertEqual(record["status"],
+                         "MEASURED_ONCE_ON_THREE_HOSTED_RUNNERS; limits of version 1 approved, gate open")
+        limits = {name: value for name, value in record["experimental_ceilings"].items()
+                  if name not in ("purpose", "accepted_by_owner_on")}
+        self.assertEqual(record["approved_limits"], limits | {
+            "for": "version 1", "approved_by_owner_on": "2027-01-02", "cpu_time_seconds": 20})
+        self.assertEqual(record["not_approved"], {
+            "tolerances of the experiment": "memory 1 %, order to stop within 500 ms, samples at most 100 ms apart, "
+                                            "160 MiB of memory to show a single workspace",
+            "input size": "no ceiling proposed"})
+        self.assertEqual(re.findall(r"[^.|]*\bapproved by the owner[^.|]*", text, re.IGNORECASE), [
+            "\n\n**Approved by the owner on 2027-01-02:** the ceilings above, 20 s of CPU time included, "
+            "are the limits of version 1"])
+        for open_item in ("Status: **OPEN**", "A ceiling for the input is MISSING", "**has no ceiling yet**",
+                          "1 %, 500 ms and 100 ms are still **proposed**", "Still open: a ceiling for the size of the input",
+                          "and has accepted the reports"):
+            self.assertIn(open_item, text)
+        register = read("decisions/README.md")
+        self.assertEqual(register.count("the report waits for the owner |"), 2)
+        self.assertIn("limits approved](UD-5-budgets.md#results); the ceiling for the input and the reports wait "
+                      "for the owner |", register)
+
+    def test_runs_in_the_text_are_what_the_reports_say(self):
+        plan = read("qualification/isolation-plan.md")
+        for run in ("53241722633", "53255216339"):
+            report = json.loads((SPEC.parents[2] / f".workflow/gvisor-experiment/run-{run}.json").read_text())
+            self.assertEqual(set(report["results"].values()), {"PASS"})
+            self.assertTrue(all(check["passed"] for check in report["checks"]))
+            row = re.search(rf"^\| [\d-]+, \[run {run}\].*$", plan, re.MULTILINE).group()
+            self.assertIn(f"| `{report['revision'][:7]}` | Every case **passed**", row)
+            self.assertIn(f"{len(report['results'])} results, {len(report['checks'])} checks", row)
+        uses = [use for use in report["samples"].values() if isinstance(use, dict) and "wall_ns" in use]
+        delay = max(use["order"]["seconds from crossing to order"] for use in uses if use["order"])
+        self.assertIn(f"The latest order to kill came {delay * 1000:.0f} ms after crossing,\ncleanup took at most "
+                      f"{max(use['cleanup seconds'] for use in uses) * 1000:.0f} ms, and output reached at most "
+                      f"{max(use['output'] for use in uses) / 1024 / 1024:.2f} MiB.", plan)
+        self.assertIn(f"Linux {report['host']['KernelVersion']}", plan)
 
     def test_numbers_stated_twice_agree(self):
         register = read("decisions/README.md")
