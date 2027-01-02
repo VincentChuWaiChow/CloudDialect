@@ -395,10 +395,11 @@ authenticated behavior, real downstream consumer qualification or owner
 acceptance. The report predates this traceability document and is not evidence
 that this document's own regression tests have already passed.
 
-Three of 104 inventoried cases were gated then. On 2026-12-25 two of 105 still are:
+Three of 104 inventoried cases were gated then. On 2026-12-25 two of 105 still were:
 
 1. **Observed network-disabled validation** requires an actually constrained
    native environment; local offline catalog logic is not that observation.
+   It was observed on 2027-01-02, in the gVisor experiment.
 2. **Real cross-project backend denial** requires a real authenticated scoped
    store/backend; synthetic ports cannot prove tenant isolation. Spec 2's TASK-014
    has to show it since 2026-12-31.
