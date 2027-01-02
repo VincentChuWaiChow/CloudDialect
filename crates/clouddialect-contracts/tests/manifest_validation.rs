@@ -293,6 +293,7 @@ fn extensions_preserve_toml_values_but_cannot_shadow_top_level_core_tables() {
 fn every_empty_operation_id_is_reported_where_it_stands() {
     let mut input = value();
     input["operations"][1]["id"] = "".into();
+    input["operations"][1]["behavioral_fidelity"] = "partial".into();
     let found = |result: ManifestValidationResult| -> Vec<_> {
         assert_eq!(result.outcome, ManifestOutcome::Fail, "{result:?}");
         result
@@ -306,7 +307,9 @@ fn every_empty_operation_id_is_reported_where_it_stands() {
     };
     let error = |index, text: &str| (format!("operations[{index}].id"), text.to_owned());
     let empty = "Operation identifier must not be empty";
-    // This operation is unsupported, so nothing else asks for its identifier.
+    assert_eq!(found(validate(&input)), [error(1, empty)]);
+    // Nothing else asks for the identifier of an unsupported operation.
+    input["operations"][1]["behavioral_fidelity"] = "unsupported".into();
     assert_eq!(found(validate(&input)), [error(1, empty)]);
     // A second empty identifier is also a repetition.
     input["operations"][0]["id"] = "".into();
@@ -367,7 +370,7 @@ fn every_repeated_operation_id_is_reported_where_it_stands() {
         ErrorCategory::Semantic,
     );
     // Identifiers are compared byte for byte, like the keys of `[contracts]`.
-    let result = with_ids(&["a", "A", "a ", "\u{e9}", "e\u{301}"]);
+    let result = with_ids(&["a", "A", "a ", " ", "\u{e9}", "e\u{301}"]);
     assert_eq!(result.outcome, ManifestOutcome::Pass, "{result:?}");
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove that the tests behind Spec 1 tasks 2-12 and 15, three rules for manifests and the rules on what
+"""Prove that the tests behind Spec 1 tasks 2-12 and 15, four rules for manifests and the rules on what
 validation may cost (tasks 10, 13, 14 and 17) can fail.
 
 Each case plants one defect against one acceptance criterion in a disposable
@@ -708,7 +708,7 @@ MUST_CATCH = {
             'operations[{index}].id"),\n                    ErrorCategory::Semantic,\n                    "Operation identifier must be unique"',
             'operations[{}].id", index - 1),\n                    ErrorCategory::Semantic,\n                    "Operation identifier must be unique"')),
     ],
-    ("manifest_semantic", "a_repeated_operation_id_fails_before_the_store_is_asked"): [
+    ("manifest_semantic", "a_repeated_or_empty_operation_id_fails_before_the_store_is_asked"): [
         (16, "a repeated operation id fails locally", MANIFEST_VALIDATOR, swap("if local.outcome == ManifestOutcome::Fail {", "if false {")),
     ],
     ("validation_cost", "an_error_holds_a_short_identifier_and_the_result_the_whole_one"): [
