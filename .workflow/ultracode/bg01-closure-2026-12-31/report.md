@@ -1,8 +1,8 @@
 # BG-01: repair of Spec 1 and transfer of criteria, 2026-12-31
 
 **BG-01 stays open.** This records the work on the owner's [decisions](decisions.md). It approves nothing.
-The repair starts from commit `7c358cf6bdc0e58d3d8d311ccc4831375c1a5847` and isn't merged. BG-01 can only close
-on a merged commit, for which these checks have to be repeated.
+The repair starts from commit `7c358cf6bdc0e58d3d8d311ccc4831375c1a5847`. It was merged on 2026-12-31 with
+`b16ef3ab843f9753664f87f5adbc6ecbf7bbb1cf`.
 
 ## What changed in the validator
 
@@ -58,7 +58,7 @@ machine and probe. The work runs in one thread, so wall-clock and CPU time are t
 The last three rows. The number of errors has no limit, and in two of the rows it grows with the product
 of two lists. Blocking gaps also hold full obligation identifiers and assumption texts, as Req 11.4 asks:
 395 KB with one long identifier took 963 MiB, measured by a reviewer. No error is cut off silently, as the owner decided, so the limited process of UD-5 is what
-protects the core. Whether to add a limit with an explicit overflow error is an owner decision.
+protects the core. On 2027-01-01 the owner decided against a limit on the number of errors.
 
 ## Independent reviews
 
@@ -90,3 +90,23 @@ Paths are below `crates/clouddialect-contracts/`.
 | Export locations | `src/lib.rs`, `tests/public_api_compatibility.rs` |
 
 The consumer probe doesn't cover `check_fidelity_mapping`, `verify_artifact_hash` and the two traits.
+
+## On the merged commit, 2027-01-02
+
+Repeated at `26274ad12647746e56fb316ecce710de12218914`, whose crate is the one measured above (Git tree
+`6a0271906b0398af9b1d809039b74094c7f5f1d4`).
+
+| Check | Result |
+|---|---|
+| Tests, Clippy, rustfmt | exit 0; 366 Rust tests and 103 fixtures ([output](results/tests-26274ad.txt)) |
+| License scan | exit 4, the same 20 packages and the crate's own license ([output](results/license-scan-26274ad.txt)) |
+| [gVisor run 53241722633](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53241722633) | all 644 checks as wanted, among them 3.2.41 and LIM-08 |
+
+| LIM-08, host's counters | Peak memory | CPU time | Stopped by |
+|---|---|---|---|
+| Hostile document at admission | 1,024 MiB | 1.9 s | Memory limit |
+| Hostile document from a worker | 1,024 MiB | 2.7 s, worker included | Memory limit |
+| Ordinary document | 13 MiB | 20.0 s | CPU time |
+
+The report was compared with the log of the run; both hold the same data. 3.2.41 and LIM-08 run the validator
+beside gVisor, as UD-5 demands, so they say nothing about isolation by gVisor.

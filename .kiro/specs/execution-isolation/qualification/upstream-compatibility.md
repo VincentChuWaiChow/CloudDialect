@@ -4,11 +4,7 @@ Status: **INCOMPLETE**. What is missing is listed in [BG-01](../decisions/BG-01-
 
 ## Identity
 
-**Outdated by the repair of 2026-12-31**, which changes the crate but not `Cargo.toml`, `Cargo.lock`, the
-schemas or the public API ([evidence](../../../../.workflow/ultracode/bg01-closure-2026-12-31/report.md)). It isn't merged. Once it is, record the
-merged commit and the crate's new tree here.
-
-Commit `460f317735aadec4dad9e5922ba094c0b6c20ce2`, crate `clouddialect-contracts` 0.1.0, documents and
+Commit `26274ad12647746e56fb316ecce710de12218914`, crate `clouddialect-contracts` 0.1.0, documents and
 catalog 1.0.0. The digests show that bytes are the same, not that anybody approved them.
 
 | What | SHA-256 |
@@ -24,7 +20,9 @@ catalog 1.0.0. The digests show that bytes are the same, not that anybody approv
 | Whole catalog, as the crate computes it | `63d19c97a4e746cbe8fde66aa46c953f514ebeb677957aabe8e2192fd623cbfa` |
 
 Git trees: `catalog` is `8d27391f6d3f44a460f6fdd50793c2ebeda73d94`, the crate is
-`07419ef741752284876d93e697a0cb46c6b7f820`.
+`6a0271906b0398af9b1d809039b74094c7f5f1d4`. Against the commit recorded before, `460f317`, only the
+validator, its tests and one comment changed, not the files above or the public API
+([report](../../../../.workflow/ultracode/bg01-closure-2026-12-31/report.md)).
 
 ## Checks
 

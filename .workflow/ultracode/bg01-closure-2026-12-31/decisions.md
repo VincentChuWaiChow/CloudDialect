@@ -12,3 +12,6 @@ Shortened here. **These decisions close no gate, start no engine, and allow no r
 | 4.4 | Looser versions in `Cargo.toml`, as [proposed in December](../spec1-closure-2026-12-22/final-report.md#decisions-for-the-owner). | Rejected |
 | 5 | A failed license scan blocks releases, not BG-01. The seven-license policy stays as it is, and task 26 stays open. | Approved |
 | 6 | Final approval of BG-01 | Withheld |
+
+On 2027-01-01 the owner also decided that the **number of errors gets no limit**. The validator reports all
+of them, and the limits of its process protect the core. If LIM-08 ever fails, this has to be decided again.
