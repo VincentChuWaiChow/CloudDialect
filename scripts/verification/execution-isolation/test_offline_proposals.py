@@ -244,15 +244,24 @@ class OfflineProposalTests(unittest.TestCase):
             "## Closure The gate closes when the measurements exist and the owner has approved real limits with a stated "
             "margin above the W1 maximum and ceilings for the input and for the verifier's test programs, and has "
             "accepted the reports"])
-        for open_item in ("Status: **OPEN**", "The ceiling for both\n  is reasoning, not a measurement",
-                          "1 %, 500 ms and 100 ms are still **proposed**",
-                          "Still open: the owner's [acceptance of the reports]",
-                          "**How to count** is our reading and not part of these approvals.",
-                          "also directories, links and further names of the same file",
-                          "The refusal is `[BUDGET_EXHAUSTED]`"):
-            self.assertIn(open_item, text)
+        flat = " ".join(text.split())
+        for stated in (
+            "Status: **OPEN**", "The reports aren't accepted yet.",
+            "1 %, 500 ms and 100 ms are still **proposed**",
+            "The ceiling for both is reasoning, not a measurement",
+            "**How to count** is our reading and not part of these approvals.",
+            "Every name below the root counts as a file, also directories, links and further names of the same file, "
+            "and links aren't followed. Exactly 32 MiB or 10,000 is admitted. Too much of either is refused before any "
+            "container starts, so that no run ends for it halfway. The refusal is `[BUDGET_EXHAUSTED]`.",
+            "Done: the measurements, and the approval of the limits and of the ceilings for the input and the test "
+            "programs. Still open: the owner's [acceptance of the reports]",
+        ):
+            self.assertIn(stated, flat)
         register = read("decisions/README.md")
         self.assertEqual(register.count("the report waits for the owner |"), 2)
+        self.assertEqual(re.findall(r"[^.|\n]*\bowner (?:has )?accepted[^.|\n]*", register), [
+            "**The owner accepted all five on 2026-12-28",
+            "A gate closes when its cases have passed **and** the owner has accepted the report"])
         self.assertIn("with 20 seconds of CPU time. Input and test programs: 32 MiB and 10,000 files each. |", register)
         self.assertIn("limits approved](UD-5-budgets.md#results); the reports wait for the owner |", register)
 

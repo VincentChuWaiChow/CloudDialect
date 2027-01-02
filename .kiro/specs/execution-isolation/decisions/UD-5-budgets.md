@@ -47,10 +47,11 @@ supported. The core refuses to run anything without approved limits (REQ-003.1).
   before launch. The admitted test programs, which only the verifier gets, have the same ceiling, counted separately:
   **32 MiB and 10,000 files**, approved by the owner on 2027-01-02.
 - **How to count** is our reading and not part of these approvals. The input is everything that the worker may read of
-  the project. Sizes are those that the file system states, also for files with holes. Every name below the root counts
-  as a file, also directories, links and further names of the same file, and links aren't followed. Exactly 32 MiB or
-  10,000 is admitted. Too much of either is refused before the worker starts, so that no run ends for it halfway. The
-  refusal is `[BUDGET_EXHAUSTED]`.
+  the project, and the test programs are everything else that only the verifier may read, without the candidate. Sizes
+  are those that the file system states, also for files with holes. Every name below the root counts as a file, also
+  directories, links and further names of the same file, and links aren't followed. Exactly 32 MiB or 10,000 is
+  admitted. Too much of either is refused before any container starts, so that no run ends for it halfway. The refusal
+  is `[BUDGET_EXHAUSTED]`.
 - **After an interruption** the ledger in the database counts. If the use of an interrupted attempt
   is unknown, the whole reservation stays charged and the run ends as `[ACCOUNTING_UNKNOWN]`.
 
