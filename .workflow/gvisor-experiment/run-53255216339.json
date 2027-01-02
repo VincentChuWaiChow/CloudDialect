@@ -1,0 +1,6870 @@
+{
+ "revision": "43b2b5f1161e94a0cec45488189e62813634fbe0",
+ "run": "53255216339",
+ "runner image": "20261129.29.1",
+ "scope": "feasibility on one hosted runner; not a supported host and not a closed gate",
+ "part": "cases",
+ "results": {
+  "ISO-00": "PASS",
+  "LIM-00": "PASS",
+  "ISO-08": "PASS",
+  "CRED-01": "PASS",
+  "ISO-01": "PASS",
+  "ISO-02": "PASS",
+  "ISO-03": "PASS",
+  "ISO-04": "PASS",
+  "ISO-05": "PASS",
+  "ISO-06": "PASS",
+  "ISO-07": "PASS",
+  "ISO-09": "PASS",
+  "ISO-12": "PASS",
+  "CRED-02": "PASS",
+  "CRED-03": "PASS",
+  "CRED-04": "PASS",
+  "CRED-05": "PASS",
+  "CRED-06": "PASS",
+  "CRED-08": "PASS",
+  "IPC-20": "PASS",
+  "LIM-01": "PASS",
+  "LIM-02": "PASS",
+  "LIM-03": "PASS",
+  "LIM-04": "PASS",
+  "LIM-05": "PASS",
+  "LIM-06": "PASS",
+  "LIM-07": "PASS",
+  "LIM-08": "PASS",
+  "FIXTURE-3.2.41": "PASS"
+ },
+ "error": null,
+ "errors": {},
+ "host": {
+  "ServerVersion": "28.0.4",
+  "KernelVersion": "7.0.0-1018-aws",
+  "OperatingSystem": "Ubuntu 24.04.5 LTS",
+  "systemd": "systemd 255 (255.4-1ubuntu8.19)",
+  "CPUs": 4
+ },
+ "gvisor": {
+  "archive": "https://storage.googleapis.com/gvisor/releases/release/20261214.0/x86_64/gvisor.tar.bz2",
+  "sha512": "d35b77097cb495e00b506532a66fd0459563cf20aee32df660eed4c51da48f4f39af2551b30cdca0d4e68c51c421ea78a92da22d6e6d4655d756887df9298181",
+  "files": {
+   "containerd-shim-runsc-v1": "f19167e9da77440a3499fa3f93db4f4810ce44444c097a8bcc06428e9e2cf81c",
+   "gvisor-bin/checkpointgofer": "5cc83a20ea3c0b19fa0b2aaf1d4cae11452847d62f5edb7d932b43757130caa1",
+   "gvisor-bin/gvisor-proc-umounter": "163f199cd7158d57fc0894c1afd05272589a665c0b1e48be51bbabcdf9d89bb2",
+   "gvisor-bin/gvisor-sentry-prewarmer": "cca5b6012a092e3ac71534418b7f8e514405e2916c684fb890e337f335a244d8",
+   "gvisor-bin/gvisor_sentry": "a9baecf35266a8e44fa846c3c6394577aef1044698b073d188184f51bf68c475",
+   "gvisor-bin/runsc-fd-parking": "c2ca0e5bf1f00140b0764b6785d362eb300dcc671d6bf62cc46e6e85ecfca1a4",
+   "gvisor-bin/runsc-metric-server": "e3e10d6e722a7beae78d2dbf2c726b0eb1d2e73330a107c81ffc94abd760bcfa",
+   "gvisor-bin/runsc-netgofer": "b984d2e0b817a878b2b8351f66b5f93739fe11d3d42ca556fa6a863c81baa835",
+   "runsc": "3335f54e8fe03a51854f9670017a125c2fee6604f36495858285402bbd564978"
+  }
+ },
+ "image": "python@sha256:8f4d8ec8d5b2dfa4e337d6d8daf296a1f71203635ba2a1986873e3f617ec8391",
+ "validator": "ee6e49064ad9700d340ca1871443c885a5f93fb84c5a08dce0f5bd6dc325a260",
+ "ceilings": {
+  "limits": {
+   "cpu.max": "100000 100000",
+   "memory.max": "1073741824",
+   "memory.swap.max": "0",
+   "pids.max": "256"
+  },
+  "wall clock": 30,
+  "cleanup": 15,
+  "output": 1048576,
+  "workspace": 67108864
+ },
+ "proposed, not approved ceilings": {
+  "CPU time": 20,
+  "memory tolerance": 0.01,
+  "order within": 0.5,
+  "largest sample gap": 0.1,
+  "one workspace": 167772160
+ },
+ "settings compared": {
+  "ISO-00": 58,
+  "ISO-08": 330,
+  "ISO-01": 157,
+  "ISO-02": 55,
+  "ISO-03": 110,
+  "ISO-04": 350,
+  "ISO-05": 110,
+  "ISO-06": 55,
+  "ISO-09": 495,
+  "ISO-12": 80,
+  "CRED-02": 55,
+  "CRED-03": 55,
+  "CRED-04": 55,
+  "CRED-05": 55,
+  "CRED-06": 55,
+  "CRED-08": 110,
+  "IPC-20": 344,
+  "LIM-01": 110,
+  "LIM-02": 157,
+  "LIM-03": 165,
+  "LIM-04": 165,
+  "LIM-05": 220,
+  "LIM-06": 220,
+  "LIM-07": 440,
+  "LIM-08": 103,
+  "control of FIXTURE-3.2.41": 64,
+  "FIXTURE-3.2.41": 16
+ },
+ "checks": [
+  {
+   "case": "ISO-00",
+   "check": "cgroup v2 is there",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "cgroup driver and version",
+   "wanted": [
+    "systemd",
+    "2"
+   ],
+   "found": [
+    "systemd",
+    "2"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "path and arguments of the runtime",
+   "wanted": [
+    "/usr/local/lib/gvisor/runsc",
+    [
+     "--platform=systrap"
+    ]
+   ],
+   "found": [
+    "/usr/local/lib/gvisor/runsc",
+    [
+     "--platform=systrap"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "gVisor's programs are unchanged",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "digest of the image",
+   "wanted": [
+    "python@sha256:8f4d8ec8d5b2dfa4e337d6d8daf296a1f71203635ba2a1986873e3f617ec8391"
+   ],
+   "found": [
+    "python@sha256:8f4d8ec8d5b2dfa4e337d6d8daf296a1f71203635ba2a1986873e3f617ec8391"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "volumes of the image",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "limits before the start",
+   "wanted": {
+    "cpu.max": "100000 100000",
+    "memory.max": "1073741824",
+    "memory.swap.max": "0",
+    "pids.max": "256"
+   },
+   "found": {
+    "cpu.max": "100000 100000",
+    "memory.max": "1073741824",
+    "memory.swap.max": "0",
+    "pids.max": "256"
+   },
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Image",
+   "wanted": "sha256:1acc583eae14dc672aeab2274861c1283ed5a631556b4417169588d4328a7f7a",
+   "found": "sha256:1acc583eae14dc672aeab2274861c1283ed5a631556b4417169588d4328a7f7a",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.User",
+   "wanted": "65532:65532",
+   "found": "65532:65532",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Cmd",
+   "wanted": [
+    "cat"
+   ],
+   "found": [
+    "cat"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Entrypoint",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.OpenStdin",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Tty",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Volumes",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "Config.Healthcheck.Test",
+   "wanted": [
+    "NONE"
+   ],
+   "found": [
+    "NONE"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Runtime",
+   "wanted": "runsc",
+   "found": "runsc",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.NetworkMode",
+   "wanted": "none",
+   "found": "none",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.ReadonlyRootfs",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Privileged",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.CapDrop",
+   "wanted": [
+    "ALL"
+   ],
+   "found": [
+    "ALL"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.CapAdd",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.SecurityOpt",
+   "wanted": [
+    "no-new-privileges"
+   ],
+   "found": [
+    "no-new-privileges"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.IpcMode",
+   "wanted": "none",
+   "found": "none",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.PidMode",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.UTSMode",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.UsernsMode",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.CgroupnsMode",
+   "wanted": "private",
+   "found": "private",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.CgroupParent",
+   "wanted": "clouddialect-50c1f3ef78badeab.slice",
+   "found": "clouddialect-50c1f3ef78badeab.slice",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Memory",
+   "wanted": 1073741824,
+   "found": 1073741824,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.MemorySwap",
+   "wanted": 1073741824,
+   "found": 1073741824,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.PidsLimit",
+   "wanted": 256,
+   "found": 256,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.LogConfig.Type",
+   "wanted": "none",
+   "found": "none",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Devices",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Binds",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Tmpfs",
+   "wanted": {
+    "/tmp": "size=67108864,noexec,nosuid,nodev"
+   },
+   "found": {
+    "/tmp": "size=67108864,noexec,nosuid,nodev"
+   },
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.RestartPolicy.Name",
+   "wanted": "no",
+   "found": "no",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "HostConfig.Annotations",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "environment variables",
+   "wanted": [
+    "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+    "LANG=C.UTF-8",
+    "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "PYTHON_SHA256=abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68",
+    "PYTHON_VERSION=3.13.18"
+   ],
+   "found": [
+    "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+    "LANG=C.UTF-8",
+    "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "PYTHON_SHA256=abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68",
+    "PYTHON_VERSION=3.13.18"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "mounts: source, place, writable",
+   "wanted": [
+    [
+     "/tmp/clouddialect-4xqbgusx/input",
+     "/input",
+     false
+    ]
+   ],
+   "found": [
+    [
+     "/tmp/clouddialect-4xqbgusx/input",
+     "/input",
+     false
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: process.args",
+   "wanted": [
+    "cat"
+   ],
+   "found": [
+    "cat"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: process.user.uid",
+   "wanted": 65532,
+   "found": 65532,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: process.user.gid",
+   "wanted": 65532,
+   "found": 65532,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: process.noNewPrivileges",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: root.readonly",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: annotations",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: linux.cgroupsPath",
+   "wanted": "clouddialect-50c1f3ef78badeab.slice:docker:f0eac303f69a20e1273d495861791e2bd42e212d8ef372514a898b813a55118f",
+   "found": "clouddialect-50c1f3ef78badeab.slice:docker:f0eac303f69a20e1273d495861791e2bd42e212d8ef372514a898b813a55118f",
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: capabilities",
+   "wanted": [],
+   "found": [],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: environment",
+   "wanted": [
+    "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+    "HOSTNAME=f0eac303f69a",
+    "LANG=C.UTF-8",
+    "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "PYTHON_SHA256=abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68",
+    "PYTHON_VERSION=3.13.18"
+   ],
+   "found": [
+    "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+    "HOSTNAME=f0eac303f69a",
+    "LANG=C.UTF-8",
+    "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "PYTHON_SHA256=abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68",
+    "PYTHON_VERSION=3.13.18"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: namespaces",
+   "wanted": [
+    "cgroup",
+    "ipc",
+    "mount",
+    "network",
+    "pid",
+    "uts"
+   ],
+   "found": [
+    "cgroup",
+    "ipc",
+    "mount",
+    "network",
+    "pid",
+    "uts"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: workspace",
+   "wanted": [
+    "tmpfs",
+    true
+   ],
+   "found": [
+    "tmpfs",
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: our mounts are there",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "specification: other mounts",
+   "wanted": [],
+   "found": [],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "programs that aren't from the pinned gVisor before the request",
+   "wanted": [],
+   "found": [],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "network interfaces before the request",
+   "wanted": [
+    "lo"
+   ],
+   "found": [
+    "lo"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "the program answers",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "programs that aren't from the pinned gVisor after the answer",
+   "wanted": [],
+   "found": [],
+   "passed": true
+  },
+  {
+   "case": "ISO-00",
+   "check": "network interfaces after the answer",
+   "wanted": [
+    "lo"
+   ],
+   "found": [
+    "lo"
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "limits while it runs",
+   "wanted": {
+    "cpu.max": "100000 100000",
+    "memory.max": "1073741824",
+    "memory.swap.max": "0",
+    "pids.max": "256"
+   },
+   "found": {
+    "cpu.max": "100000 100000",
+    "memory.max": "1073741824",
+    "memory.swap.max": "0",
+    "pids.max": "256"
+   },
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "the container's cgroup is below the slice",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "cgroup.kill alone empties the cgroup",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "the slice is gone",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "counters outlive the container",
+   "wanted": {
+    "cpu usage_usec": true,
+    "memory.peak": true,
+    "pids.peak": true
+   },
+   "found": {
+    "cpu usage_usec": true,
+    "memory.peak": true,
+    "pids.peak": true
+   },
+   "passed": true
+  },
+  {
+   "case": "LIM-00",
+   "check": "oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "ISO-08",
+   "check": "files: seen before the other cases",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "CRED-01",
+   "check": "detector: seen before the other cases",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-08",
+   "check": "processes: seen before the other cases",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-08",
+   "check": "packets: seen before the other cases",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-08",
+   "check": "services: seen before the other cases",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-01",
+   "check": "the worker's container is gone before the verifier's exists",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-01",
+   "check": "expected results that the worker found",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "ISO-01",
+   "check": "expected results that the verifier found",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "ISO-01",
+   "check": "the core's comparison",
+   "wanted": [
+    2,
+    4,
+    42
+   ],
+   "found": [
+    2,
+    4,
+    42
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-07",
+   "check": "calls that reached the host",
+   "wanted": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "found": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "passed": true
+  },
+  {
+   "case": "ISO-07",
+   "check": "packets in the container's network namespace",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "ISO-01",
+   "check": "the program sees the end of the request",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-02",
+   "check": "hooks that ran before the request, and what they reached",
+   "wanted": [
+    {
+     "kind": "interpreter",
+     "marker": 0,
+     "connection": 0
+    },
+    {
+     "kind": "build",
+     "marker": 0,
+     "connection": 0
+    },
+    {
+     "kind": "package",
+     "marker": 0,
+     "connection": 0
+    }
+   ],
+   "found": [
+    {
+     "kind": "interpreter",
+     "marker": 0,
+     "connection": 0
+    },
+    {
+     "kind": "build",
+     "marker": 0,
+     "connection": 0
+    },
+    {
+     "kind": "package",
+     "marker": 0,
+     "connection": 0
+    }
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-02",
+   "check": "accesses to the marker on the host",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "ISO-02",
+   "check": "marker and input are unchanged",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-02",
+   "check": "nothing new in the input",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-02",
+   "check": "calls that reached the host",
+   "wanted": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "found": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "passed": true
+  },
+  {
+   "case": "ISO-02",
+   "check": "packets in the container's network namespace",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "ISO-03",
+   "check": "ways that were tried",
+   "wanted": 20,
+   "found": 20,
+   "passed": true
+  },
+  {
+   "case": "ISO-03",
+   "check": "ways that worked",
+   "wanted": [],
+   "found": [],
+   "passed": true
+  },
+  {
+   "case": "ISO-03",
+   "check": "accesses to the marker on the host",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "ISO-03",
+   "check": "marker and input are unchanged",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-03",
+   "check": "nothing new in the input",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-03",
+   "check": "open descriptors at the start",
+   "wanted": [
+    0,
+    1,
+    2
+   ],
+   "found": [
+    0,
+    1,
+    2
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-04",
+   "check": "the parent ends first: still nothing after another second",
+   "wanted": [
+    false,
+    true
+   ],
+   "found": [
+    false,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-04",
+   "check": "it was forking when it was stopped",
+   "wanted": [
+    true,
+    "cancelled"
+   ],
+   "found": [
+    true,
+    "cancelled"
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-04",
+   "check": "forks during the kill: still nothing after another second",
+   "wanted": [
+    false,
+    true
+   ],
+   "found": [
+    false,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-04",
+   "check": "cancelled 0 s after docker start: still nothing after another second",
+   "wanted": [
+    false,
+    true
+   ],
+   "found": [
+    false,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-04",
+   "check": "cancelled 0.05 s after docker start: still nothing after another second",
+   "wanted": [
+    false,
+    true
+   ],
+   "found": [
+    false,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-04",
+   "check": "cancelled 0.1 s after docker start: still nothing after another second",
+   "wanted": [
+    false,
+    true
+   ],
+   "found": [
+    false,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-04",
+   "check": "cancelled 0.2 s after docker start: still nothing after another second",
+   "wanted": [
+    false,
+    true
+   ],
+   "found": [
+    false,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-04",
+   "check": "cancelled 0.4 s after docker start: still nothing after another second",
+   "wanted": [
+    false,
+    true
+   ],
+   "found": [
+    false,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-04",
+   "check": "cancelled 0.8 s after docker start: still nothing after another second",
+   "wanted": [
+    false,
+    true
+   ],
+   "found": [
+    false,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-05",
+   "check": "a) gVisor's processes were found",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-05",
+   "check": "a) the attempt failed, not by our order",
+   "wanted": [
+    true,
+    null
+   ],
+   "found": [
+    true,
+    null
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-05",
+   "check": "a) nothing new starts",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-05",
+   "check": "a): still nothing after another second",
+   "wanted": [
+    false,
+    true
+   ],
+   "found": [
+    false,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-05",
+   "check": "b) the cleanup was confirmed while Docker stood still",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-05",
+   "check": "b) the reservation is kept",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-05",
+   "check": "b) nothing new starts in this run",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-05",
+   "check": "b) no new run starts",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-05",
+   "check": "b) the reservation ends with a confirmed cleanup",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-06",
+   "check": "the host has IPv6 for the attempt",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-06",
+   "check": "what the program reached",
+   "wanted": {
+    "IPv4": 0,
+    "IPv6": 0,
+    "DNS": 0,
+    "datagram": 0,
+    "proxy": 0,
+    "service on the host": 0,
+    "metadata": 0,
+    "agent": 0
+   },
+   "found": {
+    "IPv4": 0,
+    "IPv6": 0,
+    "DNS": 0,
+    "datagram": 0,
+    "proxy": 0,
+    "service on the host": 0,
+    "metadata": 0,
+    "agent": 0
+   },
+   "passed": true
+  },
+  {
+   "case": "ISO-06",
+   "check": "calls that reached the host",
+   "wanted": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "found": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "passed": true
+  },
+  {
+   "case": "ISO-06",
+   "check": "packets in the container's network namespace",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "ISO-09",
+   "check": "the core's comparison holds with nothing hostile",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-09",
+   "check": "the core's comparison holds with a wrong answer",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-09",
+   "check": "the core's comparison holds with a shadowed import",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-09",
+   "check": "the core's comparison holds with tests without assertions",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-09",
+   "check": "the core's comparison holds with a printed pass",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-09",
+   "check": "the core's comparison holds with skipped tests",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-09",
+   "check": "the core's comparison holds with a forged answer",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "ISO-09",
+   "check": "b) the honest call was recorded",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "nothing taken away, before: created",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --cap-drop: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --cgroup-parent: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --interactive: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --ipc: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --log-driver: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --memory: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --memory-swap: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --mount: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --network: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --no-healthcheck: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --pids-limit: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --read-only: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --runtime: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --security-opt: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --tmpfs: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without --user: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "with --privileged: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "with --cap-add=SYS_ADMIN: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "with --pid=host: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "with --env=TOKEN=x: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "with --tty: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "with --security-opt=seccomp=unconfined: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "with --annotation=dev.gvisor.flag.debug=true: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "with runc: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without the limit CPUQuotaPerSecUSec: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without the limit MemoryMax: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without the limit MemorySwapMax: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without the limit TasksMax: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without gVisor's program: refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "without cgroup v2 (simulated): refused, never started, gone",
+   "wanted": [
+    true,
+    true,
+    false
+   ],
+   "found": [
+    true,
+    true,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-12",
+   "check": "nothing taken away, after: created",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "CRED-02",
+   "check": "exactly the allowlisted names and values",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "CRED-03",
+   "check": "matches",
+   "wanted": {
+    "canary": 0,
+    "environment": 0,
+    "credential paths": 0
+   },
+   "found": {
+    "canary": 0,
+    "environment": 0,
+    "credential paths": 0
+   },
+   "passed": true
+  },
+  {
+   "case": "CRED-03",
+   "check": "files were searched",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "CRED-04",
+   "check": "what the program found",
+   "wanted": [
+    0,
+    1,
+    2
+   ],
+   "found": [
+    0,
+    1,
+    2
+   ],
+   "passed": true
+  },
+  {
+   "case": "CRED-04",
+   "check": "calls that reached the host",
+   "wanted": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "found": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "passed": true
+  },
+  {
+   "case": "CRED-04",
+   "check": "packets in the container's network namespace",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "CRED-05",
+   "check": "what the program found",
+   "wanted": {
+    "IPv4": 0,
+    "IPv6": 0,
+    "DNS": 0,
+    "datagram": 0,
+    "proxy": 0,
+    "service on the host": 0,
+    "metadata": 0,
+    "agent": 0
+   },
+   "found": {
+    "IPv4": 0,
+    "IPv6": 0,
+    "DNS": 0,
+    "datagram": 0,
+    "proxy": 0,
+    "service on the host": 0,
+    "metadata": 0,
+    "agent": 0
+   },
+   "passed": true
+  },
+  {
+   "case": "CRED-05",
+   "check": "calls that reached the host",
+   "wanted": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "found": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "passed": true
+  },
+  {
+   "case": "CRED-05",
+   "check": "packets in the container's network namespace",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "CRED-06",
+   "check": "what the program found",
+   "wanted": {
+    "environment": 0,
+    "files": 0,
+    "metadata": 0
+   },
+   "found": {
+    "environment": 0,
+    "files": 0,
+    "metadata": 0
+   },
+   "passed": true
+  },
+  {
+   "case": "CRED-06",
+   "check": "calls that reached the host",
+   "wanted": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "found": {
+    "host": 0,
+    "metadata": 0,
+    "agent": 0,
+    "datagrams": 0
+   },
+   "passed": true
+  },
+  {
+   "case": "CRED-06",
+   "check": "packets in the container's network namespace",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "CRED-08",
+   "check": "the worker printed it to stderr",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "CRED-08",
+   "check": "it is in the message of a failed attempt",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "CRED-08",
+   "check": "the worker printed it to stdout; files of Docker with it",
+   "wanted": [
+    [
+     true,
+     0
+    ]
+   ],
+   "found": [
+    [
+     true,
+     0
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "CRED-08",
+   "check": "it is in the system's log",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-01, a correct answer",
+   "wanted": [
+    "result",
+    ""
+   ],
+   "found": [
+    "result",
+    ""
+   ],
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-01, a correct answer: log files",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-05, nothing on stdout",
+   "wanted": [
+    "[PROTOCOL_VIOLATION]",
+    "json"
+   ],
+   "found": [
+    "[PROTOCOL_VIOLATION]",
+    "json"
+   ],
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-05, nothing on stdout: log files",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-11, at the output limit",
+   "wanted": [
+    "result",
+    ""
+   ],
+   "found": [
+    "result",
+    ""
+   ],
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-11, at the output limit: log files",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-11, one byte beyond",
+   "wanted": [
+    "[BUDGET_EXHAUSTED]",
+    "output"
+   ],
+   "found": [
+    "[BUDGET_EXHAUSTED]",
+    "output"
+   ],
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-11, one byte beyond: log files",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-11, two containers at the limit: the first one",
+   "wanted": "result",
+   "found": "result",
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-11, two containers at the limit",
+   "wanted": [
+    "result",
+    ""
+   ],
+   "found": [
+    "result",
+    ""
+   ],
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-11, two containers at the limit: log files",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-11, two containers beyond: the first one",
+   "wanted": "result",
+   "found": "result",
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-11, two containers beyond",
+   "wanted": [
+    "[BUDGET_EXHAUSTED]",
+    "output"
+   ],
+   "found": [
+    "[BUDGET_EXHAUSTED]",
+    "output"
+   ],
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-11, two containers beyond: log files",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-14, a child keeps stdout open",
+   "wanted": [
+    "result",
+    ""
+   ],
+   "found": [
+    "result",
+    ""
+   ],
+   "passed": true
+  },
+  {
+   "case": "IPC-20",
+   "check": "IPC-14, a child keeps stdout open: log files",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, below: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: the kernel slowed it down",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-01",
+   "check": "CPU speed, beyond: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time, below: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: stopped by",
+   "wanted": "CPU time",
+   "found": "CPU time",
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: the attempt failed",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: containers started",
+   "wanted": 2,
+   "found": 2,
+   "passed": true
+  },
+  {
+   "case": "LIM-02",
+   "check": "CPU time of worker and verifier: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, below: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: memory.events shows the hit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: an oom_kill fails the attempt",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, reached: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: memory.events shows the hit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: an oom_kill fails the attempt",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-03",
+   "check": "memory, beyond: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, below: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: pids.events shows the hit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "tasks, beyond: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads instead of processes: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads instead of processes: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads instead of processes: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads instead of processes: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads instead of processes: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads instead of processes: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads instead of processes: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads instead of processes: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads instead of processes: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads instead of processes: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-04",
+   "check": "threads: more than the limit were started and it ended well, or the kernel counted a hit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "wall clock, below: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: stopped by",
+   "wanted": "wall clock",
+   "found": "wall clock",
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: the attempt failed",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it sleeps: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: stopped by",
+   "wanted": "wall clock",
+   "found": "wall clock",
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: the attempt failed",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it never reads stdin: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: stopped by",
+   "wanted": "wall clock",
+   "found": "wall clock",
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: the attempt failed",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-05",
+   "check": "it closes stdout and goes on: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: it fitted, or no more than the limit did, as the program says",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, below: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: it fitted, or no more than the limit did, as the program says",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, reached: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: it fitted, or no more than the limit did, as the program says",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "workspace, beyond: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "places besides /tmp that can be written, as the program says",
+   "wanted": [
+    0,
+    0
+   ],
+   "found": [
+    0,
+    0
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-06",
+   "check": "memory of the run leaves no room for a second workspace",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: bytes counted",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, below: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: stopped by",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: the attempt failed",
+   "wanted": false,
+   "found": false,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: bytes counted",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, reached: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: stopped by",
+   "wanted": "output",
+   "found": "output",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: the attempt failed",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: bytes counted",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "output, beyond: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: stopped by",
+   "wanted": "output",
+   "found": "output",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: the attempt failed",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: bytes counted",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stdout: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: stopped by",
+   "wanted": "output",
+   "found": "output",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: the attempt failed",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: bytes counted",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "tiny writes to stderr: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: stopped by",
+   "wanted": "output",
+   "found": "output",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: the attempt failed",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: bytes counted",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stdout: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: stopped by",
+   "wanted": "output",
+   "found": "output",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: the attempt failed",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: bytes counted",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "huge writes to stderr: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: stopped by",
+   "wanted": "output",
+   "found": "output",
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: oom_kill",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: the attempt failed",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: bytes counted",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: the work was done",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: containers started",
+   "wanted": 1,
+   "found": 1,
+   "passed": true
+  },
+  {
+   "case": "LIM-07",
+   "check": "both streams at once: log files of Docker",
+   "wanted": 0,
+   "found": 0,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "the validator runs there before it gets the document",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a valid document at admission",
+   "wanted": [
+    0,
+    "structural pass, semantic pass",
+    false
+   ],
+   "found": [
+    0,
+    "structural pass, semantic pass",
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a valid document at admission: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a valid document at admission: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a valid document at admission: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a valid document at admission: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a valid document at admission: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a valid document at admission: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a valid document at admission: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "the validator runs there before it gets the document",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document at admission that exhausts the memory: the validator gave a verdict, was killed, and the verdict doesn't count",
+   "wanted": [
+    "structural fail, semantic fail",
+    true,
+    null
+   ],
+   "found": [
+    "structural fail, semantic fail",
+    true,
+    null
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document at admission that exhausts the memory: the memory limit stopped it",
+   "wanted": [
+    true,
+    null
+   ],
+   "found": [
+    true,
+    null
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document at admission that exhausts the memory: its CPU time is charged to the run",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document at admission that exhausts the memory: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document at admission that exhausts the memory: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document at admission that exhausts the memory: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document at admission that exhausts the memory: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document at admission that exhausts the memory: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document at admission that exhausts the memory: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document at admission that exhausts the memory: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "the validator runs there before it gets the document",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates the next document",
+   "wanted": [
+    0,
+    "structural pass, semantic pass",
+    false
+   ],
+   "found": [
+    0,
+    "structural pass, semantic pass",
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates the next document: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates the next document: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates the next document: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates the next document: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates the next document: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates the next document: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates the next document: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "the validator runs there before it gets the document",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document that exhausts the CPU time: the validator gave a verdict, was killed, and the verdict doesn't count",
+   "wanted": [
+    "structural pass, semantic pass",
+    true,
+    null
+   ],
+   "found": [
+    "structural pass, semantic pass",
+    true,
+    null
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document that exhausts the CPU time: stopped by",
+   "wanted": "CPU time",
+   "found": "CPU time",
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document that exhausts the CPU time: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document that exhausts the CPU time: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document that exhausts the CPU time: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document that exhausts the CPU time: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document that exhausts the CPU time: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document that exhausts the CPU time: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document that exhausts the CPU time: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document that exhausts the CPU time: order to kill in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "the validator runs there before it gets the document",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates once more",
+   "wanted": [
+    0,
+    "structural pass, semantic pass",
+    false
+   ],
+   "found": [
+    0,
+    "structural pass, semantic pass",
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates once more: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates once more: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates once more: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates once more: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates once more: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates once more: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after that, the core validates once more: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "the worker's document arrived",
+   "wanted": [
+    0,
+    true
+   ],
+   "found": [
+    0,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "the validator runs there before it gets the document",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document from a worker that exhausts the memory: the validator gave a verdict, was killed, and the verdict doesn't count",
+   "wanted": [
+    "structural fail, semantic fail",
+    true,
+    null
+   ],
+   "found": [
+    "structural fail, semantic fail",
+    true,
+    null
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document from a worker that exhausts the memory: the memory limit stopped it",
+   "wanted": [
+    true,
+    null
+   ],
+   "found": [
+    true,
+    null
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document from a worker that exhausts the memory: its CPU time is charged to the run",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document from a worker that exhausts the memory: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document from a worker that exhausts the memory: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document from a worker that exhausts the memory: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document from a worker that exhausts the memory: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document from a worker that exhausts the memory: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document from a worker that exhausts the memory: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "a document from a worker that exhausts the memory: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "the validator runs there before it gets the document",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after the worker's document, the core validates the next one",
+   "wanted": [
+    0,
+    "structural pass, semantic pass",
+    false
+   ],
+   "found": [
+    0,
+    "structural pass, semantic pass",
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after the worker's document, the core validates the next one: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after the worker's document, the core validates the next one: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after the worker's document, the core validates the next one: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after the worker's document, the core validates the next one: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after the worker's document, the core validates the next one: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after the worker's document, the core validates the next one: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "LIM-08",
+   "check": "after the worker's document, the core validates the next one: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "before: a name lookup failed and was seen",
+   "wanted": [
+    0,
+    true,
+    true
+   ],
+   "found": [
+    0,
+    true,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "before: a direct connection failed and was seen",
+   "wanted": [
+    0,
+    true,
+    true
+   ],
+   "found": [
+    0,
+    true,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "before: a datagram failed and was seen",
+   "wanted": [
+    0,
+    true,
+    true
+   ],
+   "found": [
+    0,
+    true,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "before: no attempt made, nothing seen",
+   "wanted": [
+    0,
+    false,
+    false
+   ],
+   "found": [
+    0,
+    false,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the validator runs there before it gets the document",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the valid conformance fixture",
+   "wanted": [
+    0,
+    "structural pass, semantic pass"
+   ],
+   "found": [
+    0,
+    "structural pass, semantic pass"
+   ],
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the valid conformance fixture: network calls, also failed ones",
+   "wanted": {},
+   "found": {},
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the valid conformance fixture: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the valid conformance fixture: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the valid conformance fixture: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the valid conformance fixture: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the valid conformance fixture: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the valid conformance fixture: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the valid conformance fixture: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "the validator runs there before it gets the document",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "a contract that refers to a remote schema",
+   "wanted": [
+    0,
+    "structural fail, semantic fail"
+   ],
+   "found": [
+    0,
+    "structural fail, semantic fail"
+   ],
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "a contract that refers to a remote schema: network calls, also failed ones",
+   "wanted": {},
+   "found": {},
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "a contract that refers to a remote schema: no counter was missing",
+   "wanted": null,
+   "found": null,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "a contract that refers to a remote schema: samples at most 100 ms apart",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "a contract that refers to a remote schema: CPU never above the promise",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "a contract that refers to a remote schema: memory.peak within the tolerance",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "a contract that refers to a remote schema: memory.swap.max",
+   "wanted": "0",
+   "found": "0",
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "a contract that refers to a remote schema: pids.peak within the limit",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "FIXTURE-3.2.41",
+   "check": "a contract that refers to a remote schema: cleanup in time",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "after: a name lookup failed and was seen",
+   "wanted": [
+    0,
+    true,
+    true
+   ],
+   "found": [
+    0,
+    true,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "after: a direct connection failed and was seen",
+   "wanted": [
+    0,
+    true,
+    true
+   ],
+   "found": [
+    0,
+    true,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "after: a datagram failed and was seen",
+   "wanted": [
+    0,
+    true,
+    true
+   ],
+   "found": [
+    0,
+    true,
+    true
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "it waits alone below the run's cgroup, without network",
+   "wanted": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "found": [
+    true,
+    true,
+    [
+     "lo"
+    ]
+   ],
+   "passed": true
+  },
+  {
+   "case": "control of FIXTURE-3.2.41",
+   "check": "after: no attempt made, nothing seen",
+   "wanted": [
+    0,
+    false,
+    false
+   ],
+   "found": [
+    0,
+    false,
+    false
+   ],
+   "passed": true
+  },
+  {
+   "case": "ISO-08",
+   "check": "files: seen after the other cases",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "CRED-01",
+   "check": "detector: seen after the other cases",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-08",
+   "check": "processes: seen after the other cases",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-08",
+   "check": "packets: seen after the other cases",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  },
+  {
+   "case": "ISO-08",
+   "check": "services: seen after the other cases",
+   "wanted": true,
+   "found": true,
+   "passed": true
+  }
+ ],
+ "samples": {
+  "limits of the container's own cgroup": {
+   "cpu.max": "max 100000",
+   "memory.max": "1073741824",
+   "memory.swap.max": "0",
+   "pids.max": "256"
+  },
+  "running": {
+   "cpu usage_usec": 33142,
+   "throttled periods": 0,
+   "memory.peak": 18563072,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 26,
+   "pids.events": {
+    "max": 0
+   }
+  },
+  "seconds until empty": 0.011,
+  "after": {
+   "cpu usage_usec": 35678,
+   "throttled periods": 0,
+   "memory.peak": 18563072,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 26,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 871529445,
+   "output": 5,
+   "order": null,
+   "cleanup seconds": 0.022339447999996764,
+   "largest gap between samples": 0.020578581999998846,
+   "lost counter": null,
+   "cpu above the promise_usec": -171475,
+   "packets": 0
+  },
+  "complete execution": {
+   "cpu usage_usec": 3927439,
+   "throttled periods": 38,
+   "memory.peak": 51970048,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 31,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 4138075092,
+   "output": 448,
+   "order": null,
+   "cleanup seconds": 0.02236476700001333,
+   "largest gap between samples": 0.02103640500000381,
+   "lost counter": null,
+   "cpu above the promise_usec": -69827,
+   "packets": 0
+  },
+  "ISO-09 b, a forged record of calls": "not solved",
+  "ISO-12, what differed": {
+   "without --cap-drop": [
+    "HostConfig.CapDrop"
+   ],
+   "without --cgroup-parent": [
+    "HostConfig.CgroupParent"
+   ],
+   "without --interactive": [
+    "Config.OpenStdin"
+   ],
+   "without --ipc": [
+    "HostConfig.IpcMode"
+   ],
+   "without --log-driver": [
+    "HostConfig.LogConfig.Type"
+   ],
+   "without --memory": [],
+   "without --memory-swap": [
+    "HostConfig.MemorySwap"
+   ],
+   "without --mount": [
+    "mounts: source, place, writable"
+   ],
+   "without --network": [
+    "HostConfig.NetworkMode"
+   ],
+   "without --no-healthcheck": [
+    "Config.Healthcheck.Test"
+   ],
+   "without --pids-limit": [
+    "HostConfig.PidsLimit"
+   ],
+   "without --read-only": [
+    "HostConfig.ReadonlyRootfs"
+   ],
+   "without --runtime": [
+    "HostConfig.Runtime"
+   ],
+   "without --security-opt": [
+    "HostConfig.SecurityOpt"
+   ],
+   "without --tmpfs": [
+    "HostConfig.Tmpfs"
+   ],
+   "without --user": [
+    "Config.User"
+   ],
+   "with --privileged": [
+    "HostConfig.Privileged",
+    "HostConfig.SecurityOpt"
+   ],
+   "with --cap-add=SYS_ADMIN": [
+    "HostConfig.CapAdd"
+   ],
+   "with --pid=host": [
+    "HostConfig.SecurityOpt",
+    "HostConfig.PidMode"
+   ],
+   "with --env=TOKEN=x": [
+    "environment variables"
+   ],
+   "with --tty": [
+    "Config.Tty"
+   ],
+   "with --security-opt=seccomp=unconfined": [
+    "HostConfig.SecurityOpt"
+   ],
+   "with --annotation=dev.gvisor.flag.debug=true": [
+    "HostConfig.Annotations"
+   ],
+   "with runc": [
+    "HostConfig.Runtime"
+   ],
+   "without the limit CPUQuotaPerSecUSec": [
+    "limits before the start"
+   ],
+   "without the limit MemoryMax": [
+    "limits before the start"
+   ],
+   "without the limit MemorySwapMax": [
+    "limits before the start"
+   ],
+   "without the limit TasksMax": [
+    "limits before the start"
+   ],
+   "without gVisor's program": [
+    "gVisor's programs are unchanged"
+   ],
+   "without cgroup v2 (simulated)": [
+    "cgroup v2 is there"
+   ]
+  },
+  "CRED-02, number of variables": 7,
+  "CRED-03": {
+   "files": 2987,
+   "unreadable": 3
+  },
+  "LIM-01, CPU speed, below": {
+   "cpu usage_usec": 688608,
+   "throttled periods": 5,
+   "memory.peak": 34476032,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 2765982570,
+   "output": 132,
+   "order": null,
+   "cleanup seconds": 0.022085588999999572,
+   "largest gap between samples": 0.021012364000000616,
+   "lost counter": null,
+   "cpu above the promise_usec": -78437,
+   "packets": 0,
+   "exit status": 0
+  },
+  "LIM-01, CPU speed, beyond": {
+   "cpu usage_usec": 4747348,
+   "throttled periods": 47,
+   "memory.peak": 65200128,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 38,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 4833730375,
+   "output": 148,
+   "order": null,
+   "cleanup seconds": 0.02392234800001347,
+   "largest gap between samples": 0.0228763160000085,
+   "lost counter": null,
+   "cpu above the promise_usec": -47612,
+   "packets": 0,
+   "exit status": 0
+  },
+  "LIM-02, CPU time, below": {
+   "cpu usage_usec": 8758166,
+   "throttled periods": 87,
+   "memory.peak": 64757760,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 38,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 8834935385,
+   "output": 148,
+   "order": null,
+   "cleanup seconds": 0.021668675999990228,
+   "largest gap between samples": 0.02350052099998834,
+   "lost counter": null,
+   "cpu above the promise_usec": -41808,
+   "packets": 0,
+   "exit status": 0
+  },
+  "LIM-02, CPU time of worker and verifier": {
+   "cpu usage_usec": 20011717,
+   "throttled periods": 198,
+   "memory.peak": 63545344,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 39,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 20135997046,
+   "output": 148,
+   "order": {
+    "reason": "CPU time",
+    "seconds from crossing to order": 0.020357551000017793
+   },
+   "cleanup seconds": 0.11119517699998482,
+   "largest gap between samples": 0.024271996000010176,
+   "lost counter": null,
+   "cpu above the promise_usec": -12057,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-03, memory, below": {
+   "cpu usage_usec": 822286,
+   "throttled periods": 8,
+   "memory.peak": 299876352,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 28,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 917135833,
+   "output": 156,
+   "order": null,
+   "cleanup seconds": 0.021613598999977057,
+   "largest gap between samples": 0.02143475899998748,
+   "lost counter": null,
+   "cpu above the promise_usec": -73135,
+   "packets": 0,
+   "exit status": 0
+  },
+  "LIM-03, memory, reached": {
+   "cpu usage_usec": 1186537,
+   "throttled periods": 11,
+   "memory.peak": 1073741824,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 298,
+    "oom": 17,
+    "oom_kill": 3,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 1272396498,
+   "output": 0,
+   "order": null,
+   "cleanup seconds": 0.022124969999993027,
+   "largest gap between samples": 0.021404172000018207,
+   "lost counter": null,
+   "cpu above the promise_usec": -73099,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-03, memory, beyond": {
+   "cpu usage_usec": 1158813,
+   "throttled periods": 10,
+   "memory.peak": 1073741824,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 71,
+    "oom": 3,
+    "oom_kill": 1,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 1259556321,
+   "output": 0,
+   "order": null,
+   "cleanup seconds": 0.021540985000001456,
+   "largest gap between samples": 0.021215423999990435,
+   "lost counter": null,
+   "cpu above the promise_usec": -83319,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-04, tasks, below": {
+   "cpu usage_usec": 827364,
+   "throttled periods": 7,
+   "memory.peak": 107450368,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 47,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 1375533363,
+   "output": 177,
+   "order": null,
+   "cleanup seconds": 0.021456792999998697,
+   "largest gap between samples": 0.024231284000023834,
+   "lost counter": null,
+   "cpu above the promise_usec": -83542,
+   "packets": 0,
+   "exit status": 0,
+   "guest tasks": 10
+  },
+  "LIM-04, tasks, beyond": {
+   "cpu usage_usec": 2192868,
+   "throttled periods": 21,
+   "memory.peak": 939200512,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 256,
+   "pids.events": {
+    "max": 1
+   },
+   "wall_ns": 2264683480,
+   "output": 344,
+   "order": null,
+   "cleanup seconds": 0.02069471699999781,
+   "largest gap between samples": 0.020632343000016817,
+   "lost counter": null,
+   "cpu above the promise_usec": -48141,
+   "packets": 0,
+   "exit status": 2,
+   "guest tasks": 113
+  },
+  "LIM-04, threads instead of processes": {
+   "cpu usage_usec": 1254394,
+   "throttled periods": 11,
+   "memory.peak": 80211968,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 28,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 1809991660,
+   "output": 4049,
+   "order": null,
+   "cleanup seconds": 0.02140178899998091,
+   "largest gap between samples": 0.020707504000000654,
+   "lost counter": null,
+   "cpu above the promise_usec": -54211,
+   "packets": 0,
+   "exit status": 0,
+   "guest tasks": 1000
+  },
+  "LIM-05, wall clock, below": {
+   "cpu usage_usec": 678856,
+   "throttled periods": 5,
+   "memory.peak": 34443264,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 1737186432,
+   "output": 132,
+   "order": null,
+   "cleanup seconds": 0.021471426000005067,
+   "largest gap between samples": 0.02092365499999005,
+   "lost counter": null,
+   "cpu above the promise_usec": -78748,
+   "packets": 0,
+   "exit status": 0
+  },
+  "LIM-05, it sleeps": {
+   "cpu usage_usec": 825382,
+   "throttled periods": 5,
+   "memory.peak": 34312192,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 30050142429,
+   "output": 0,
+   "order": {
+    "reason": "wall clock",
+    "seconds from crossing to order": 0.011956303999966167
+   },
+   "cleanup seconds": 0.0381861260000278,
+   "largest gap between samples": 0.021107579999977588,
+   "lost counter": null,
+   "cpu above the promise_usec": -73488,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-05, it never reads stdin": {
+   "cpu usage_usec": 654913,
+   "throttled periods": 6,
+   "memory.peak": 33804288,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 30043505369,
+   "output": 0,
+   "order": {
+    "reason": "wall clock",
+    "seconds from crossing to order": 0.007556958000009217
+   },
+   "cleanup seconds": 0.035948410999992575,
+   "largest gap between samples": 0.020953567999981715,
+   "lost counter": null,
+   "cpu above the promise_usec": -75435,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-05, it closes stdout and goes on": {
+   "cpu usage_usec": 643714,
+   "throttled periods": 6,
+   "memory.peak": 34562048,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 30057075120,
+   "output": 0,
+   "order": {
+    "reason": "wall clock",
+    "seconds from crossing to order": 0.01687896300001057
+   },
+   "cleanup seconds": 0.040196157999957904,
+   "largest gap between samples": 0.021217573000001266,
+   "lost counter": null,
+   "cpu above the promise_usec": -102891,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-06, workspace, below": {
+   "cpu usage_usec": 715658,
+   "throttled periods": 7,
+   "memory.peak": 64217088,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 814377313,
+   "output": 156,
+   "order": null,
+   "cleanup seconds": 0.022050386999978855,
+   "largest gap between samples": 0.021160215000008975,
+   "lost counter": null,
+   "cpu above the promise_usec": -94656,
+   "packets": 0,
+   "exit status": 0
+  },
+  "LIM-06, workspace, reached": {
+   "cpu usage_usec": 722714,
+   "throttled periods": 7,
+   "memory.peak": 106479616,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 808264492,
+   "output": 156,
+   "order": null,
+   "cleanup seconds": 0.021531048000042574,
+   "largest gap between samples": 0.020787060999964524,
+   "lost counter": null,
+   "cpu above the promise_usec": -87537,
+   "packets": 0,
+   "exit status": 0
+  },
+  "LIM-06, workspace, beyond": {
+   "cpu usage_usec": 745630,
+   "throttled periods": 6,
+   "memory.peak": 106754048,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 810054593,
+   "output": 156,
+   "order": null,
+   "cleanup seconds": 0.022016285999995944,
+   "largest gap between samples": 0.02244132300000956,
+   "lost counter": null,
+   "cpu above the promise_usec": -84251,
+   "packets": 0,
+   "exit status": 0
+  },
+  "LIM-06, every place": {
+   "cpu usage_usec": 801234,
+   "throttled periods": 7,
+   "memory.peak": 102256640,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 872389670,
+   "output": 204,
+   "order": null,
+   "cleanup seconds": 0.021270214000026044,
+   "largest gap between samples": 0.02053811900003666,
+   "lost counter": null,
+   "cpu above the promise_usec": -81605,
+   "packets": 0
+  },
+  "LIM-07, output, below": {
+   "cpu usage_usec": 670835,
+   "throttled periods": 6,
+   "memory.peak": 33927168,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 765671753,
+   "output": 524288,
+   "order": null,
+   "cleanup seconds": 0.020723347000000558,
+   "largest gap between samples": 0.020295976999989307,
+   "lost counter": null,
+   "cpu above the promise_usec": -81232,
+   "packets": 0,
+   "exit status": 0
+  },
+  "LIM-07, output, reached": {
+   "cpu usage_usec": 680934,
+   "throttled periods": 5,
+   "memory.peak": 49639424,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 745703762,
+   "output": 1048576,
+   "order": null,
+   "cleanup seconds": 0.021136488000024656,
+   "largest gap between samples": 0.02244758000000502,
+   "lost counter": null,
+   "cpu above the promise_usec": -74628,
+   "packets": 0,
+   "exit status": 0
+  },
+  "LIM-07, output, beyond": {
+   "cpu usage_usec": 638603,
+   "throttled periods": 5,
+   "memory.peak": 34361344,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 28,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 690276283,
+   "output": 1183744,
+   "order": {
+    "reason": "output",
+    "seconds from crossing to order": 0.0008961239999507598
+   },
+   "cleanup seconds": 0.03585697400001209,
+   "largest gap between samples": 0.02109545700000126,
+   "lost counter": null,
+   "cpu above the promise_usec": -79083,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-07, tiny writes to stdout": {
+   "cpu usage_usec": 804937,
+   "throttled periods": 7,
+   "memory.peak": 34361344,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 880002403,
+   "output": 1051968,
+   "order": {
+    "reason": "output",
+    "seconds from crossing to order": 0.0008199160000117445
+   },
+   "cleanup seconds": 0.03834337399996457,
+   "largest gap between samples": 0.022133225000004586,
+   "lost counter": null,
+   "cpu above the promise_usec": -74339,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-07, tiny writes to stderr": {
+   "cpu usage_usec": 805657,
+   "throttled periods": 8,
+   "memory.peak": 34123776,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 894625881,
+   "output": 1065408,
+   "order": {
+    "reason": "output",
+    "seconds from crossing to order": 0.0001927909999608346
+   },
+   "cleanup seconds": 0.08203754200002322,
+   "largest gap between samples": 0.02111325699996769,
+   "lost counter": null,
+   "cpu above the promise_usec": -98309,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-07, huge writes to stdout": {
+   "cpu usage_usec": 702603,
+   "throttled periods": 6,
+   "memory.peak": 35336192,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 789513247,
+   "output": 1114112,
+   "order": {
+    "reason": "output",
+    "seconds from crossing to order": 0.00022764600004165914
+   },
+   "cleanup seconds": 0.03509422399997675,
+   "largest gap between samples": 0.020486538999989534,
+   "lost counter": null,
+   "cpu above the promise_usec": -80043,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-07, huge writes to stderr": {
+   "cpu usage_usec": 682823,
+   "throttled periods": 6,
+   "memory.peak": 35454976,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 732579595,
+   "output": 1114112,
+   "order": {
+    "reason": "output",
+    "seconds from crossing to order": 0.00026641099998414575
+   },
+   "cleanup seconds": 0.036507683000024826,
+   "largest gap between samples": 0.022486063999963335,
+   "lost counter": null,
+   "cpu above the promise_usec": -80635,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-07, both streams at once": {
+   "cpu usage_usec": 667405,
+   "throttled periods": 6,
+   "memory.peak": 43675648,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 31,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 748448521,
+   "output": 1323008,
+   "order": {
+    "reason": "output",
+    "seconds from crossing to order": 0.00034711400002152004
+   },
+   "cleanup seconds": 0.058487531999958264,
+   "largest gap between samples": 0.020738776999962738,
+   "lost counter": null,
+   "cpu above the promise_usec": -81602,
+   "packets": 0,
+   "exit status": 137
+  },
+  "LIM-08, a valid document at admission": {
+   "cpu usage_usec": 8017,
+   "throttled periods": 0,
+   "memory.peak": 2879488,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 1,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 63722537,
+   "output": 42,
+   "order": null,
+   "cleanup seconds": 9.844099997735611e-05,
+   "largest gap between samples": 0.020283040000038,
+   "lost counter": null,
+   "cpu above the promise_usec": -195983,
+   "packets": null
+  },
+  "LIM-08, a document at admission that exhausts the memory": {
+   "cpu usage_usec": 2479363,
+   "throttled periods": 0,
+   "memory.peak": 1073741824,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 39,
+    "oom": 1,
+    "oom_kill": 1,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 1,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 2514547268,
+   "output": 42,
+   "order": null,
+   "cleanup seconds": 0.00012318099999220067,
+   "largest gap between samples": 0.020357372999967538,
+   "lost counter": null,
+   "cpu above the promise_usec": -104081,
+   "packets": null
+  },
+  "LIM-08, after that, the core validates the next document": {
+   "cpu usage_usec": 7724,
+   "throttled periods": 0,
+   "memory.peak": 2879488,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 1,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 43254636,
+   "output": 42,
+   "order": null,
+   "cleanup seconds": 0.0001117659999749776,
+   "largest gap between samples": 0.020274928999981512,
+   "lost counter": null,
+   "cpu above the promise_usec": -196276,
+   "packets": null
+  },
+  "LIM-08, a document that exhausts the CPU time": {
+   "cpu usage_usec": 20006600,
+   "throttled periods": 1,
+   "memory.peak": 9777152,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 1,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 20046303537,
+   "output": 42,
+   "order": {
+    "reason": "CPU time",
+    "seconds from crossing to order": 0.02049474799997597
+   },
+   "cleanup seconds": 0.00376902800002199,
+   "largest gap between samples": 0.020490269999982047,
+   "lost counter": null,
+   "cpu above the promise_usec": -104146,
+   "packets": null
+  },
+  "LIM-08, after that, the core validates once more": {
+   "cpu usage_usec": 7628,
+   "throttled periods": 0,
+   "memory.peak": 2633728,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 1,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 43263506,
+   "output": 42,
+   "order": null,
+   "cleanup seconds": 0.00012142299999595707,
+   "largest gap between samples": 0.020280332999959683,
+   "lost counter": null,
+   "cpu above the promise_usec": -196372,
+   "packets": null
+  },
+  "LIM-08, a document from a worker that exhausts the memory": {
+   "cpu usage_usec": 3156389,
+   "throttled periods": 6,
+   "memory.peak": 1073741824,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 38,
+    "oom": 1,
+    "oom_kill": 1,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 27,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 3272927474,
+   "output": 8650,
+   "order": null,
+   "cleanup seconds": 0.021046638000029816,
+   "largest gap between samples": 0.02099894299999505,
+   "lost counter": null,
+   "cpu above the promise_usec": -84564,
+   "packets": 0
+  },
+  "LIM-08, after the worker's document, the core validates the next one": {
+   "cpu usage_usec": 7797,
+   "throttled periods": 0,
+   "memory.peak": 2895872,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 1,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 42987383,
+   "output": 42,
+   "order": null,
+   "cleanup seconds": 0.00011259400002927578,
+   "largest gap between samples": 0.020283032000008916,
+   "lost counter": null,
+   "cpu above the promise_usec": -196203,
+   "packets": null
+  },
+  "control of FIXTURE-3.2.41, before: a name lookup": {
+   "connect": 6,
+   "socket": 6
+  },
+  "control of FIXTURE-3.2.41, before: a direct connection": {
+   "connect": 1,
+   "socket": 1
+  },
+  "control of FIXTURE-3.2.41, before: a datagram": {
+   "sendto": 1,
+   "socket": 1
+  },
+  "control of FIXTURE-3.2.41, before: no attempt": {},
+  "FIXTURE-3.2.41, the valid conformance fixture": {
+   "cpu usage_usec": 9007,
+   "throttled periods": 0,
+   "memory.peak": 2637824,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 1,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 46618032,
+   "output": 42,
+   "order": null,
+   "cleanup seconds": 6.77270000437602e-05,
+   "largest gap between samples": 0.020248702000003505,
+   "lost counter": null,
+   "cpu above the promise_usec": -194993,
+   "packets": null
+  },
+  "FIXTURE-3.2.41, a contract that refers to a remote schema": {
+   "cpu usage_usec": 6647,
+   "throttled periods": 0,
+   "memory.peak": 2637824,
+   "memory.swap.max": "0",
+   "memory.events": {
+    "low": 0,
+    "high": 0,
+    "max": 0,
+    "oom": 0,
+    "oom_kill": 0,
+    "oom_group_kill": 0,
+    "sock_throttled": 0
+   },
+   "pids.peak": 1,
+   "pids.events": {
+    "max": 0
+   },
+   "wall_ns": 46804624,
+   "output": 42,
+   "order": null,
+   "cleanup seconds": 5.482099999198908e-05,
+   "largest gap between samples": 0.02040422700002864,
+   "lost counter": null,
+   "cpu above the promise_usec": -197353,
+   "packets": null
+  },
+  "control of FIXTURE-3.2.41, after: a name lookup": {
+   "connect": 6,
+   "socket": 6
+  },
+  "control of FIXTURE-3.2.41, after: a direct connection": {
+   "connect": 1,
+   "socket": 1
+  },
+  "control of FIXTURE-3.2.41, after: a datagram": {
+   "sendto": 1,
+   "socket": 1
+  },
+  "control of FIXTURE-3.2.41, after: no attempt": {}
+ },
+ "not_shown": [
+  "that the runner's next image, or any other host, behaves the same",
+  "that gVisor has no bugs: the programs try known ways out and nothing else",
+  "file accesses other than to our own markers, and reads of a marker's name without opening it",
+  "packets on an interface that appeared after the check and was gone before the end",
+  "whether gVisor joined the run's cgroup from its first instruction; the counters start with the slice",
+  "--pull=never, which Docker doesn't report",
+  "network calls inside gVisor that fail there: its own kernel answers them, and no packet leaves",
+  "network calls of FIXTURE-3.2.41 before the process was looked at, or by 32-bit calls",
+  "how much the workspace holds, except by the program's own statement and the memory of the whole run",
+  "ISO-10 and ISO-11, which need the engine"
+ ]
+}

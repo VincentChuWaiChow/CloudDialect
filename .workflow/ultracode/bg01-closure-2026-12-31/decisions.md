@@ -21,3 +21,12 @@ On 2027-01-02 the owner approved **one** [run](https://github.com/VincentChuWaiC
 `26274ad12647746e56fb316ecce710de12218914`, in the project thread "Write the remaining gVisor cases". The
 proposed limits, among them 20 s of CPU time, were allowed for that run only. That approval is used up, and it
 accepts neither the limits nor the report.
+
+Also on 2027-01-02, the owner decided on rules for manifests (requirements 5.1, 5.2, 5.4 and 5.5). A manifest
+fails if an operation id is empty or repeated, if an operation lacks its list of assumptions or limitations,
+if a tool has no name, if a field of `pack`, `source` or `target` is empty, or if `catalog_min` is above
+`catalog_max`.
+
+That changed the crate, so the owner approved **one** more [run](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53255216339) of all gVisor cases on
+`43b2b5f1161e94a0cec45488189e62813634fbe0`, with the same proposed limits for that run only. This approval is used up
+too, and it accepts neither the limits nor the report.
