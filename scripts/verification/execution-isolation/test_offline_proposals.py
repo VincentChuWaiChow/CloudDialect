@@ -232,7 +232,7 @@ class OfflineProposalTests(unittest.TestCase):
         self.assertEqual(record["not_approved"], {
             "tolerances of the experiment": "memory 1 %, order to stop within 500 ms, samples at most 100 ms apart, "
                                             "160 MiB of memory to show a single workspace"})
-        approvals = re.findall(r"[^.|]*(?:\bapproved by the owner|\bowner (?:has )?(?:approved|accepted))[^.|]*",
+        approvals = re.findall(r"[^.|]*(?:\b(?:approved|accepted) by the owner|\bowner (?:\w+ ){0,2}(?:approved|accepted))[^.|]*",
                                text, re.IGNORECASE)
         self.assertEqual([" ".join(approval.split()) for approval in approvals], [
             "Its ceiling is **32 MiB and 10,000 files**, approved by the owner on 2027-01-02; a larger project is "
@@ -250,6 +250,8 @@ class OfflineProposalTests(unittest.TestCase):
             "1 %, 500 ms and 100 ms are still **proposed**",
             "The ceiling for both is reasoning, not a measurement",
             "**How to count** is our reading and not part of these approvals.",
+            "The input is the admitted files of the project, and the test programs are the admitted protected suite, also "
+            "when a request only verifies. The candidate belongs to neither.",
             "Every name below the root counts as a file, also directories, links and further names of the same file, "
             "and links aren't followed. Exactly 32 MiB or 10,000 is admitted. Too much of either is refused before any "
             "container starts, so that no run ends for it halfway. The refusal is `[BUDGET_EXHAUSTED]`.",
@@ -259,7 +261,8 @@ class OfflineProposalTests(unittest.TestCase):
             self.assertIn(stated, flat)
         register = read("decisions/README.md")
         self.assertEqual(register.count("the report waits for the owner |"), 2)
-        self.assertEqual(re.findall(r"[^.|\n]*\bowner (?:has )?accepted[^.|\n]*", register), [
+        self.assertEqual(re.findall(
+            r"[^.|\n]*(?:\baccepted by the owner|\bowner (?:\w+ ){0,2}accepted)[^.|\n]*", register, re.IGNORECASE), [
             "**The owner accepted all five on 2026-12-28",
             "A gate closes when its cases have passed **and** the owner has accepted the report"])
         self.assertIn("with 20 seconds of CPU time. Input and test programs: 32 MiB and 10,000 files each. |", register)
