@@ -169,6 +169,16 @@ impl ManifestValidator {
                 );
             }
         }
+        let mut operation_ids = BTreeSet::new();
+        for (index, operation) in manifest.operations.iter().enumerate() {
+            if !operation_ids.insert(&operation.id) {
+                report(
+                    &format!("operations[{index}].id"),
+                    ErrorCategory::Semantic,
+                    "Operation identifier must be unique",
+                );
+            }
+        }
         if manifest.toolchain.is_empty()
             && manifest.operations.iter().any(|operation| {
                 matches!(

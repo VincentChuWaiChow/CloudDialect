@@ -78,6 +78,7 @@ acceptance through a warning or an optional extension.
 - A pack manifest is TOML 1.0. Syntax that only TOML 1.1 has is `unparseable`, even if
   the TOML library in use can read it. So is a value more than 128 levels deep, because
   reading it could overflow the stack. In `x.a.b = 1`, `b` stands on level 3.
+- A pack manifest fails if two operations have the same `id`, even if the entries are equal.
 - A document is `unparseable` if it repeats a member in one of its core objects, because
   readers keep different copies. So is a document, catalog index or catalog schema with a
   member named `$serde_json::private::RawValue` anywhere. The JSON library in use would read

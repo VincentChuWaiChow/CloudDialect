@@ -288,6 +288,50 @@ fn extensions_preserve_toml_values_but_cannot_shadow_top_level_core_tables() {
     fails_at(&validate(&input), "x", ErrorCategory::Semantic);
 }
 
+// Req 5.2
+#[test]
+fn every_repeated_operation_id_is_reported_where_it_stands() {
+    let with_ids = |ids: &[&str]| {
+        let mut input = value();
+        let entries = input["operations"].as_array_mut().unwrap();
+        // Different entries: the same id is full in one and unsupported in the other.
+        *entries = (0..ids.len())
+            .map(|index| entries[index % 2].clone())
+            .collect();
+        for (entry, id) in entries.iter_mut().zip(ids) {
+            entry["id"] = (*id).into();
+        }
+        validate(&input)
+    };
+    let result = with_ids(&["a", "b", "a", "c", "a", "b"]);
+    assert_eq!(result.outcome, ManifestOutcome::Fail);
+    let errors: Vec<_> = result
+        .semantic_errors
+        .iter()
+        .map(|error| {
+            assert_eq!(error.category, ErrorCategory::Semantic);
+            assert_eq!(error.description, "Operation identifier must be unique");
+            error.field_path.as_deref().unwrap()
+        })
+        .collect();
+    assert_eq!(
+        errors,
+        ["operations[2].id", "operations[4].id", "operations[5].id"]
+    );
+    // Equal entries repeat an id too.
+    let mut input = value();
+    let entries = input["operations"].as_array_mut().unwrap();
+    entries.push(entries[0].clone());
+    fails_at(
+        &validate(&input),
+        "operations[2].id",
+        ErrorCategory::Semantic,
+    );
+    // Identifiers are compared byte for byte, like the keys of `[contracts]`.
+    let result = with_ids(&["a", "A", "a ", "\u{e9}", "e\u{301}"]);
+    assert_eq!(result.outcome, ManifestOutcome::Pass, "{result:?}");
+}
+
 fn capability() -> toml::Value {
     toml::from_str("id = 'test-store'\noperation_id = 'upload_object'\naction = 'write'\nresource = 'logical-store'\npurpose = 'behavioral-test'\n").unwrap()
 }
