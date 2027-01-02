@@ -43,7 +43,7 @@ flowchart LR
 | Spec 1 partially implemented; full conformance/handoff incomplete | BG-01 must deliver a qualified compatible dependency before executable integration; API presence and unit tests alone do not close the gate. |
 | Linux only | UD-1 needs gVisor and cgroup v2. macOS and Windows are unsupported and fail closed; no Linux host is qualified yet. |
 | Security controls outside model context | Tools and output are data; concrete operations pass external policy guards. |
-| No approved resource values or staffing/cost baseline | UD-5 reference measurements precede budgets; task estimates are planning estimates, not delivery promises. |
+| No ceiling for the input size, and no staffing/cost baseline | UD-5 reference measurements precede budgets; task estimates are planning estimates, not delivery promises. |
 | Existing licensing and document-format ownership | No dependency additions or license changes here; new dependencies require compatible-license review during implementation. |
 | Five decisions made, none proved | Fail closed until a gate's evidence is accepted. If evidence contradicts a decision, revise the record first, then this design and the tasks. |
 

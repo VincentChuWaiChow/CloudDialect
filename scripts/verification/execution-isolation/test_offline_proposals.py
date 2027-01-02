@@ -124,10 +124,12 @@ class OfflineProposalTests(unittest.TestCase):
             with self.subTest(file=name):
                 self.assertEqual(REPLACED.findall(text), [])
 
-    def test_ceilings_agree_and_are_not_approved_limits(self):
+    def test_ceilings_agree_and_are_the_approved_limits(self):
         record = json.loads(read("qualification/budget-measurements.json"))
         ceilings = record["experimental_ceilings"]
-        self.assertIsNone(record["approved_limits"])
+        approved = record["approved_limits"]
+        self.assertEqual({name: approved[name] for name in ceilings if name in approved},
+                         {name: value for name, value in ceilings.items() if name not in ("purpose", "accepted_by_owner_on")})
         rows = dict(re.findall(r"^\| ([\w ]+?) \| ([^|]+?) \|", read("decisions/UD-5-budgets.md"), re.MULTILINE))
         mib = 1024 * 1024
         self.assertEqual(ceilings["swap_bytes"], 0)
@@ -147,10 +149,10 @@ class OfflineProposalTests(unittest.TestCase):
             read("decisions/README.md"),
         )
         # CPU time must be able to run out before the wall clock does.
-        proposed = record["proposed_for_owner_approval"]["cpu_time_seconds"]
-        self.assertLess(proposed, ceilings["cpu_bandwidth_cpus"] * ceilings["wall_clock_seconds"])
-        self.assertEqual(rows["CPU time"], f"{proposed} s, **proposed, not approved**")
-        self.assertIn(f"{proposed} seconds of CPU time", read("decisions/README.md"))
+        cpu_time = approved["cpu_time_seconds"]
+        self.assertLess(cpu_time, ceilings["cpu_bandwidth_cpus"] * ceilings["wall_clock_seconds"])
+        self.assertEqual(rows["CPU time"], f"{cpu_time} s")
+        self.assertIn(f"{cpu_time} seconds of CPU time", read("decisions/README.md"))
 
     def test_measurements_are_what_the_reports_say(self):
         record = json.loads(read("qualification/budget-measurements.json"))
@@ -197,8 +199,7 @@ class OfflineProposalTests(unittest.TestCase):
         found = {entry["workload"]: entry["metrics"] for entry in record["measurements"]}
         ceilings = record["experimental_ceilings"]
         for name, metric, scale, form, ceiling, shown in (
-            ("CPU time", "cpu_time", 1e6, "{:.2f} s", record["proposed_for_owner_approval"]["cpu_time_seconds"],
-             "20 s, proposed"),
+            ("CPU time", "cpu_time", 1e6, "{:.2f} s", record["approved_limits"]["cpu_time_seconds"], "20 s"),
             ("memory", "memory_peak", 1e6, "{:.0f} MB", ceilings["memory_bytes"] / 1e6, "1,074 MB"),
             ("host tasks", "host_tasks_peak", 1, "{:.0f}", ceilings["host_tasks"], "256"),
             ("wall clock", "wall_clock", 1e9, "{:.2f} s", ceilings["wall_clock_seconds"], "30 s"),
@@ -217,12 +218,15 @@ class OfflineProposalTests(unittest.TestCase):
         gap, cleanup = (max(metrics[name]["maximum"] for metrics in found.values()) for name in ("sample_gap", "cleanup"))
         self.assertIn(f"Cleanup took at most {cleanup / 1e9:.2f} s, and samples were at most {gap / 1e6:.0f} ms", text)
 
-    def test_nothing_says_that_a_limit_is_approved(self):
-        record = json.loads(read("qualification/budget-measurements.json"))
-        self.assertTrue(record["status"].endswith("no limit approved"))
-        self.assertIn("**Proposed, not approved:** keep the ceilings", read("decisions/UD-5-budgets.md"))
-        self.assertIn("Real limits are MISSING", read("decisions/UD-5-budgets.md"))
-        self.assertIn("real limits wait for the owner", read("decisions/README.md"))
+    def test_only_the_limits_are_approved(self):
+        """The owner approved the limits of version 1, not the tolerances, an input ceiling or the gate."""
+        record, text = json.loads(read("qualification/budget-measurements.json")), read("decisions/UD-5-budgets.md")
+        self.assertEqual(record["approved_limits"]["approved_by_owner_on"], "2027-01-02")
+        self.assertEqual(sorted(record["not_approved"]), ["input size", "tolerances of the experiment"])
+        self.assertIn("**Approved by the owner on 2027-01-02:**", text)
+        self.assertIn("1 %, 500 ms and 100 ms are still **proposed**", text)
+        self.assertIn("**has no ceiling yet**", text)
+        self.assertIn("Status: **OPEN**", text)
 
     def test_numbers_stated_twice_agree(self):
         register = read("decisions/README.md")

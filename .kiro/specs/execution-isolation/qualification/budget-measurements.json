@@ -1,6 +1,6 @@
 {
   "artifact_kind": "measurement-plan-not-runtime-configuration",
-  "status": "MEASURED_ONCE_ON_THREE_HOSTED_RUNNERS; no limit approved",
+  "status": "MEASURED_ONCE_ON_THREE_HOSTED_RUNNERS; limits of version 1 approved, gate open",
   "experimental_ceilings": {
     "purpose": "protect the machine during qualification experiments; never a runtime profile",
     "accepted_by_owner_on": "2026-12-28",
@@ -14,10 +14,24 @@
     "attempts": 1,
     "cleanup_seconds": 15
   },
-  "proposed_for_owner_approval": {
-    "cpu_time_seconds": 20
+  "approved_limits": {
+    "for": "version 1",
+    "approved_by_owner_on": "2027-01-02",
+    "cpu_time_seconds": 20,
+    "cpu_bandwidth_cpus": 1,
+    "memory_bytes": 1073741824,
+    "swap_bytes": 0,
+    "host_tasks": 256,
+    "wall_clock_seconds": 30,
+    "workspace_bytes": 67108864,
+    "output_bytes": 1048576,
+    "attempts": 1,
+    "cleanup_seconds": 15
   },
-  "approved_limits": null,
+  "not_approved": {
+    "tolerances of the experiment": "memory 1 %, order to stop within 500 ms, samples at most 100 ms apart",
+    "input size": "no ceiling proposed"
+  },
   "environment": {
     "host": "GitHub-hosted runner ubuntu-24.04; not a supported host",
     "runner_image": "20261129.29.1",

@@ -22,7 +22,7 @@ Earlier preparation, its counts and the Firecracker plan are history: see the [v
 | 3, done | One harmless run: ISO-00 and LIM-00 [passed](qualification/isolation-plan.md#runs) | 1.1 | Step 2 merged | Owner approves the run |
 | 4, done | All other cases [passed in two runs](qualification/isolation-plan.md#runs), and the measurements in one | 1.1, 1.2, 1.3, 1.5 | Step 3 passed | Owner approved each run |
 | **5, next** | Close BG-01 | 1.6 | Step 4, and the open points in [BG-01](decisions/BG-01-upstream.md#needed-to-close) | Owner decides and signs |
-| 6 | Accept the reports and set real limits | 1.1 to 1.6 | Steps 1, 4, 5 | Owner |
+| 6 | Accept the reports and set a ceiling for the input | 1.1 to 1.6 | Steps 1, 4, 5 | Owner |
 | 7 | Build the engine | 1.7 to 11.1 | Step 6 | Owner authorizes implementation |
 | 8 | Integrate, and qualify a named host | 12.1 to 12.3 | Step 7 | Owner names the host |
 | 9 | Release readiness | 12.4 | Step 8 | A decision about backups (REQ-009.9), signing |
