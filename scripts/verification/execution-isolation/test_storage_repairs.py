@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cases STORE-20 to STORE-52: what the first report on UD-4 didn't cover. Synthetic data only.
+"""Cases STORE-20 to STORE-53: what the first report on UD-4 didn't cover. Synthetic data only.
 
 Run against the first prototype, they show the defects. Its files are in commit 7c358cf.
 """
@@ -1759,6 +1759,278 @@ class Repairs(unittest.TestCase):
         with mock.patch.object(os, "dup", side_effect=OSError(24, "Too many open files")):
             self.refused("AUDIT_UNAVAILABLE", store.admit, ANN, "r1", b"x", 1, 1)
         self.until("admitted", store)
+
+    # STORE-53: an order to stop that can't be written. The owner asked for this repair on 2027-01-02.
+
+    def crash(self):
+        """What a killed process leaves: the locks are gone, and nothing else has happened."""
+        store = self.stores.pop()
+        store.db.close()
+        for handle in (store.files, store.handle):
+            os.close(handle)
+        store.files = store.handle = None
+
+    @contextlib.contextmanager
+    def unwritable(self, why):
+        if why == "full disk":
+            with full_disk():
+                yield
+        elif why == "locked":
+            self.stores[0].db.execute("PRAGMA busy_timeout = 10")
+            with contextlib.closing(sqlite3.connect(self.place / "db", isolation_level=None)) as other:
+                other.execute("BEGIN IMMEDIATE")
+                yield
+        elif why == "unreadable":
+            self.stores[0].db.execute("PRAGMA busy_timeout = 10")
+            with contextlib.closing(sqlite3.connect(self.place / "db", isolation_level=None)) as other:
+                other.execute("BEGIN EXCLUSIVE")
+                yield
+        else:
+            self.clock.now += 2 * 3600
+            try:
+                yield
+            finally:
+                self.clock.now -= 2 * 3600
+
+    def ended(self, run="r1", reason="INTERRUPTED"):
+        store = self.stores[0]
+        status = store.status(ANN, run)
+        self.assertEqual((status["state"], status["reason"], status["used"]), ("blocked", reason, 50))
+        self.refused("state", store.accept, ANN, run, status["binding"])
+
+    def test_store_53_order_that_cannot_be_written(self):
+        for why in ("full disk", "locked", "unreadable", "clock"):
+            for order in ("stop", "delete"):
+                for leave in ("close", "crash"):
+                    with self.subTest(why=why, order=order, leave=leave):
+                        self.again()
+                        store = self.open()
+                        self.until("verified", store)
+                        approved = store.status(ANN, "r1")["binding"]
+                        with self.unwritable(why), self.assertRaises(Refused):
+                            store.stop(ANN, "r1", "REVOKED") if order == "stop" else store.delete(ANN)
+                        self.refused("AUDIT_UNAVAILABLE", store.accept, ANN, "r1", approved)
+                        if leave == "crash":
+                            self.crash()
+                        self.open()
+                        self.ended()
+
+    def test_store_53_closed_while_nothing_can_be_written(self):
+        for why in ("full disk", "locked", "unreadable"):
+            with self.subTest(why):
+                self.again()
+                store = self.open()
+                self.until("verified", store)
+                with self.unwritable(why):
+                    with self.assertRaises(Refused):
+                        store.stop(ANN, "r1", "REVOKED")
+                    store.close()
+                self.open()
+                self.ended()
+
+    def test_store_53_process_that_dies(self):
+        """A real one: during the order, and after the order has failed."""
+        for when in ("during", "after"):
+            with self.subTest(when):
+                self.again()
+                child = os.fork()
+                if not child:
+                    try:
+                        store = self.open()
+                        self.until("verified", store)
+                        if when == "during":
+                            with mock.patch.object(store, "step", lambda *_: os._exit(7)):
+                                store.stop(ANN, "r1", "REVOKED")
+                        with full_disk(), contextlib.suppress(Refused):
+                            store.stop(ANN, "r1", "REVOKED")
+                        os._exit(7)
+                    finally:
+                        os._exit(1)
+                self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]), 7)
+                self.open()
+                self.ended()
+
+    def test_store_53_closed_in_order(self):
+        store = self.open()
+        self.until("verified", store)
+        self.refused("PERMISSION_DENIED", store.stop, SAME_TENANT, "r1", "CANCELLED")
+        self.refused("PERMISSION_DENIED", store.stop, ANN, "unknown", "CANCELLED")
+        self.until("verified", store, "stopped")
+        store.stop(ANN, "stopped", "CANCELLED")
+        self.refused("state", store.stop, ANN, "stopped", "CANCELLED")
+        store.delete(SAME_TENANT)
+        for _ in range(3):  # It doesn't matter how often.
+            store = self.open()
+            self.assertEqual(store.status(ANN, "r1")["state"], "verifying")
+        self.accept(store)
+
+    def test_store_53_repeated_order(self):
+        for order in ("stop", "delete"):
+            with self.subTest(order):
+                self.again()
+                store = self.open()
+                self.until("verified", store)
+                self.until("verified", store, "other", SAME_TENANT)
+                call = (lambda: store.stop(ANN, "r1", "REVOKED")) if order == "stop" else lambda: store.delete(ANN)
+                with full_disk():
+                    self.refused("AUDIT_UNAVAILABLE", call)
+                call()
+                store = self.open()
+                self.assertEqual(store.status(ANN, "r1")["reason"], "REVOKED" if order == "stop" else "CANCELLED")
+                self.accept(store, "other", SAME_TENANT)
+
+    def test_store_53_one_order_of_two(self):
+        """That one was written says nothing about the other."""
+        store = self.open()
+        for run in ("r1", "r2", "r3"):
+            self.until("verified", store, run)
+        with full_disk():
+            for run in ("r1", "r2"):
+                self.refused("AUDIT_UNAVAILABLE", store.stop, ANN, run, "REVOKED")
+        store.stop(ANN, "r2", "REVOKED")
+        self.open()
+        self.ended("r1")
+        self.ended("r2", "REVOKED")
+        self.ended("r3")  # The core can't know that it wasn't meant.
+
+    def test_store_53_order_that_arrives_while_the_store_closes(self):
+        for when in ("before", "while it waits for the database"):
+            with self.subTest(when):
+                self.again()
+                store = self.open()
+                self.until("verified", store)
+                arrived, both, transaction = threading.Event(), store.both, store.transaction
+                thread = threading.Thread(target=self.refused, args=("AUDIT_UNAVAILABLE", store.stop, ANN, "r1", "REVOKED"))
+
+                def noticed(*arguments):
+                    arrived.set()
+                    return both(*arguments)
+
+                def order():
+                    if not thread.ident:
+                        thread.start()
+                        self.assertTrue(arrived.wait(10))
+
+                @contextlib.contextmanager
+                def waits():
+                    with transaction():
+                        order()
+                        yield
+
+                with mock.patch.object(store, "both", noticed), mock.patch.object(store, "transaction", waits), store.guard:
+                    if when == "before":
+                        order()
+                    store.close()  # It has the lock, so the order can't be written any more.
+                thread.join(10)
+                self.open()
+                self.ended()
+
+    def test_store_53_run_that_is_admitted_while_its_order_waits(self):
+        store = self.open()
+        both, admitted = store.both, []
+
+        def noticed(*arguments):
+            if not admitted:
+                admitted.append(1)
+                self.until("admitted", store)
+            return both(*arguments)
+
+        with mock.patch.object(store, "both", noticed), \
+                mock.patch.object(store, "write_step", self.only_admissions(store.write_step)):
+            self.refused("AUDIT_UNAVAILABLE", store.stop, ANN, "r1", "REVOKED")
+        self.refused("AUDIT_UNAVAILABLE", store.dispatch, ANN, "r1")
+
+    def only_admissions(self, write_step):
+        def fails(who, run, name, *arguments):
+            if name != "admitted":
+                raise Refused("AUDIT_UNAVAILABLE")
+            write_step(who, run, name, *arguments)
+        return fails
+
+    def test_store_53_deletion_that_cannot_read_the_runs(self):
+        store = self.open()
+        self.until("verified", store)
+        self.until("verified", store, "other", SAME_TENANT)
+        with self.unwritable("unreadable"), self.assertRaises(Refused):
+            store.delete(ANN)
+        self.refused("AUDIT_UNAVAILABLE", store.admit, ANN, "r2", b"x", 1, 1)
+        self.accept(store, "other", SAME_TENANT)
+        self.assertEqual(list(store.delete(ANN)), ["r1"])
+        self.until("accepted", store, "r2")
+
+    def test_store_53_start_without_the_mark(self):
+        """If the mark can't be written, no order may be taken."""
+        commit, number = Store.commit, 0
+        self.until("verified", self.open())
+        self.stores.pop().close()
+        while True:
+            number += 1
+            calls = []
+
+            def fails(store):
+                calls.append(1)
+                if len(calls) == number:
+                    raise sqlite3.OperationalError("disk I/O error")
+                commit(store)
+
+            try:
+                with mock.patch.object(Store, "commit", fails):
+                    self.open()
+                break
+            except Refused as refusal:
+                self.assertEqual(refusal.code, "AUDIT_UNAVAILABLE")
+        self.assertGreater(number, 2)  # The pass and the mark.
+        self.assertEqual(self.stores[0].status(ANN, "r1")["state"], "verifying")
+        self.crash()
+        self.open()
+        self.ended()
+
+    def test_store_53_start_after_a_crash_fails(self):
+        """The mark stays until every run has ended."""
+        self.until("verified", self.open())
+        self.crash()
+        with full_disk():
+            self.refused("AUDIT_UNAVAILABLE", self.open)
+        self.clock.now += 30 * DAY
+        self.refused("CLOCK_UNCONFIRMED", self.open)
+        self.clock.now -= 30 * DAY
+        with mock.patch.object(self.containers, "running", side_effect=OSError("no answer")):
+            self.refused("CLEANUP_UNCONFIRMED", self.open)
+        self.open()
+        self.ended()
+
+    def test_store_53_start_after_a_crash_fails_once(self):
+        """Whatever it has done until then, the next start still knows of the crash."""
+        commit, number, calls = Store.commit, 0, [0]
+
+        def fails(store):
+            calls[0] += 1
+            if calls[0] == number:
+                raise sqlite3.OperationalError("disk I/O error")
+            commit(store)
+
+        while calls[0] >= number:
+            self.again()
+            for run in ("r1", "r2", "r3"):
+                self.until("verified", self.stores[0] if self.stores else self.open(), run)
+            self.crash()
+            number, calls[0] = number + 1, 0
+            with mock.patch.object(Store, "commit", fails), contextlib.suppress(Refused):
+                self.open()
+            self.open()
+            for run in ("r1", "r2", "r3"):
+                self.ended(run)
+        self.assertGreater(number, 5)  # Three runs, the pass and the mark.
+
+    def test_store_53_mark_that_cannot_be_removed(self):
+        """Then it counts as a crash, and the store is closed all the same."""
+        store = self.open()
+        self.until("verified", store)
+        with full_disk():
+            store.close()
+        self.assertIsNone(store.handle)
+        self.open()
+        self.ended()
 
 
 if __name__ == "__main__":

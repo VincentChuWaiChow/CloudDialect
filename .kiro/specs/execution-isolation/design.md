@@ -329,7 +329,7 @@ sequenceDiagram
     alt unknown effects, accounting, integrity or cleanup
       R-->>E: terminal blocker; preserve reservations/quarantine
     else recoverable and explicitly authorized
-      R->>R: continue a run that waits for approval; end every other one
+      R->>R: continue a run that waits for approval, if the core was closed in order; end every other one
       R-->>E: remaining-budget, current-policy disposition
     end
   end
@@ -358,7 +358,7 @@ Quarantine is a resource disposition independent of terminal attempt state: a bl
 | CP-3 verification completion | Protected binding, independently attributable results, all obligation dispositions, verifier cleanup | Before: no verification success. After: evidence may be considered only for the same attempt/binding under current policy. |
 | CP-4 acceptance commit | Fresh approval, complete matching evidence, valid policy/budget, confirmed cleanup, authoritative durable terminal record | Intent alone is not success. On timeout/crash, read/reconcile authoritative record; inability to decide blocks, never blindly replays. |
 
-Inject failures on both sides of every checkpoint and during allocation, audit write, file operations and commit. In version 1 only a run that waits for approval continues after a restart ([UD-4](decisions/UD-4-persistence.md#what-is-stored-and-for-how-long)). A valid checkpoint continuation keeps the same attempt only when no terminal outcome exists and all bindings remain valid. An authorized retry creates a new attempt and reruns behavioral verification; it may reuse verified immutable input artifacts but not transplant a prior attempt's pass result.
+Inject failures on both sides of every checkpoint and during allocation, audit write, file operations and commit. In version 1 only a run that waits for approval continues after a restart, and only if the core was closed in order ([UD-4](decisions/UD-4-persistence.md#what-is-stored-and-for-how-long)). A valid checkpoint continuation keeps the same attempt only when no terminal outcome exists and all bindings remain valid. An authorized retry creates a new attempt and reruns behavioral verification; it may reuse verified immutable input artifacts but not transplant a prior attempt's pass result.
 
 ## Error Handling and Resilience
 
