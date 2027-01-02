@@ -43,9 +43,13 @@ supported. The core refuses to run anything without approved limits (REQ-003.1).
   bounds that work; the experiment reports it separately.
 - **Input and results on disk** aren't part of the workspace. A result can't be larger than the
   output limit, because it only leaves through stdout. The size of the input is recorded before
-  launch, and a larger one is refused there with `[BUDGET_EXHAUSTED]`; no container starts. The input is the worker's
-  whole read-only input: **32 MiB and 10,000 files**, approved by the owner on 2027-01-02. The sizes of its files add
-  up, and directories and links count as files, so that empty ones can't get around the limit.
+  launch. Its ceiling is **32 MiB and 10,000 files**, approved by the owner on 2027-01-02; a larger project is refused
+  before launch.
+  How to count is our reading and not part of that approval. The input is everything that the worker may read of the
+  project. Sizes are those that the file system states, also for files with holes. Every name below the root counts
+  as a file, also directories, links and further names of the same file, and links aren't followed. Exactly 32 MiB or
+  10,000 is admitted. The refusal is `[BUDGET_EXHAUSTED]`.
+  **Still without a ceiling:** the admitted test programs that only the verifier gets.
 - **After an interruption** the ledger in the database counts. If the use of an interrupted attempt
   is unknown, the whole reservation stays charged and the run ends as `[ACCOUNTING_UNKNOWN]`.
 
@@ -111,8 +115,9 @@ What they don't show:
 - **How much of the workspace W1 uses.** REQ-003.1 asks for a measured limit. Only the W2 programs say how much they
   wrote.
 - **How large the input may be.** No workload varied it. The ceiling for the input is reasoning, not a measurement: a
-  worker that copies 32 MiB still has half of its workspace. The 10,000 files are an estimate; whether so many fit
-  into the time is unknown.
+  worker that copies 32 MiB in a few large files still has half of its workspace. Many small files take more, because
+  a tmpfs stores whole pages of 4 KiB: 10,000 files of 32 MiB in all can need 71 MiB, which doesn't fit. Then the copy
+  fails and with it the run. The 10,000 files are an estimate; whether so many fit into the time is unknown.
 - **The limit of one attempt, and the 15 s for cleanup.** Nothing came near either.
 - **Any other host.** All three runners had the same image and kernel.
 
@@ -127,8 +132,8 @@ margin above the W1 maximum is the last column of the first table. What speaks f
 ## Closure
 
 The gate closes when the measurements exist and the owner has approved real limits with a stated margin above the W1
-maximum and a ceiling for the size of the input, and has accepted the reports. A different supported host needs its own
-measurement.
+maximum and ceilings for the input and for the verifier's test programs, and has accepted the reports. A different
+supported host needs its own measurement.
 
-Done: the measurements, and the approval of the limits and of the ceiling for the input. Still open: the owner's
-[acceptance of the reports](README.md#when-a-gate-closes).
+Done: the measurements, and the approval of the limits and of the ceiling for the input. Still open: a ceiling for
+the verifier's test programs, and the owner's [acceptance of the reports](README.md#when-a-gate-closes).

@@ -27,7 +27,7 @@ implementation start; it doesn't make any environment supported.
 | UD-2 | REQ-001, REQ-003, REQ-006, REQ-010 | Strict reader in the core; nothing is used before cleanup is confirmed | Schema vectors, IPC-01 to IPC-20 | Accepted report of the prototype | OPEN, [report](../qualification/ipc-cases.md#report) and [IPC-20](../qualification/isolation-plan.md#runs) wait for the owner |
 | UD-3 | REQ-004, REQ-005, REQ-006, REQ-010 | Environment allowlist, no network, core refuses cloud operations | CRED-01 to CRED-06, CRED-08 | Same run as UD-1 | OPEN, [all passed in two runs](../qualification/isolation-plan.md#runs); the report waits for the owner |
 | UD-4 | REQ-007, REQ-009, REQ-010 | One transaction per step, scoped keys, digests, locked directory | STORE-01 to STORE-52 | Accepted report of the prototype | OPEN, first report rejected; the [revised one](../qualification/restore-cases.md#report) waits for the owner |
-| UD-5 | REQ-001, REQ-003, REQ-010 | cgroup limits of the run; core for CPU time, wall clock and output | LIM-00 to LIM-08, W0 to W2 | Accepted reports of the measurements; real limits and a ceiling for the input, approved by the owner | OPEN, [measured once, limits approved](UD-5-budgets.md#results); the reports wait for the owner |
+| UD-5 | REQ-001, REQ-003, REQ-010 | cgroup limits of the run; core for CPU time, wall clock and output | LIM-00 to LIM-08, W0 to W2 | Accepted reports of the measurements; real limits and a ceiling for the input, approved by the owner | OPEN, [measured once, limits approved](UD-5-budgets.md#results); the reports and a ceiling for the verifier's test programs wait for the owner |
 | [BG-01](BG-01-upstream.md) | REQ-001, REQ-004, REQ-008 | Types and validators of Spec 1 | Listed there | Listed there | OPEN |
 
 ISO-10, ISO-11 and CRED-07 need the engine and belong to no gate. The engine has to pass every case
@@ -64,7 +64,8 @@ They stay in force. Their test is that the feature is refused or absent; it isn'
    until TASK-020.
 3. ISO-09 b [ended with "not solved"](../qualification/isolation-plan.md#runs): whether the engine is still
    worth building, because no obligation about side effects, such as S3 calls, can be accepted.
-4. The reports of the [runs](../qualification/isolation-plan.md#runs), and the two parsing limits of
+4. The reports of the [runs](../qualification/isolation-plan.md#runs), a ceiling for the verifier's test programs
+   ([UD-5](UD-5-budgets.md#closure)), and the two parsing limits of
    [UD-2](UD-2-ipc.md#limits).
 5. Who callers and approvers are and how the core recognizes them (REQ-007.1, REQ-008.8), and whose
    signatures on packs count, in which format (REQ-004.7). No record decides that yet.
