@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Prove that the tests behind Spec 1 tasks 2-12 and 15, some rules for manifests and the rules on what
-validation may cost (tasks 10, 13, 14 and 17) can fail.
+"""Prove that the tests behind Spec 1 tasks 2-12 and 15, the rules for
+manifests on syntax, levels, operation ids, empty fields and catalog versions (task 16),
+and the rules on what validation may cost (tasks 10, 13, 14 and 17) can fail.
 
 Each case plants one defect against one acceptance criterion in a disposable
 copy of the repository and names the test that must notice it, or the test file
@@ -703,13 +704,17 @@ MUST_CATCH = {
     ],
     ("manifest_validation", "every_toolchain_dependency_needs_a_name_whatever_the_operations_are"): [
         (16, "a nameless tool fails", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if false {")),
-        (16, "every nameless tool is reported", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if dependency.name.is_empty() && index < 2 {")),
+        (16, "every nameless tool is reported", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if dependency.name.is_empty() && index < 3 {")),
+        (16, "the first tool needs a name too", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if dependency.name.is_empty() && index > 0 {")),
+        (16, "a space is a name", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if dependency.name.trim().is_empty() {")),
     ],
     ("manifest_validation", "the_minimum_catalog_version_is_not_above_the_maximum"): [
         (16, "a minimum above the maximum fails", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.cmp_precedence(&max).is_gt() && false")),
         (16, "equal versions pass", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.cmp_precedence(&max).is_ge()")),
         (16, "build metadata does not count", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min > max")),
         (16, "versions are not compared as text", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.to_string() > max.to_string()")),
+        (16, "the patch number counts", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.cmp_precedence(&max).is_gt() && (min.major, min.minor, max.pre.is_empty()) != (max.major, max.minor, min.pre.is_empty())")),
+        (16, "prereleases are not compared as text", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "(min.major, min.minor, min.patch, min.pre.is_empty(), min.pre.as_str()) > (max.major, max.minor, max.patch, max.pre.is_empty(), max.pre.as_str())")),
     ],
     ("manifest_validation", "every_empty_operation_id_is_reported_where_it_stands"): [
         (16, "an empty operation id fails", MANIFEST_VALIDATOR, swap("if operation.id.is_empty() {", "if false {")),

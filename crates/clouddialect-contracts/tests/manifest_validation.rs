@@ -214,14 +214,15 @@ fn every_toolchain_dependency_needs_a_name_whatever_the_operations_are() {
         let mut input = value();
         input["operations"][0]["behavioral_fidelity"] = fidelity.into();
         let tools = input["toolchain"].as_array_mut().unwrap();
-        tools.push(tools[0].clone());
-        tools.push(tools[0].clone());
-        tools[1]["name"] = "".into();
-        tools[2]["name"] = "".into();
+        tools.resize(4, tools[0].clone());
+        tools[0]["name"] = "".into();
+        // Only the empty string counts as empty.
+        tools[1]["name"] = " ".into();
+        tools[3]["name"] = "".into();
         let text = "Toolchain dependency name must not be empty";
         fails_only_at(
             validate(&input),
-            &[("toolchain[1].name", text), ("toolchain[2].name", text)],
+            &[("toolchain[0].name", text), ("toolchain[3].name", text)],
         );
     }
 }
@@ -239,6 +240,7 @@ fn the_minimum_catalog_version_is_not_above_the_maximum() {
         ("1.0.0", "1.0.0"),
         ("1.9.0", "1.10.0"),
         ("1.0.0-rc.1", "1.0.0"),
+        ("1.0.0-rc.2", "1.0.0-rc.10"),
         // Build metadata doesn't count.
         ("1.0.0+b", "1.0.0+a"),
     ] {
@@ -248,7 +250,9 @@ fn the_minimum_catalog_version_is_not_above_the_maximum() {
     for (min, max) in [
         ("9.0.0", "1.0.0"),
         ("1.10.0", "1.9.0"),
+        ("1.0.1", "1.0.0"),
         ("1.0.0", "1.0.0-rc.1"),
+        ("1.0.0-rc.10", "1.0.0-rc.2"),
     ] {
         fails_only_at(
             with(min, max),
@@ -259,13 +263,17 @@ fn the_minimum_catalog_version_is_not_above_the_maximum() {
         );
     }
     // A version that can't be read is the only error.
-    for (min, max, path) in [
-        ("9", "1.0.0", "compatibility.catalog_min"),
-        ("9.0.0", "1", "compatibility.catalog_max"),
+    let (version, unsupported) = (ErrorCategory::Version, ErrorCategory::UnsupportedVersion);
+    let huge = "18446744073709551616.0.0";
+    for (min, max, path, category) in [
+        ("9", "1.0.0", "compatibility.catalog_min", version),
+        ("9.0.0", "1", "compatibility.catalog_max", version),
+        (huge, "1.0.0", "compatibility.catalog_min", unsupported),
+        ("9.0.0", huge, "compatibility.catalog_max", unsupported),
     ] {
         let result = with(min, max);
         assert_eq!(result.semantic_errors.len(), 1, "{result:?}");
-        fails_at(&result, path, ErrorCategory::Version);
+        fails_at(&result, path, category);
     }
 }
 

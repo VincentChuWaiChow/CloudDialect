@@ -1101,23 +1101,23 @@ Annotated JSON Schema skeleton (key fields with types and constraints):
 The manifest is validated by a TOML-to-struct deserialization step followed by a programmatic validation pass in the Rust validator. There is no external JSON Schema for the TOML manifest; the TOML crate deserializes into typed Rust structs, and validation rules are enforced in code. The following represents the Rust struct layout:
 
 ```toml
-# Normative TOML structure — all fields listed
+# Normative TOML structure — all fields listed. Section 3.3 has the rules on values.
 
 [pack]
 id      = "<reverse-domain-name string>"          # required
 version = "<SemVer 2.0.0>"                        # required
-name    = "<string>"                              # required
-description = "<string>"                          # required
+name    = "<string>"                              # required, nonempty
+description = "<string>"                          # required, nonempty
 
 [source]
-cloud                  = "<string>"               # required
-service                = "<string>"               # required
-language               = "<string>"               # required
+cloud                  = "<string>"               # required, nonempty
+service                = "<string>"               # required, nonempty
+language               = "<string>"               # required, nonempty
 language_version_range = "<SemVer 2.0.0 range>"  # required
 
 [target]
-cloud   = "<string>"                              # required
-service = "<string>"                              # required
+cloud   = "<string>"                              # required, nonempty
+service = "<string>"                              # required, nonempty
 
 [schema_refs]
 contract_schema_version            = "<SemVer>"  # required
@@ -1125,7 +1125,7 @@ evidence_record_schema_version     = "<SemVer>"  # required
 verification_result_schema_version = "<SemVer>"  # required
 
 [compatibility]
-catalog_min = "<SemVer>"                          # required
+catalog_min = "<SemVer>"                          # required, not above catalog_max
 catalog_max = "<SemVer>"                          # required
 
 [capabilities]
@@ -1134,7 +1134,7 @@ requirements = []                                 # required; or typed array-of-
 
 [[operations]]
 # One entry per supported operation
-id                  = "<string>"                  # required
+id                  = "<string>"                  # required, nonempty, unique
 behavioral_fidelity = "full | partial | unsupported"  # required
 assumptions         = ["<string>"]                # optional, default []
 limitations         = ["<string>"]                # optional, default []
@@ -1142,7 +1142,7 @@ limitations         = ["<string>"]                # optional, default []
 [[toolchain]]
 # One entry per toolchain dependency
 # Required non-empty if any operation is full or partial
-name          = "<string>"                        # required
+name          = "<string>"                        # required, nonempty
 version_range = "<SemVer 2.0.0 range>"           # required
 
 [contracts]

@@ -263,7 +263,7 @@ Paths follow the actual nested Rust manifest declarations. Req 5.8/P0-B requests
 | manifest | `capabilities.requirements[*].resource` | Req 5.8 | Opaque logical resource alias; no path, URL or wildcard expansion, with concrete authorization left to trusted admission. |
 | manifest | `compatibility` | Req 5.4, Req 6.3 | Catalog compatibility declaration; neither a whole release compatibility proof nor owner acceptance. |
 | manifest | `compatibility.catalog_max` | Req 5.4 | Maximum catalog version the pack declares validated, not below the minimum; the string is not qualification evidence. |
-| manifest | `compatibility.catalog_min` | Req 5.4 | Minimum compatible catalog version in SemVer syntax. |
+| manifest | `compatibility.catalog_min` | Req 5.4 | Minimum compatible catalog version in SemVer syntax, not above the maximum. |
 | manifest | `contracts` | Req 5.3, Req 8.3 | Operation-keyed exact contract references; no inline behavioral contract content. |
 | manifest | `contracts.*.format_version` | Req 5.3, Req 8.3 | Exact contract document-format SemVer; not a floating newest-version lookup. |
 | manifest | `contracts.*.id` | Req 5.3, Req 8.3 | Exact contract document identifier resolved only through the supplied project-scoped store. |
