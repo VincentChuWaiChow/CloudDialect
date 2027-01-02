@@ -18,6 +18,7 @@ from jsonschema import Draft202012Validator
 
 SPEC = Path(__file__).resolve().parents[3] / ".kiro/specs/execution-isolation"
 GATES = ("UD-1-isolation", "UD-2-ipc", "UD-3-credentials", "UD-4-persistence", "UD-5-budgets", "BG-01-upstream")
+CLOSED = {"UD-5-budgets"}  # By the owner, on 2027-01-02.
 # Parts of designs that were replaced on 2026-12-28.
 REPLACED = re.compile(
     r"firecracker|worker\.hello|core\.tool|worker\.cancel|CredentialUseHandle|authorize_use"
@@ -105,13 +106,14 @@ class OfflineProposalTests(unittest.TestCase):
                     self.assertFalse(validator.is_valid(extra), "null request ID")
         self.assertEqual(methods, {"worker.execute", "worker.verify"})
 
-    def test_numbered_tasks_and_gates_stay_open(self):
+    def test_numbered_tasks_stay_open_and_only_the_owner_closed_a_gate(self):
         tasks = (SPEC / "tasks.md").read_text()
         self.assertFalse(re.search(r"^\s*- \[[xX]\] \d+\.", tasks, re.MULTILINE))
         self.assertEqual(len(re.findall(r"^  - \[ \] \d+\.\d+ TASK-\d+", tasks, re.MULTILINE)), 21)
         for gate in GATES:
             with self.subTest(gate=gate):
-                self.assertRegex(read(f"decisions/{gate}.md").split("\n\n", 2)[1], r"^Status: \*\*OPEN\*\*\.")
+                status = "CLOSED by the owner on 2027-01-02" if gate in CLOSED else "OPEN"
+                self.assertTrue(read(f"decisions/{gate}.md").split("\n\n", 2)[1].startswith(f"Status: **{status}**."))
         self.assertEqual(re.findall(r"^\*\*Evidence status:\*\* (.*)$", read("requirements.md"), re.MULTILINE), ["`MISSING`"] * 10)
 
     def test_replaced_designs_only_appear_as_history(self):
@@ -218,20 +220,31 @@ class OfflineProposalTests(unittest.TestCase):
         gap, cleanup = (max(metrics[name]["maximum"] for metrics in found.values()) for name in ("sample_gap", "cleanup"))
         self.assertIn(f"Cleanup took at most {cleanup / 1e9:.2f} s, and samples were at most {gap / 1e6:.0f} ms", text)
 
-    def test_only_the_limits_are_approved(self):
-        """The owner approved the limits of version 1, not the tolerances, a report or the gate."""
+    def test_only_what_the_owner_approved_is_recorded(self):
+        """The limits of version 1, the reports about them with three tolerances, and no other gate."""
         record, text = json.loads(read("qualification/budget-measurements.json")), read("decisions/UD-5-budgets.md")
         self.assertEqual(record["status"],
-                         "MEASURED_ONCE_ON_THREE_HOSTED_RUNNERS; limits of version 1 approved, gate open")
+                         "MEASURED_ONCE_ON_THREE_HOSTED_RUNNERS; limits of version 1 approved, reports accepted, gate closed")
         limits = {name: value for name, value in record["experimental_ceilings"].items()
                   if name not in ("purpose", "accepted_by_owner_on")}
         self.assertEqual(record["approved_limits"], limits | {
             "for": "version 1", "approved_by_owner_on": "2027-01-02", "cpu_time_seconds": 20,
             "input_bytes": 32 * 1024 * 1024, "input_files": 10_000,
             "test_program_bytes": 32 * 1024 * 1024, "test_program_files": 10_000})
-        self.assertEqual(record["not_approved"], {
-            "tolerances of the experiment": "memory 1 %, order to stop within 500 ms, samples at most 100 ms apart, "
-                                            "160 MiB of memory to show a single workspace"})
+        self.assertEqual(record["accepted_reports"], {
+            "accepted_by_owner_on": "2027-01-02", "limit tests": ["run-53241722633", "run-53255216339"],
+            "measurements": [f"run-53244213131-runner-{runner}" for runner in (1, 2, 3)]})
+        self.assertEqual(record["approved_tolerances"], {
+            "approved_by_owner_on": "2027-01-02", "memory_ratio": 0.01, "order_to_stop_seconds": 0.5,
+            "sample_gap_seconds": 0.1})
+        self.assertEqual(record["not_approved_separately"], {
+            "single workspace in LIM-06": "memory of the run below 160 MiB",
+            "CPU speed": "1 ms per CPU in each period of 100 ms"})
+        for name in (*record["accepted_reports"]["limit tests"], *record["accepted_reports"]["measurements"]):
+            used = json.loads((SPEC.parents[2] / f".workflow/gvisor-experiment/{name}.json").read_text())[
+                "proposed, not approved ceilings"]
+            self.assertEqual([used["memory tolerance"], used["order within"], used["largest sample gap"]],
+                             [0.01, 0.5, 0.1])
         approvals = re.findall(r"[^.|]*(?:\b(?:approved|accepted) by the owner|\bowner (?:\w+ ){0,2}(?:approved|accepted))[^.|]*",
                                text, re.IGNORECASE)
         self.assertEqual([" ".join(approval.split()) for approval in approvals], [
@@ -239,15 +252,20 @@ class OfflineProposalTests(unittest.TestCase):
             "refused before launch",
             "The admitted test programs, which only the verifier gets, have the same ceiling, counted separately: "
             "**32 MiB and 10,000 files**, approved by the owner on 2027-01-02",
+            "- The owner accepted the 1 %, 500 ms and 100 ms on 2027-01-02, together with the reports",
             "**Approved by the owner on 2027-01-02:** the ceilings above, 20 s of CPU time included, are the limits of "
             "version 1",
             "## Closure The gate closes when the measurements exist and the owner has approved real limits with a stated "
             "margin above the W1 maximum and ceilings for the input and for the verifier's test programs, and has "
-            "accepted the reports"])
+            "accepted the reports",
+            "** On 2027-01-02 the owner accepted the reports of LIM-00 to LIM-08 and of the measurements, after approving "
+            "the limits and ceilings on the same day"])
         flat = " ".join(text.split())
         for stated in (
-            "Status: **OPEN**", "The reports aren't accepted yet.",
-            "1 %, 500 ms and 100 ms are still **proposed**",
+            "Status: **CLOSED by the owner on 2027-01-02**.",
+            "The owner accepted the 1 %, 500 ms and 100 ms on 2027-01-02, together with the reports.",
+            "Two more were used in the runs and weren't named in that question",
+            "The other gates stay open, also for the cases that ran in the same runs.",
             "The ceiling for both is reasoning, not a measurement",
             "**How to count** is our reading and not part of these approvals.",
             "The input is the admitted files of the project, and the test programs are the admitted protected suite, also "
@@ -255,8 +273,6 @@ class OfflineProposalTests(unittest.TestCase):
             "Every name below the root counts as a file, also directories, links and further names of the same file, "
             "and links aren't followed. Exactly 32 MiB or 10,000 is admitted. Too much of either is refused before any "
             "container starts, so that no run ends for it halfway. The refusal is `[BUDGET_EXHAUSTED]`.",
-            "Done: the measurements, and the approval of the limits and of the ceilings for the input and the test "
-            "programs. Still open: the owner's [acceptance of the reports]",
         ):
             self.assertIn(stated, flat)
         register = read("decisions/README.md")
@@ -266,7 +282,7 @@ class OfflineProposalTests(unittest.TestCase):
             "**The owner accepted all five on 2026-12-28",
             "A gate closes when its cases have passed **and** the owner has accepted the report"])
         self.assertIn("with 20 seconds of CPU time. Input and test programs: 32 MiB and 10,000 files each. |", register)
-        self.assertIn("limits approved](UD-5-budgets.md#results); the reports wait for the owner |", register)
+        self.assertIn("CLOSED by the owner on 2027-01-02, [reports accepted](UD-5-budgets.md#closure) |", register)
 
     def test_runs_in_the_text_are_what_the_reports_say(self):
         plan = read("qualification/isolation-plan.md")
@@ -307,7 +323,7 @@ class OfflineProposalTests(unittest.TestCase):
             row = [line for line in matrix.splitlines() if re.match(rf"\| \[?{gate[:5].rstrip('-')}\b", line)]
             with self.subTest(gate=gate):
                 self.assertEqual(len(row), 1)
-                self.assertRegex(row[0], r"\| OPEN[^|]*\|$")
+                self.assertRegex(row[0], rf"\| {'CLOSED' if gate in CLOSED else 'OPEN'}\b[^|]*\|$")
                 if gate == "BG-01-upstream":
                     continue
                 # Register, record and task must name the same requirements and cases.

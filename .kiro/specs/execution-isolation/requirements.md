@@ -301,7 +301,7 @@ Criterion `N.M` means criterion M under Requirement N. Stable aliases `REQ-001` 
 ## Unresolved Decisions
 
 None of the five questions is open any more: the owner decided them on 2026-12-28. Their **gates** are
-open until the evidence exists. The [decision register](decisions/README.md) says what was decided,
+open until the evidence exists and the owner accepts it; so far that is done for UD-5. The [decision register](decisions/README.md) says what was decided,
 which requirements each gate covers, how it closes, and how version 1 meets criteria about features
 that it doesn't have. It also lists what still waits for the owner. BG-01 is a sixth gate. No numbers for production exist yet.
 

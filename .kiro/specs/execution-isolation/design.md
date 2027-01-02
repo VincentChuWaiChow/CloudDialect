@@ -4,7 +4,7 @@
 
 This is the **conditional technical design for Spec 2**, following the requirements analysis in `analysis.md`. It proposes a trusted Rust control plane around independently confined worker execution, with separate policy, budget, project-data, credential, verifier, audit, and recovery responsibilities. These are modules of one program, not services.
 
-**NOT IMPLEMENTATION-READY.** The owner [decided](decisions/README.md) UD-1 through UD-5 on 2026-12-28; no evidence for them is accepted yet. The decision records hold the mechanisms, and this document says which module owns what. BG-01 blocks integration until the partially delivered Spec 1 dependency has complete qualification and owner acceptance. Interfaces below are proposed execution-layer contracts, not implemented execution Rust exports, IPC schemas, or amendments to Spec 1. Execution implementation and native qualification evidence is MISSING; current upstream progress is recorded in the [BG-01 inventory](decisions/BG-01-upstream.md).
+**NOT IMPLEMENTATION-READY.** The owner [decided](decisions/README.md) UD-1 through UD-5 on 2026-12-28; only the evidence for [UD-5](decisions/UD-5-budgets.md#closure) is accepted. The decision records hold the mechanisms, and this document says which module owns what. BG-01 blocks integration until the partially delivered Spec 1 dependency has complete qualification and owner acceptance. Interfaces below are proposed execution-layer contracts, not implemented execution Rust exports, IPC schemas, or amendments to Spec 1. Execution implementation and native qualification evidence is MISSING; current upstream progress is recorded in the [BG-01 inventory](decisions/BG-01-upstream.md).
 
 The design consumes `clouddialect-contracts` once its required APIs exist. It never substitutes structural validity, evidence completeness, signatures, process exit codes, or generated explanations for behavioral acceptance. Commercial use remains subject to a separate executed license under the existing CloudDialect licensing model.
 
@@ -45,7 +45,7 @@ flowchart LR
 | Security controls outside model context | Tools and output are data; concrete operations pass external policy guards. |
 | No staffing/cost baseline | UD-5 reference measurements precede budgets; task estimates are planning estimates, not delivery promises. |
 | Existing licensing and document-format ownership | No dependency additions or license changes here; new dependencies require compatible-license review during implementation. |
-| Five decisions made, none proved | Fail closed until a gate's evidence is accepted. If evidence contradicts a decision, revise the record first, then this design and the tasks. |
+| Five decisions made, only the limits of UD-5 accepted as proved | Fail closed until a gate's evidence is accepted. If evidence contradicts a decision, revise the record first, then this design and the tasks. |
 
 ## Architecture
 
