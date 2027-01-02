@@ -34,7 +34,8 @@ Anything not in this table can't be stored: `[RETENTION_UNCONFIGURED]`. A copy t
 data they may read is outside this policy. A new kind of data needs a new row and the owner's yes.
 
 **Runs that don't end by themselves.** At its start the coordinator ends every run that hasn't ended
-as `blocked`, whatever its state. Only a run that waits for approval may go on. 30 days after admission every
+as `blocked`, whatever its state. Only a run that waits for approval may go on, and only if the last coordinator
+[closed in order](#orders-to-stop-that-cant-be-written). 30 days after admission every
 run ends as `blocked`, whatever its state and also while the coordinator keeps running; from that moment on no
 step is possible. If the program was off, the end is late, but the 30 days for the content still count from the
 30th day at the latest. So no content is readable for more than 60 days after admission, and the files go at the
@@ -46,7 +47,8 @@ start, whichever comes first. The audit then says that the content is gone and s
 "deleted" only when nothing is left in the run's directory, and names files that weren't there any more. Until
 then the run stays "expired", every pass tries again, and its audit isn't deleted either.
 If a user deletes a project's data earlier, its active runs are cancelled first; then the same happens
-at once. No approval can come in between. The answer names what stays: the audit metadata, who may read
+at once. Until all of them are stopped, the project admits no run. If that can't be written, it is an [order to stop that can't be written](#orders-to-stop-that-cant-be-written).
+No approval can come in between. The answer names what stays: the audit metadata, who may read
 it, and until when (REQ-007.8).
 "Deleted" means unlinked, and for the database `secure_delete=ON`. It doesn't mean that a disk can't be
 read with special tools.
@@ -107,9 +109,38 @@ simply repeats the write.
   to stop, by the names that follow from the run and not those in its row. Only if the database can't be read either
   it can't stop any, and the next pass tries again. What they did so far is partial. So their runs can't go on and end with `[ACCOUNTING_UNKNOWN]` and the whole reservation at the
   next pass that works. That is also so if another program locks the database for longer than SQLite waits.
-- **If `stopping` can't be written,** the container is stopped anyway, the caller gets an error, and the
-  core refuses every further step of this run except stopping it. After a
-  restart it no longer knows that, so the caller has to repeat the order.
+
+### Orders to stop that can't be written
+
+If `stopping` can't be written, the containers are stopped anyway, the caller gets an error, and the core refuses every
+further step of this run except stopping it. The reason may be a full disk, a locked database or a clock that isn't
+confirmed, so the order itself can't be relied on to reach the disk. Instead the database says beforehand that there may be one:
+
+- **The mark.** The last thing a start does is to commit the mark "open". If that fails, the core doesn't start. So it
+  is always on the disk before the first order can arrive.
+- **Closing in order** removes the mark, unless there is an order to stop, not yet written, for a run that hasn't ended.
+  An order counts from the moment it arrives, also while it waits for other work: no acceptance goes through that isn't
+  being committed already. If the mark can't be removed, or the runs can't be read, it stays. As long as an order is
+  left, it also stays for any changed run, because that may be the one that the order means, under another name.
+- **A start that finds the mark** ends every run that hasn't ended, in all projects, also those that wait for approval:
+  these become `blocked` with `[INTERRUPTED]`. It can't know which run the order was for, and the crash may have come
+  before the order could be written. The mark stays until all of them have ended.
+- **Repeating the order** helps: once it is written, or the run has ended, nothing is left to remember. The daily pass
+  repeats an order for a single run too, with the same reason and use.
+- **What a row says ends no order** if the row was changed, or if a run is missing. Otherwise somebody could put it back.
+- **Deleting a project's data** is an order to stop all its active runs. If its runs can't be read, or any run of the store is
+  missing, every step in this project is refused, also admissions, until the deletion is repeated or the core starts
+  again. A deletion that can't read the runs doesn't know their containers and stops none; an order to stop one run does.
+- **The core's own orders** count too, such as the end of a run after a report with a wrong use.
+
+Once the core has begun to close, it answers a new order with `closed`: nobody has taken it, and the caller has to give it
+to the next coordinator. The same goes for an order while no coordinator runs.
+
+**The price,** accepted by the owner on 2027-01-02: after a crash, a power failure or a killed process every run that waits
+for approval has to be done again, in all projects. The same happens after closing in order if an order for an active
+run is still not written, also one of the core's own, or if the disk can't be written at that moment. The alternative was
+a second place for orders, reserved in advance. It would keep these runs, but it fails too if the disk can't be written at
+all, or if the crash comes before the order is written.
 
 ## Files
 
@@ -135,7 +166,7 @@ simply repeats the write.
 | Event | Behavior |
 |---|---|
 | Disk full, or any error while writing | `ROLLBACK`, no new container and no acceptance: `[AUDIT_UNAVAILABLE]`. Stopping containers never waits for the disk. SQLite may already have rolled back by itself, so nothing is written until the state has been read back. Deleting needs some space too: below a minimum of free space no run is admitted. The minimum is set together with the real limits. |
-| Crash of the core or the machine | SQLite rolls back at the next start. Nobody touches the `-journal` file. An interrupted run ends as `blocked`; if its use is unknown, its whole reservation stays charged. |
+| Crash of the core or the machine | SQLite rolls back at the next start. Nobody touches the `-journal` file. Every run that hasn't ended ends as `blocked`, also one that waits for approval; if its use is unknown, its whole reservation stays charged. |
 | The container can't be created, or nobody knows | It is stopped, the run ends as `blocked` with `[ACCOUNTING_UNKNOWN]`, and the caller gets `[ISOLATION_UNAVAILABLE]`. |
 | At a start the runtime doesn't say which containers exist | `[CLEANUP_UNCONFIRMED]`: the core doesn't start. |
 | Database damaged (`integrity_check`, `foreign_key_check` or `SQLITE_CORRUPT`), with other tables or triggers, or with a run missing or too many | `[RECOVERY_BLOCKED]`. The core doesn't repair and doesn't start with an empty database by itself. |
@@ -167,6 +198,8 @@ the host is trusted; the checks are for damage, mistakes and partial changes. Th
 
 - an older copy of the whole database in the same directory, or a run set back to an earlier step by removing its
   last events and changing its row to fit;
+- a run that was renamed and later gets its name back, after another run was admitted under it;
+- a change that is put back after a start that found it, but couldn't write that because the disk was full;
 - a removed run, if the count is changed too;
 - any other rewrite in which rows, events and hashes fit.
 
@@ -188,11 +221,8 @@ them yet.
 4. **Unknown entries** stay and are reported, so content that somebody moved by hand has to be removed by hand.
 5. **CP-3** stores the evidence and the verification document together with the observations, so that the approval is
    for all of them.
-6. **An order to stop that couldn't be written** is still forgotten at a restart. The caller got an error and has
-   to repeat it. Until then a run that waits for approval could be accepted. The reason can be a full disk or a clock
-   that isn't confirmed.
-7. **A store whose `id` is lost or damaged** leaves its containers running until the operator stops them.
-8. **Refused requests from other projects:** whether they need a record of their own, which would be a new kind of data.
+6. **A store whose `id` is lost or damaged** leaves its containers running until the operator stops them.
+7. **Refused requests from other projects:** whether they need a record of their own, which would be a new kind of data.
 
 ## Closure
 

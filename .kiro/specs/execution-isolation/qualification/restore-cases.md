@@ -1,6 +1,6 @@
 # Storage cases: TASK-004
 
-Status: **STORE-01 to STORE-52 pass in the prototype. UD-4 is OPEN.** The owner rejected the first report on
+Status: **STORE-01 to STORE-53 pass in the prototype. UD-4 is OPEN.** The owner rejected the first report on
 2026-12-31. The [revised report](#report) waits for the owner. The rules are in
 [UD-4](../decisions/UD-4-persistence.md).
 
@@ -60,13 +60,14 @@ for that there is only SQLite's documentation and the honesty of the disk.
 | STORE-49 | From the review of STORE-48: the runs, or one of them, can't be read during the pass; no list of containers, or two that differ; a user stops such a run; documents of a run that has ended; an order to stop a run that doesn't exist yet; a changed row that names a container of somebody else; a container that starts after such a pass | Containers stop, only those of the run if only one can't be read; the whole reservation is charged; nothing is written; the run can be admitted later; the other container isn't touched; the new container counts |
 | STORE-50 | From the automatic review of the pull request: the clock is refused outside the pass; a file appears while the run's content is being deleted; a second report right after a wrong one | The containers stop at once; the run stays "expired"; the second report is refused |
 | STORE-51 | From the last reviews: a store that was closed is used again; a run can't be read while files without a row are deleted; the audit or the list shows a changed run, then the row is put back; a report with a wrong use and something else wrong | It stops no container, because another coordinator may own them; the other directories are still cleaned up; the change stays found; no second report replaces it |
-| STORE-52 | From the review before the merge: a report with a wrong use while nothing can be written, the runs don't fit or the clock is refused; an event with a number that can't grow; a closed store writes | No second report replaces it. A run without a container goes on, unless its row can't even be read; then it can't be accepted before a restart; `[RECOVERY_BLOCKED]`, and other runs stay readable; nothing is written outside the store |
+| STORE-52 | From the review before the merge: a report with a wrong use while nothing can be written, the runs don't fit or the clock is refused; an event with a number that can't grow; a closed store writes | No second report replaces it. A run without a container goes on, unless its row can't even be read; then it can't be accepted any more; `[RECOVERY_BLOCKED]`, and other runs stay readable; nothing is written outside the store |
+| STORE-53 | An order to stop a run that waits for approval, or to delete its project, can't be written: full disk, locked database, refused clock, or the core dies before it writes. Then it crashes or closes, and starts again. Also: the order is repeated; it arrives while the store closes; the mark can't be written or removed; the start after a crash fails or is killed; the run's row was changed; two deletions at once; the order is for a run that has ended or doesn't exist; the pass runs in between | The run can't be accepted, neither before nor after the start; it ends as `blocked` with `[INTERRUPTED]`. After closing in order with nothing left to write, runs go on waiting. Without the mark no start. An order that comes too late for the mark is refused as `closed` |
 
 Restoring from a backup isn't tested, because there are no backups. REQ-007.9 and REQ-009.9 stay MISSING.
 
 ## Report
 
-Revised on 2026-12-31. It replaces the report of 2026-12-30, which the owner rejected.
+Revised on 2026-12-31, and on 2027-01-02 for STORE-53. It replaces the report of 2026-12-30, which the owner rejected.
 
 **Result:** the repaired prototype passes all cases, and the storage design can meet the requirements below with
 SQLite and local files. UD-4 stays open until the owner accepts this and decides the
@@ -79,8 +80,8 @@ root, which only STORE-40 needs:
 ```sh
 cd scripts/verification/execution-isolation
 rtk proxy python3 test_storage_prototype.py   # STORE-01 to STORE-19 and STORE-41, about 1 minute
-rtk proxy python3 test_storage_repairs.py     # STORE-20 to STORE-52, about 15 seconds
-rtk proxy python3 storage_defects.py ../../../.workflow/execution-isolation-storage/storage-defects.txt  # about 5 minutes
+rtk proxy python3 test_storage_repairs.py     # STORE-20 to STORE-53, about 15 seconds
+rtk proxy python3 storage_defects.py ../../../.workflow/execution-isolation-storage/storage-defects.txt  # about 7 minutes
 ```
 
 `rtk` wasn't installed where this ran, so the commands ran without it.
@@ -88,12 +89,15 @@ rtk proxy python3 storage_defects.py ../../../.workflow/execution-isolation-stor
 | | Before the repair | Now |
 |---|---|---|
 | The 40 older tests | 40 pass | 40 pass, [adapted](#changes-to-the-older-tests) |
-| The 102 new tests | 97 fail against the prototype of commit `7c358cf` | 102 pass |
-| Killed at each system call | about 1,750 calls, 203 in a commit | about 2,620 calls, 220 in a commit; the recovery after it was killed too, about 2,500 times |
-| Planted defects | [withdrawn](#planted-defects) | 152 of 152 found |
+| The 133 new tests | 123 fail against the prototype of commit `7c358cf` | 133 pass |
+| Killed at each system call | about 1,750 calls, 203 in a commit | about 2,720 calls, 232 in a commit; the recovery after it was killed too, about 2,690 times |
+| Planted defects | [withdrawn](#planted-defects) | 195 of 195 found |
 
-The five new tests that passed before are STORE-30 without storage, STORE-40, STORE-42 and the last ones of STORE-49 and
-STORE-52. They keep what already worked. Some of the 97 fail before only because a function didn't exist yet, such as
+The same four files were changed again on 2027-01-02 for STORE-53, which the owner asked for. Of its 31 tests, 22 fail, and one more depending on the timing,
+against the prototype of commit `26274ad`.
+
+The ten new tests that passed before are STORE-30 without storage, STORE-40, STORE-42, the last one of STORE-49, one of
+STORE-52 and five of STORE-53. They keep what already worked. One of the 123 makes the old prototype crash instead of failing. Some of the 123 fail before only because a function didn't exist yet, such as
 confirming the time.
 To repeat it, put `storage_prototype.py` and `test_storage_prototype.py` of that commit and today's
 `test_storage_repairs.py` into one directory and run the last one there.
@@ -148,6 +152,16 @@ review on GitHub found. There, "before" is the version that they read.
 | I: a report with a wrong use could be replaced if it couldn't be noted at that moment | 3.9 | The refusal of the storage came first | Checked before all else; the run is remembered as one to end | STORE-52 |
 | I: one event with a too large number made the list of the whole project fail | 9.4 | The error wasn't one of the database | The table limits the number; the error counts as damage | STORE-52 |
 | I: a store that was closed wrote an input into the current directory | 7.1 | Without a handle, names mean that directory | Refused | STORE-52 |
+| An order to stop that couldn't be written was forgotten at a restart, and a run that waits for approval could then be accepted. A deletion of a project with the clock refused was forgotten at once | 3.6, 3.8, 9.6 | The order was only in memory, or nowhere | The store is marked as open before it takes orders; a start that finds the mark ends all open runs | STORE-53 |
+| I: an order for a run that had ended or never existed could end the waiting runs of every tenant | 7.1 | Any order that failed kept the mark | Only orders for runs that haven't ended | STORE-53 |
+| I: an order for a changed run was forgotten, so its row could be put back and the run accepted; the same after two deletions at once | 9.4, 10.4 | What the row said was believed; the two shared one entry | The order stays; each deletion has its own entry, and nothing is admitted to the project until all have ended | STORE-53 |
+| I: an order that arrived while an acceptance was asking the runtime was ignored | 3.8 | The acceptance looked for orders only once, at its beginning | It looks again right before its commit | STORE-53 |
+| I: a changed run that the pass couldn't end was forgotten | 9.4, 10.4 | It wasn't entered as an order | It is now | STORE-53 |
+| I: a deletion kept all content if a run of another project was missing, and kept others waiting while it stopped containers | 7.8 | The repair before checked too early, and held the lock too long | It deletes first and reports afterwards; one lock for each run | STORE-53 |
+| C: an order that failed once cost everybody the runs that wait, also if the disk was fine again | 3.6, 9.6 | Only the caller could repeat it, and nobody the core's own | The daily pass tries again | STORE-53 |
+| C: an order for a run that was renamed was forgotten by closing, or by an admission that failed | 9.4 | It was compared only with names that exist; it was removed before the commit | A changed run keeps the mark as long as an order is left; removed after the commit | STORE-53 |
+| C: an unclear commit of the mark ended all runs that wait (found by reading) | 9.6 | The result wasn't read back | It is read back | STORE-53 |
+| I: an order that came while the store closed got the same answer as one that is remembered | 3.8 | No answer of its own | `closed` | STORE-53 |
 | The `fsync` of a new store wasn't tested | 9.1 | No case for it | Case, also with interruptions | STORE-39 |
 
 ### Changes to the older tests
@@ -159,7 +173,7 @@ No check was removed. These changed:
 - **Other rule:** STORE-13 uses names like those of the core. Files with other names aren't deleted any more.
 - **Adapted:** five files per run instead of three, clocks that don't go back, how files are listed, and how a store
   is put back or copied.
-- **Stronger:** the start after each kill is killed too.
+- **Stronger:** the start after each kill is killed too. After a kill no run may wait for approval any more.
 
 The expected results of STORE-04, 05, 07, 08, 11, 13, 14, 18 and 19 now say only what the tests check.
 The largest gap was STORE-08: it promised stdout, stderr and logs, which the prototype doesn't have.
@@ -168,7 +182,7 @@ The largest gap was STORE-08: it promised stdout, stderr and logs, which the pro
 
 The number in the first report, 85 of 87, is **withdrawn**: the list wasn't kept, so nobody can check it.
 The definitions are now in [storage_defects.py](../../../../scripts/verification/execution-isolation/storage_defects.py)
-and the results in [storage-defects.txt](../../../../.workflow/execution-isolation-storage/storage-defects.txt). All 152 are found, 151 by a named test and one
+and the results in [storage-defects.txt](../../../../.workflow/execution-isolation-storage/storage-defects.txt). All 195 are found, 194 by a named test and one
 because a test didn't end within 2 minutes. Among them are the three
 that were missed before: `BEGIN` without `IMMEDIATE`, a new store without `fsync`, and a budget used up exactly.
 The author of the prototype and the reviewers chose the defects, so this shows that these mistakes are noticed, not
@@ -187,7 +201,8 @@ that every mistake is.
 - **Who the caller is** isn't checked; the budget is a single number.
 - **What the audit can't find** is in [UD-4](../decisions/UD-4-persistence.md#what-the-audit-proves), with STORE-06
   and STORE-36.
-- An order to stop that couldn't be written is forgotten at a restart, although the containers were stopped.
+- **After a crash** no run that waits for approval goes on ([UD-4](../decisions/UD-4-persistence.md#orders-to-stop-that-cant-be-written)).
+  An order that no coordinator has taken isn't known to anybody but its caller.
 
 ### For the Rust code
 
@@ -200,3 +215,4 @@ that every mistake is.
 - Another thread on the same connection sees a step before it is committed. Reading needs the lock too.
 - SQLite notices a damaged page only when it reads it again. So reading can fail at any time.
 - Stopping comes before everything that can wait or fail.
+- An order to stop is entered before it waits for any lock, and the entry goes only when `stopping` is committed.

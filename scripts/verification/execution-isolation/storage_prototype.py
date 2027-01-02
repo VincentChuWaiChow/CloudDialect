@@ -45,7 +45,8 @@ TERMINAL = ("accepted", "rejected", "blocked", "cancelled")
 SETTINGS = {"journal_mode": "DELETE", "synchronous": "EXTRA", "foreign_keys": "ON", "secure_delete": "ON"}
 SCHEMA = """
 CREATE TABLE store (
-    one INTEGER PRIMARY KEY CHECK (one = 1), id TEXT NOT NULL, runs INTEGER NOT NULL, seen INTEGER NOT NULL) STRICT;
+    one INTEGER PRIMARY KEY CHECK (one = 1), id TEXT NOT NULL, runs INTEGER NOT NULL, seen INTEGER NOT NULL,
+    open INTEGER NOT NULL CHECK (open IN (0, 1))) STRICT;
 CREATE TABLE run (
     tenant TEXT, project TEXT, run TEXT, state TEXT NOT NULL, reason TEXT, policy TEXT NOT NULL,
     container TEXT, obligations INTEGER NOT NULL, results TEXT, approver TEXT,
@@ -135,7 +136,7 @@ def create(place, now=None):
     with contextlib.closing(sqlite3.connect(place / "db")) as db:
         db.execute("PRAGMA synchronous = EXTRA")
         db.executescript(f"BEGIN; {SCHEMA} INSERT INTO store VALUES "
-                         f"(1, '{name}', 0, {int(time.time() if now is None else now)}); COMMIT")
+                         f"(1, '{name}', 0, {int(time.time() if now is None else now)}, 0); COMMIT")
     sync(place)
     # This file comes last: without it no coordinator starts.
     identify(place, name)
@@ -229,7 +230,9 @@ class Store:
         self.policy, self.minimum_free, self.limits = policy, minimum_free, limits
         self.guard = threading.RLock()
         self.writing = set()  # Files of steps that are still going on.
-        self.doomed = set()  # Runs to stop whose "stopping" couldn't be written.
+        self.doomed = {}  # Runs, or whole projects, to stop as long as "stopping" isn't written, with the reason and the use.
+        self.deleting = []  # Projects that are being deleted, once for each deletion.
+        self.ready = self.closing = False  # Has the start written that the store is open? Is it being closed?
         self.halted = set()  # Containers that a pass stopped, although their runs were active.
         self.unexpected = set()  # What the last pass found in "files" and didn't touch.
         self.db = self.files = self.handle = None
@@ -249,12 +252,48 @@ class Store:
 
     def close(self):
         with self.guard:
-            if self.db:
-                self.db.close()
-            for handle in (self.files, self.handle):
-                if handle is not None:
-                    os.close(handle)
-            self.files = self.handle = None
+            self.closing = True  # First, so each order either is in "doomed" in time or hears that it came too late.
+            try:
+                if self.ready:
+                    self.ready = False
+                    self.mark_open(self.order_left)
+            except Refused:  # The mark stays, so the next start takes it for a crash.
+                pass
+            finally:
+                if self.db:
+                    self.db.close()
+                for handle in (self.files, self.handle):
+                    if handle is not None:
+                        os.close(handle)
+                self.files = self.handle = None
+
+    def mark_open(self, still):
+        """As long as the mark is there, an order to stop may exist that couldn't be written."""
+        with self.transaction():  # Ask only now: getting the lock can take a while, and an order may arrive.
+            self.write("UPDATE store SET open = ?", (int(still()),))
+
+    def ordered(self, who, run):
+        """Is there an order to stop this run? A deletion that fails enters "doomed" before it leaves "deleting"."""
+        project = (who.tenant, who.project)
+        return project in self.deleting or project in self.doomed or (
+            run is not None and (*project, run) in self.doomed)
+
+    def order_left(self):
+        """Is there an order to stop, not yet written, for a run that hasn't ended?"""
+        if not self.deleting and not self.doomed:  # In this order, as in "ordered".
+            return False
+        self.count()  # A run that is missing may come back.
+        for who, run, row in self.everything():
+            sound = self.sound(who, run, row)
+            # A changed run may be the one that an order means, under another name.
+            if not self.has_ended(who, run, row) and not (
+                    sound and (row["state"] == "stopping" or not self.ordered(who, run))):
+                return True
+        return False
+
+    def has_ended(self, who, run, row):
+        """What a changed row says is no proof."""
+        return row["ended"] is not None and (self.sound(who, run, row) or self.marked(who, run, row))
 
     # Containers
 
@@ -468,10 +507,6 @@ class Store:
                 # is noted again, because the old date means nothing either.
                 if row["state"] not in expects and not (broken and (row["ended"] is None or name == "ended")):
                     raise Refused("state")
-                if name == "admitted":  # An order to stop a run that didn't exist means nothing.
-                    self.doomed.discard(key)
-                if key in self.doomed and not ending:
-                    raise Refused("AUDIT_UNAVAILABLE")
                 if row["container"] in self.halted and not ending and name != "refused":
                     raise Refused("ACCOUNTING_UNKNOWN")
                 if name in ("dispatched", "worked", "verified", "accepted") and now >= self.approval_until(row):
@@ -508,10 +543,15 @@ class Store:
                 for file in files:
                     self.write("INSERT INTO file VALUES (?, ?, ?, ?, ?, ?)", (*key, *file))
                 self.write("INSERT INTO event VALUES (?, ?, ?, ?, ?)", (*key, last + 1, body))
+                # An order to stop a run that didn't exist means nothing. One to delete its project does.
+                if not ending and self.ordered(who, None if name == "admitted" else run):  # Last, because an order may have arrived meanwhile.
+                    raise Refused("AUDIT_UNAVAILABLE")
         except Refused as refusal:
             # After an unclear error the row decides whether the step happened.
             if refusal.code != "AUDIT_UNAVAILABLE" or not head or (self.row(who, run) or {}).get("head") != head:
                 raise
+        if name == "admitted":  # Only now: without the admission it may be an order for a run that was renamed.
+            self.doomed.pop(key, None)
 
     # Files
 
@@ -758,16 +798,22 @@ class Store:
         """Cancel, revoke, reject or exhaust. The containers are stopped whatever the database says."""
         if reason not in REASONS:
             raise Refused("reason")
-        problem = None
+        problem, key = None, (who.tenant, who.project, run)
+        self.doomed[key] = reason, spent  # Before all that can wait or fail: whoever closes the store has to know.
         for name in self.both(who, run):  # At once, whatever else is going on.
             self.halt(name)
+        if self.closing:
+            raise Refused("closed")
         with self.guard:
+            self.doomed[key] = reason, spent  # Again: an admission or another order may have removed it in the meantime.
             try:
                 self.step(who, run, "stopping", ACTIVE, lambda row: row.update(state="stopping", reason=reason))
+                self.doomed.pop(key, None)
             except Refused as refusal:
-                problem = refusal
-                if refusal.code not in ("state", "PERMISSION_DENIED"):
-                    self.doomed.add((who.tenant, who.project, run))
+                problem = refusal  # Whatever it says, the order is kept: the row may have been changed.
+                if refusal.code == "state":
+                    with contextlib.suppress(Refused):
+                        self.find_change(who, run)
             for name in self.both(who, run):  # Again, because one may have started in between.
                 self.halt(name)
             clean = self.gone(who, run)
@@ -849,9 +895,33 @@ class Store:
     def delete(self, who):
         """A user deletes the content of the project. The answer names what stays."""
         receipt, problem = {}, None
+        self.deleting.append(who[:2])  # Before all that can wait or fail. Until it is removed, nothing is admitted.
+        try:
+            if self.closing:
+                raise Refused("closed")
+            runs = [row["run"] for row in self.query(
+                "SELECT run FROM run WHERE tenant = ? AND project = ? ORDER BY run", who[:2])]
+            for run in runs:  # Without the lock, because stopping takes time and others want to work.
+                ended = False
+                with contextlib.suppress(Refused):
+                    row = self.row(who, run)
+                    ended = row is None or self.has_ended(who, run, row)
+                if not ended:
+                    with contextlib.suppress(Refused):  # Below it is tried again.
+                        self.stop(who, run, "CANCELLED")
+            self.doomed.pop(who[:2], None)  # An earlier deletion may have failed.
+            try:
+                self.count()  # A run that is missing may come back.
+            except Refused as refusal:
+                problem = refusal
+                self.doomed[who[:2]] = "CANCELLED", None
+        except BaseException:
+            self.doomed[who[:2]] = "CANCELLED", None
+            raise
+        finally:
+            self.deleting.remove(who[:2])
         self.now()
-        for row in self.query("SELECT run FROM run WHERE tenant = ? AND project = ? ORDER BY run", who[:2]):
-            run = row["run"]
+        for run in runs:
             try:
                 with self.guard:  # Otherwise the run can be accepted between the check and the stop.
                     self.find_change(who, run)
@@ -900,6 +970,7 @@ class Store:
             if row["ended"] is None:
                 self.stop(who, run, "RECOVERY_BLOCKED")
             else:
+                self.doomed[who.tenant, who.project, run] = "RECOVERY_BLOCKED", None
                 for name in self.both(who, run):
                     self.halt(name)
                 self.end(who, run, "RECOVERY_BLOCKED", clean=self.gone(who, run))
@@ -954,7 +1025,9 @@ class Store:
         self.find_change(who, run)
         row = self.row(who, run)
         if row["ended"] is None:
-            if self.actual < self.approval_until(row):
+            if order := self.doomed.get((who.tenant, who.project, run)):  # Try again what couldn't be written.
+                self.stop(who, run, *order)
+            elif self.actual < self.approval_until(row):
                 if row["container"] not in self.halted:
                     return
                 self.stop(who, run, "ACCOUNTING_UNKNOWN")
@@ -973,12 +1046,19 @@ class Store:
 
     def recover(self, left):
         """End what was interrupted. "left" names the containers that still run."""
+        crashed = self.query("SELECT open FROM store")[0]["open"]  # Or an order to stop couldn't be written.
         for who, run, row in self.everything():
             if row["ended"] is not None:
                 continue
             clean = not self.both(who, run) & left
             waiting = row["state"] == "verifying" and row["results"] and "fail" not in row["results"]
-            if not waiting or not clean or not self.sound(who, run, row):
+            if crashed or not waiting or not clean or not self.sound(who, run, row):
                 reason = "ACCOUNTING_UNKNOWN" if row["container"] else "INTERRUPTED"
                 self.end(who, run, reason if clean else "CLEANUP_UNCONFIRMED", clean=clean)
         self.tidy()
+        try:
+            self.mark_open(lambda: True)  # Last: until now nobody could give an order.
+        except Refused:  # After an unclear error the row decides, as for every step.
+            if not self.query("SELECT open FROM store")[0]["open"]:
+                raise
+        self.ready = True
