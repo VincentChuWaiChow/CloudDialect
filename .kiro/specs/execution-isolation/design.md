@@ -45,7 +45,7 @@ flowchart LR
 | Security controls outside model context | Tools and output are data; concrete operations pass external policy guards. |
 | No staffing/cost baseline | UD-5 reference measurements precede budgets; task estimates are planning estimates, not delivery promises. |
 | Existing licensing and document-format ownership | No dependency additions or license changes here; new dependencies require compatible-license review during implementation. |
-| Five decisions made, only the limits of UD-5 accepted as proved | Fail closed until a gate's evidence is accepted. If evidence contradicts a decision, revise the record first, then this design and the tasks. |
+| Five decisions made, only the reports for UD-5 accepted | Fail closed until a gate's evidence is accepted. If evidence contradicts a decision, revise the record first, then this design and the tasks. |
 
 ## Architecture
 

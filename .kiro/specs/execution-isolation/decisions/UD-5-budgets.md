@@ -81,8 +81,10 @@ It runs in the experiment for [UD-1](../qualification/isolation-plan.md) and fil
   core reads the counters at least every 100 ms.
 - The owner accepted the 1 %, 500 ms and 100 ms on 2027-01-02, together with the reports. Two more were used in the
   runs and weren't named in that question: the 1 ms per CPU above, and for LIM-06 that the run's memory stays below
-  160 MiB. LIM-06 peaked at 97 and 98 MiB. By our arithmetic a second full workspace of 64 MiB would have shown as
-  more than 160 MiB.
+  160 MiB. That bound is weak. The run that looks for a second place to write peaked at 97.3 and 97.5 MiB, and runs
+  that only fill the workspace at 93.6 to 101.8 MiB. Another 64 MiB would end between 158 and 166 MiB, so it might
+  have stayed below the bound. That no second place exists therefore rests on the program's own statement and on the
+  settings that the host compares before the start: a read-only root and one tmpfs.
 - A missing counter, or samples more than 100 ms apart, makes the result invalid, never zero.
 
 ## Results

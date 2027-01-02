@@ -223,6 +223,10 @@ class OfflineProposalTests(unittest.TestCase):
     def test_only_what_the_owner_approved_is_recorded(self):
         """The limits of version 1, the reports about them with three tolerances, and no other gate."""
         record, text = json.loads(read("qualification/budget-measurements.json")), read("decisions/UD-5-budgets.md")
+        self.assertEqual(list(record), [
+            "artifact_kind", "status", "experimental_ceilings", "approved_limits", "approved_tolerances",
+            "not_approved_separately", "accepted_reports", "environment", "workloads", "metrics", "not_measured",
+            "revision", "reports", "measurements"])
         self.assertEqual(record["status"],
                          "MEASURED_ONCE_ON_THREE_HOSTED_RUNNERS; limits of version 1 approved, reports accepted, gate closed")
         limits = {name: value for name, value in record["experimental_ceilings"].items()
@@ -264,7 +268,7 @@ class OfflineProposalTests(unittest.TestCase):
         for stated in (
             "Status: **CLOSED by the owner on 2027-01-02**.",
             "The owner accepted the 1 %, 500 ms and 100 ms on 2027-01-02, together with the reports.",
-            "Two more were used in the runs and weren't named in that question",
+            "Two more were used in the runs and weren't named in that question", "That bound is weak.",
             "The other gates stay open, also for the cases that ran in the same runs.",
             "The ceiling for both is reasoning, not a measurement",
             "**How to count** is our reading and not part of these approvals.",
@@ -275,6 +279,16 @@ class OfflineProposalTests(unittest.TestCase):
             "container starts, so that no run ends for it halfway. The refusal is `[BUDGET_EXHAUSTED]`.",
         ):
             self.assertIn(stated, flat)
+        peaks = {name: [json.loads((SPEC.parents[2] / f".workflow/gvisor-experiment/{run}.json").read_text())[
+            "samples"][f"LIM-06, {name}"]["memory.peak"] / 1024 / 1024 for run in record["accepted_reports"]["limit tests"]]
+            for name in ("every place", "workspace, reached", "workspace, beyond")}
+        full = peaks["workspace, reached"] + peaks["workspace, beyond"]
+        self.assertIn("peaked at {:.1f} and {:.1f} MiB, and runs that only fill the workspace at {:.1f} to {:.1f} MiB. "
+                      "Another 64 MiB would end between {:.0f} and {:.0f} MiB".format(
+                          *peaks["every place"], min(full), max(full), min(full) + 64, max(full) + 64), flat)
+        for gate in set(GATES) - CLOSED - {"BG-01-upstream"}:
+            self.assertEqual(re.findall(r"\baccepted by the owner|\bowner (?:\w+ ){0,2}accepted",
+                                        read(f"decisions/{gate}.md").split("\n\n", 2)[1], re.IGNORECASE), [])
         register = read("decisions/README.md")
         self.assertEqual(register.count("the report waits for the owner |"), 2)
         self.assertEqual(re.findall(
