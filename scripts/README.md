@@ -84,7 +84,7 @@ Req 1.3. It fetches nothing.
 
 `mutation_audit.py` is the check that the tests themselves can fail. It plants
 defects against the criteria of Spec 1 tasks 2–12 and 15, against the TOML 1.0 rule
-(NFR-1.2), and against the limit on levels and the rules on operation ids in a manifest;
+(NFR-1.2), and against the limit on levels and the rules on ids, names and catalog versions in a manifest;
 its docstring names the two kinds of criteria that have none. Then it
 edits the five schemas one rule at a time: it deletes every rule, and it makes rules
 too generous or too strict. It works in copies of the git-tracked files under the given

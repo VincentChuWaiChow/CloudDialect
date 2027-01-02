@@ -84,6 +84,7 @@ fn complete_toml_10_manifest_passes_without_acceptance_or_external_reference_cla
     input["contracts"]["upload_object"]["id"] = "not-in-any-instance-store".into();
     input["schema_refs"]["contract_schema_version"] = "99.0.0".into();
     input["compatibility"]["catalog_min"] = "9.0.0".into();
+    input["compatibility"]["catalog_max"] = "9.0.0".into();
     assert_eq!(validate(&input).outcome, ManifestOutcome::Pass);
 }
 
@@ -129,6 +130,9 @@ fn all_version_fields_use_full_semver_syntax_without_conflating_spaces() {
         ] {
             let mut input = value();
             input[section][field] = version.into();
+            if field == "catalog_min" {
+                input[section]["catalog_max"] = "2.0.0".into();
+            }
             assert_eq!(
                 validate(&input).outcome,
                 ManifestOutcome::Pass,
@@ -151,6 +155,117 @@ fn all_version_fields_use_full_semver_syntax_without_conflating_spaces() {
             &format!("{section}.{field}"),
             ErrorCategory::UnsupportedVersion,
         );
+    }
+}
+
+/// The only errors are semantic ones at these places, in this order.
+fn fails_only_at(result: ManifestValidationResult, expected: &[(&str, &str)]) {
+    assert_eq!(result.outcome, ManifestOutcome::Fail, "{result:?}");
+    let errors: Vec<_> = result
+        .semantic_errors
+        .iter()
+        .map(|error| {
+            assert_eq!(error.category, ErrorCategory::Semantic);
+            (
+                error.field_path.as_deref().unwrap(),
+                error.description.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(errors, expected);
+}
+
+// Req 5.1
+#[test]
+fn every_empty_field_of_pack_source_and_target_is_reported() {
+    let paths = [
+        "pack.description",
+        "pack.name",
+        "source.cloud",
+        "source.language",
+        "source.service",
+        "target.cloud",
+        "target.service",
+    ];
+    let mut all = value();
+    for path in paths {
+        let (section, field) = path.split_once('.').unwrap();
+        let mut input = value();
+        // Only the empty string counts as empty.
+        input[section][field] = " ".into();
+        assert_eq!(validate(&input).outcome, ManifestOutcome::Pass, "{path}");
+        input[section][field] = "".into();
+        all[section][field] = "".into();
+        fails_only_at(
+            validate(&input),
+            &[(path, "Manifest field must not be empty")],
+        );
+    }
+    fails_only_at(
+        validate(&all),
+        &paths.map(|path| (path, "Manifest field must not be empty")),
+    );
+}
+
+// Req 5.5
+#[test]
+fn every_toolchain_dependency_needs_a_name_whatever_the_operations_are() {
+    for fidelity in ["full", "unsupported"] {
+        let mut input = value();
+        input["operations"][0]["behavioral_fidelity"] = fidelity.into();
+        let tools = input["toolchain"].as_array_mut().unwrap();
+        tools.push(tools[0].clone());
+        tools.push(tools[0].clone());
+        tools[1]["name"] = "".into();
+        tools[2]["name"] = "".into();
+        let text = "Toolchain dependency name must not be empty";
+        fails_only_at(
+            validate(&input),
+            &[("toolchain[1].name", text), ("toolchain[2].name", text)],
+        );
+    }
+}
+
+// Req 5.4
+#[test]
+fn the_minimum_catalog_version_is_not_above_the_maximum() {
+    let with = |min: &str, max: &str| {
+        let mut input = value();
+        input["compatibility"]["catalog_min"] = min.into();
+        input["compatibility"]["catalog_max"] = max.into();
+        validate(&input)
+    };
+    for (min, max) in [
+        ("1.0.0", "1.0.0"),
+        ("1.9.0", "1.10.0"),
+        ("1.0.0-rc.1", "1.0.0"),
+        // Build metadata doesn't count.
+        ("1.0.0+b", "1.0.0+a"),
+    ] {
+        let result = with(min, max);
+        assert_eq!(result.outcome, ManifestOutcome::Pass, "{min} {max}");
+    }
+    for (min, max) in [
+        ("9.0.0", "1.0.0"),
+        ("1.10.0", "1.9.0"),
+        ("1.0.0", "1.0.0-rc.1"),
+    ] {
+        fails_only_at(
+            with(min, max),
+            &[(
+                "compatibility.catalog_min",
+                "Minimum catalog version must not be above the maximum",
+            )],
+        );
+    }
+    // A version that can't be read is the only error.
+    for (min, max, path) in [
+        ("9", "1.0.0", "compatibility.catalog_min"),
+        ("9.0.0", "1", "compatibility.catalog_max"),
+    ] {
+        let result = with(min, max);
+        assert_eq!(result.semantic_errors.len(), 1, "{result:?}");
+        fails_at(&result, path, ErrorCategory::Version);
     }
 }
 

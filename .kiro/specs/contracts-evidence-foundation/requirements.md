@@ -247,8 +247,8 @@ The labels below retain the original full-conformance baseline, not a claim that
 
 #### Acceptance Criteria
 
-1. THE Pack_Manifest_Schema SHALL define the required structure for a TOML pack manifest, requiring at minimum: a pack identifier formatted as a dot-separated reverse-domain-name string unique within the CloudDialect pack registry namespace; a semantic version conforming to SemVer 2.0.0; a human-readable name and description; the source cloud provider and service; the target cloud provider and service; the supported source language and its version range expressed as a SemVer 2.0.0 range; and schema references for the contract, evidence, and verification result documents the pack produces.
-   - Verification method: Structural review of the manifest schema definition and conformance fixture asserting documents missing required fields are rejected by the manifest validator.
+1. THE Pack_Manifest_Schema SHALL define the required structure for a TOML pack manifest, requiring at minimum: a pack identifier formatted as a dot-separated reverse-domain-name string unique within the CloudDialect pack registry namespace; a semantic version conforming to SemVer 2.0.0; a human-readable name and description; the source cloud provider and service; the target cloud provider and service; the supported source language and its version range expressed as a SemVer 2.0.0 range; and schema references for the contract, evidence, and verification result documents the pack produces. None of the names, the description, and the cloud, service and language values SHALL be empty (owner decision, 2027-01-02).
+   - Verification method: Structural review of the manifest schema definition and conformance fixture asserting documents missing required fields are rejected by the manifest validator; test asserting that each empty value is reported.
    - Evidence status: `MISSING`
 
 2. THE Pack_Manifest_Schema SHALL require the manifest to declare all operations the pack supports, with each operation entry listing: the operation identifier; the `behavioral_fidelity` classification drawn from the closed enumeration `full` / `partial` / `unsupported`; any assumptions the transformation relies on; and any known limitations. THE Manifest_Validator SHALL reject a manifest that declares an empty operation identifier, or the same one more than once (owner decisions, 2027-01-02).
@@ -259,11 +259,11 @@ The labels below retain the original full-conformance baseline, not a claim that
    - Verification method: Conformance fixture asserting a manifest containing the body of a contract document inline (rather than a reference entry) fails manifest validation; fixture asserting a manifest with a valid contract-reference entry passes.
    - Evidence status: `MISSING`
 
-4. THE Pack_Manifest_Schema SHALL require the manifest to declare the minimum CloudDialect schema-catalog version the pack is compatible with, and the maximum version the pack has been validated against, both expressed as SemVer 2.0.0 strings.
-   - Verification method: Conformance fixture asserting a manifest missing either compatibility version field fails manifest validation.
+4. THE Pack_Manifest_Schema SHALL require the manifest to declare the minimum CloudDialect schema-catalog version the pack is compatible with, and the maximum version the pack has been validated against, both expressed as SemVer 2.0.0 strings. THE Manifest_Validator SHALL reject a minimum that is above the maximum by SemVer precedence (owner decision, 2027-01-02).
+   - Verification method: Conformance fixture asserting a manifest missing either compatibility version field fails manifest validation; test of the order, including prereleases and build metadata.
    - Evidence status: `MISSING`
 
-5. THE Pack_Manifest_Schema SHALL require the manifest to declare all toolchain dependencies required to execute the pack, with each entry stating the dependency name and its version constraint expressed as a SemVer 2.0.0 range; IF the pack declares any operation with `behavioral_fidelity` set to `full` or `partial`, THEN THE Manifest_Validator SHALL reject a manifest whose toolchain section is absent or contains zero entries.
+5. THE Pack_Manifest_Schema SHALL require the manifest to declare all toolchain dependencies required to execute the pack, with each entry stating the nonempty dependency name (owner decision, 2027-01-02) and its version constraint expressed as a SemVer 2.0.0 range; IF the pack declares any operation with `behavioral_fidelity` set to `full` or `partial`, THEN THE Manifest_Validator SHALL reject a manifest whose toolchain section is absent or contains zero entries.
    - Verification method: Conformance fixture asserting a manifest with an empty or missing toolchain section fails manifest validation when the pack declares at least one executable operation.
    - Evidence status: `MISSING`
 

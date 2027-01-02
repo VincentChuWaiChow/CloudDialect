@@ -399,11 +399,11 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
     ```
   - Parse `toml_bytes` into `PackManifest` using the `toml` crate. If parsing fails, return `ManifestValidationResult` with `outcome: Fail` and a structural error with `category: Unparseable`. The same holds for syntax that only TOML 1.1 has, which that crate may read (NFR-1.2, [ruling D2](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)).
   - Enforce all eight programmatic rules from design Section 3.3:
-    1. `pack.id` must match the dot-separated reverse-domain-name grammar: `^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$` (Req 5.1).
-    2. `pack.version`, `compatibility.catalog_min`, `compatibility.catalog_max` must parse as SemVer 2.0.0 (Req 5.1, 5.4).
+    1. `pack.id` must match the dot-separated reverse-domain-name grammar: `^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`; the other fields of `pack`, `source` and `target` must not be empty (Req 5.1).
+    2. `pack.version`, `compatibility.catalog_min`, `compatibility.catalog_max` must parse as SemVer 2.0.0, and `catalog_min` must not be above `catalog_max` (Req 5.1, 5.4).
     3. Each `operations[*].behavioral_fidelity` must be one of `full`, `partial`, `unsupported`, and no `operations[*].id` may be empty or repeat (Req 5.2).
     4. Each `contracts.*` entry must carry `id` (non-empty string) and `format_version` (SemVer); the entry must NOT include any key other than `id` and `format_version` (detecting inline contract body) (Req 5.3).
-    5. If any operation has `behavioral_fidelity` of `full` or `partial`, `toolchain` array must be present and non-empty (Req 5.5).
+    5. If any operation has `behavioral_fidelity` of `full` or `partial`, `toolchain` array must be present and non-empty; no `toolchain[*].name` may be empty (Req 5.5).
     6. `[x]` fields are accepted; they must not shadow any top-level core key (Req 5.6).
     7. An operation with `behavioral_fidelity: unsupported` is retained and accessible through the operation listing interface; validate that it is not omitted (Req 5.7).
     8. Require P0-B capabilities table/version/list and validate exact typed fields/actions/IDs/operation references. Request declaration never grants authority; Spec 2 separately resolves resources and denies prohibited worker actions (Req 5.8).

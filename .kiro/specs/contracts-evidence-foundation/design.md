@@ -257,11 +257,11 @@ format_version = "1.0.0"
 
 **Manifest validation rules enforced by the Rust manifest validator:**
 
-1. `[pack].id` must match the dot-separated reverse-domain-name grammar. Traceability: Requirement 5.1.
-2. `[pack].version`, `[compatibility].catalog_min`, `[compatibility].catalog_max` must be SemVer 2.0.0. Traceability: Requirement 5.1, 5.4.
+1. `[pack].id` must match the dot-separated reverse-domain-name grammar. `name` and `description` of `[pack]`, `cloud`, `service` and `language` of `[source]`, and `cloud` and `service` of `[target]` must not be empty. Only the empty string counts as empty, here and in the rules below. Traceability: Requirement 5.1.
+2. `[pack].version`, `[compatibility].catalog_min`, `[compatibility].catalog_max` must be SemVer 2.0.0. `catalog_min` must not be above `catalog_max` by SemVer precedence, which ignores build metadata; the error is at `compatibility.catalog_min`. Whether the active catalog lies between them isn't checked here. Traceability: Requirement 5.1, 5.4.
 3. Each `[[operations]]` entry's `behavioral_fidelity` must be one of `full` / `partial` / `unsupported`, and its `id` must not be empty. Nor may it repeat that of an earlier entry, because one identifier could then have two classifications. Identifiers are compared byte for byte, like the keys of `[contracts]`. Each empty identifier and each repetition is a `semantic` error at `operations[N].id`; a second empty one gets both errors. They belong to the local phase, so the document store isn't asked. `check_fidelity_mapping` leaves these rules to its caller, like all local rules. Traceability: Requirement 5.2.
 4. Each `[contracts.*]` entry must carry `id` and `format_version` and must NOT include the body of the contract document. Traceability: Requirement 5.3.
-5. If any `[[operations]]` entry declares `behavioral_fidelity` as `full` or `partial`, the `[[toolchain]]` array must be present and non-empty. Traceability: Requirement 5.5.
+5. If any `[[operations]]` entry declares `behavioral_fidelity` as `full` or `partial`, the `[[toolchain]]` array must be present and non-empty. No entry may have an empty `name`, whatever the operations are. Traceability: Requirement 5.5.
 6. `[x]` fields are accepted and preserved; they must not conflict with top-level core keys. Traceability: Requirement 5.6.
 7. An operation with `behavioral_fidelity = "unsupported"` is retained in the parsed operation list and returned through the same listing interface as other operations. Traceability: Requirement 5.7.
 8. `[capabilities]` is required and follows P0-B: explicit supported format_version and typed requirements (explicit empty array allowed), exact fields/closed actions/unique IDs/known operation_id. Declarations describe needs only; unknown resource resolution or prohibited worker authority is denied by Spec 2 admission. `[x]` never grants or overrides a capability. Traceability: Requirement 5.8.

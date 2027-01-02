@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove that the tests behind Spec 1 tasks 2-12 and 15, four rules for manifests and the rules on what
+"""Prove that the tests behind Spec 1 tasks 2-12 and 15, some rules for manifests and the rules on what
 validation may cost (tasks 10, 13, 14 and 17) can fail.
 
 Each case plants one defect against one acceptance criterion in a disposable
@@ -690,6 +690,26 @@ MUST_CATCH = {
         (16, "128 levels are not too many", MANIFEST_VALIDATOR, swap("depth == 129", "depth == 128")),
         (16, "arrays count as levels", MANIFEST_VALIDATOR, swap("DeValue::Array(array) => array.into_iter().collect(),\n", "")),
         (16, "the offset is that of the first deep value", MANIFEST_VALIDATOR, swap("value.span().start).min()", "value.span().start).max()")),
+    ],
+    ("manifest_validation", "every_empty_field_of_pack_source_and_target_is_reported"): [
+        (16, "an empty pack.name fails", MANIFEST_VALIDATOR, swap('            ("pack.name", &manifest.pack.name),\n', "")),
+        (16, "an empty pack.description fails", MANIFEST_VALIDATOR, swap('            ("pack.description", &manifest.pack.description),\n', "")),
+        (16, "an empty source.cloud fails", MANIFEST_VALIDATOR, swap('            ("source.cloud", &manifest.source.cloud),\n', "")),
+        (16, "an empty source.service fails", MANIFEST_VALIDATOR, swap('            ("source.service", &manifest.source.service),\n', "")),
+        (16, "an empty source.language fails", MANIFEST_VALIDATOR, swap('            ("source.language", &manifest.source.language),\n', "")),
+        (16, "an empty target.cloud fails", MANIFEST_VALIDATOR, swap('            ("target.cloud", &manifest.target.cloud),\n', "")),
+        (16, "an empty target.service fails", MANIFEST_VALIDATOR, swap('            ("target.service", &manifest.target.service),\n', "")),
+        (16, "a space is not empty", MANIFEST_VALIDATOR, swap("if value.is_empty() {\n                report(\n                    path,", "if value.trim().is_empty() {\n                report(\n                    path,")),
+    ],
+    ("manifest_validation", "every_toolchain_dependency_needs_a_name_whatever_the_operations_are"): [
+        (16, "a nameless tool fails", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if false {")),
+        (16, "every nameless tool is reported", MANIFEST_VALIDATOR, swap("if dependency.name.is_empty() {", "if dependency.name.is_empty() && index < 2 {")),
+    ],
+    ("manifest_validation", "the_minimum_catalog_version_is_not_above_the_maximum"): [
+        (16, "a minimum above the maximum fails", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.cmp_precedence(&max).is_gt() && false")),
+        (16, "equal versions pass", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.cmp_precedence(&max).is_ge()")),
+        (16, "build metadata does not count", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min > max")),
+        (16, "versions are not compared as text", MANIFEST_VALIDATOR, swap("min.cmp_precedence(&max).is_gt()", "min.to_string() > max.to_string()")),
     ],
     ("manifest_validation", "every_empty_operation_id_is_reported_where_it_stands"): [
         (16, "an empty operation id fails", MANIFEST_VALIDATOR, swap("if operation.id.is_empty() {", "if false {")),

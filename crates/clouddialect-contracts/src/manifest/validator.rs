@@ -125,6 +125,23 @@ impl ManifestValidator {
                 "Pack identifier must use the reverse-domain grammar",
             );
         }
+        for (path, value) in [
+            ("pack.name", &manifest.pack.name),
+            ("pack.description", &manifest.pack.description),
+            ("source.cloud", &manifest.source.cloud),
+            ("source.service", &manifest.source.service),
+            ("source.language", &manifest.source.language),
+            ("target.cloud", &manifest.target.cloud),
+            ("target.service", &manifest.target.service),
+        ] {
+            if value.is_empty() {
+                report(
+                    path,
+                    ErrorCategory::Semantic,
+                    "Manifest field must not be empty",
+                );
+            }
+        }
         for (path, version) in [
             ("pack.version", &manifest.pack.version),
             (
@@ -151,6 +168,17 @@ impl ManifestValidator {
             if let Err(category) = parse_version(version) {
                 report(path, category, "Expected a supported SemVer 2.0.0 value");
             }
+        }
+        if let (Ok(min), Ok(max)) = (
+            parse_version(&manifest.compatibility.catalog_min),
+            parse_version(&manifest.compatibility.catalog_max),
+        ) && min.cmp_precedence(&max).is_gt()
+        {
+            report(
+                "compatibility.catalog_min",
+                ErrorCategory::Semantic,
+                "Minimum catalog version must not be above the maximum",
+            );
         }
         for (key, reference) in &manifest.contracts {
             let path = property_path("contracts", key);
@@ -208,6 +236,13 @@ impl ManifestValidator {
             );
         }
         for (index, dependency) in manifest.toolchain.iter().enumerate() {
+            if dependency.name.is_empty() {
+                report(
+                    &format!("toolchain[{index}].name"),
+                    ErrorCategory::Semantic,
+                    "Toolchain dependency name must not be empty",
+                );
+            }
             if VersionReq::parse(&dependency.version_range).is_err() {
                 report(
                     &format!("toolchain[{index}].version_range"),
