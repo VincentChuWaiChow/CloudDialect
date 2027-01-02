@@ -214,6 +214,21 @@ fn every_operation_lists_its_assumptions_and_limitations_even_if_there_are_none(
             );
         }
     }
+    // Every operation is checked, not only the first incomplete one.
+    let mut input = value();
+    let entries = input["operations"].as_array_mut().unwrap();
+    entries.push(entries[0].clone());
+    entries[2]["id"] = "other".into();
+    for index in [0, 2] {
+        without(&mut input, index, "limitations");
+    }
+    fails_only_at(
+        validate(&input),
+        &[
+            ("operations[0].limitations", texts[1].1),
+            ("operations[2].limitations", texts[1].1),
+        ],
+    );
 }
 
 // Req 5.1

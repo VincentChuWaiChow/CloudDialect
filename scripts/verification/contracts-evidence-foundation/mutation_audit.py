@@ -699,6 +699,7 @@ MUST_CATCH = {
         (16, "an unsupported operation needs both lists", MANIFEST_VALIDATOR, swap(
             "if list.is_none() {", "if list.is_none() && operation.behavioral_fidelity != ManifestFidelity::Unsupported {")),
         (16, "every operation needs both lists", MANIFEST_VALIDATOR, swap("if list.is_none() {", "if list.is_none() && index > 0 {")),
+        (16, "every missing list is reported", MANIFEST_VALIDATOR, swap("if list.is_none() {", "if list.is_none() && index < 2 {")),
     ],
     ("manifest_validation", "every_empty_field_of_pack_source_and_target_is_reported"): [
         (16, "an empty pack.name fails", MANIFEST_VALIDATOR, swap('            ("pack.name", &manifest.pack.name),\n', "")),

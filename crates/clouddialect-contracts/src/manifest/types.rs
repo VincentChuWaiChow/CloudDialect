@@ -108,6 +108,7 @@ pub enum CapabilityAction {
 pub struct OperationEntry {
     pub id: String,
     pub behavioral_fidelity: ManifestFidelity,
+    /// `None` can be read, but local validation requires both lists; `[]` means none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assumptions: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
