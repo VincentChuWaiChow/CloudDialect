@@ -303,7 +303,7 @@ fn every_repeated_operation_id_is_reported_where_it_stands() {
         }
         validate(&input)
     };
-    let result = with_ids(&["a", "b", "a", "c", "a", "b"]);
+    let result = with_ids(&["a", "b", "a", "c", "a", "b", "", "d", "e", "f", "", "a"]);
     assert_eq!(result.outcome, ManifestOutcome::Fail);
     let errors: Vec<_> = result
         .semantic_errors
@@ -316,7 +316,13 @@ fn every_repeated_operation_id_is_reported_where_it_stands() {
         .collect();
     assert_eq!(
         errors,
-        ["operations[2].id", "operations[4].id", "operations[5].id"]
+        [
+            "operations[10].id",
+            "operations[11].id",
+            "operations[2].id",
+            "operations[4].id",
+            "operations[5].id"
+        ]
     );
     // Equal entries repeat an id too.
     let mut input = value();

@@ -401,7 +401,7 @@ All five JSON instance schemas permit optional nonempty `$schema`, but trusted D
   - Enforce all eight programmatic rules from design Section 3.3:
     1. `pack.id` must match the dot-separated reverse-domain-name grammar: `^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$` (Req 5.1).
     2. `pack.version`, `compatibility.catalog_min`, `compatibility.catalog_max` must parse as SemVer 2.0.0 (Req 5.1, 5.4).
-    3. Each `operations[*].behavioral_fidelity` must be one of `full`, `partial`, `unsupported` (Req 5.2).
+    3. Each `operations[*].behavioral_fidelity` must be one of `full`, `partial`, `unsupported`, and no `operations[*].id` may repeat (Req 5.2).
     4. Each `contracts.*` entry must carry `id` (non-empty string) and `format_version` (SemVer); the entry must NOT include any key other than `id` and `format_version` (detecting inline contract body) (Req 5.3).
     5. If any operation has `behavioral_fidelity` of `full` or `partial`, `toolchain` array must be present and non-empty (Req 5.5).
     6. `[x]` fields are accepted; they must not shadow any top-level core key (Req 5.6).
