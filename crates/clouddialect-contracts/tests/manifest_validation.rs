@@ -290,6 +290,39 @@ fn extensions_preserve_toml_values_but_cannot_shadow_top_level_core_tables() {
 
 // Req 5.2
 #[test]
+fn every_empty_operation_id_is_reported_where_it_stands() {
+    let mut input = value();
+    input["operations"][1]["id"] = "".into();
+    let found = |result: ManifestValidationResult| -> Vec<_> {
+        assert_eq!(result.outcome, ManifestOutcome::Fail, "{result:?}");
+        result
+            .semantic_errors
+            .into_iter()
+            .map(|error| {
+                assert_eq!(error.category, ErrorCategory::Semantic);
+                (error.field_path.unwrap(), error.description)
+            })
+            .collect()
+    };
+    let error = |index, text: &str| (format!("operations[{index}].id"), text.to_owned());
+    let empty = "Operation identifier must not be empty";
+    // This operation is unsupported, so nothing else asks for its identifier.
+    assert_eq!(found(validate(&input)), [error(1, empty)]);
+    // A second empty identifier is also a repetition.
+    input["operations"][0]["id"] = "".into();
+    assert_eq!(
+        found(validate(&input)),
+        [
+            error(0, empty),
+            // Errors at the same place are sorted by their text.
+            error(1, "Operation identifier must be unique"),
+            error(1, empty)
+        ]
+    );
+}
+
+// Req 5.2
+#[test]
 fn every_repeated_operation_id_is_reported_where_it_stands() {
     let with_ids = |ids: &[&str]| {
         let mut input = value();
@@ -303,7 +336,7 @@ fn every_repeated_operation_id_is_reported_where_it_stands() {
         }
         validate(&input)
     };
-    let result = with_ids(&["a", "b", "a", "c", "a", "b", "", "d", "e", "f", "", "a"]);
+    let result = with_ids(&["a", "b", "a", "c", "a", "b", "g", "d", "e", "f", "g", "a"]);
     assert_eq!(result.outcome, ManifestOutcome::Fail);
     let errors: Vec<_> = result
         .semantic_errors

@@ -691,13 +691,22 @@ MUST_CATCH = {
         (16, "arrays count as levels", MANIFEST_VALIDATOR, swap("DeValue::Array(array) => array.into_iter().collect(),\n", "")),
         (16, "the offset is that of the first deep value", MANIFEST_VALIDATOR, swap("value.span().start).min()", "value.span().start).max()")),
     ],
+    ("manifest_validation", "every_empty_operation_id_is_reported_where_it_stands"): [
+        (16, "an empty operation id fails", MANIFEST_VALIDATOR, swap("if operation.id.is_empty() {", "if false {")),
+        (16, "an unsupported operation needs an id too", MANIFEST_VALIDATOR, swap(
+            "if operation.id.is_empty() {", "if operation.id.is_empty() && operation.behavioral_fidelity != ManifestFidelity::Unsupported {")),
+        (16, "every empty operation id is reported", MANIFEST_VALIDATOR, swap(
+            "if operation.id.is_empty() {", "if operation.id.is_empty() && !operation_ids.contains(&operation.id) {")),
+    ],
     ("manifest_validation", "every_repeated_operation_id_is_reported_where_it_stands"): [
         (16, "a repeated operation id fails", MANIFEST_VALIDATOR, swap("if !operation_ids.insert(&operation.id) {", "if !operation_ids.insert(&operation.id) && false {")),
         (16, "equal entries repeat an id too", MANIFEST_VALIDATOR, swap(
             "if !operation_ids.insert(&operation.id) {",
             "if !operation_ids.insert(&operation.id) && !manifest.operations[..index].contains(operation) {")),
         (16, "operation ids differ in case", MANIFEST_VALIDATOR, swap("operation_ids.insert(&operation.id)", "operation_ids.insert(operation.id.to_lowercase())")),
-        (16, "the repetition is reported where it stands", MANIFEST_VALIDATOR, swap('"operations[{index}].id"', '"operations[{}].id", index - 1')),
+        (16, "the repetition is reported where it stands", MANIFEST_VALIDATOR, swap(
+            'operations[{index}].id"),\n                    ErrorCategory::Semantic,\n                    "Operation identifier must be unique"',
+            'operations[{}].id", index - 1),\n                    ErrorCategory::Semantic,\n                    "Operation identifier must be unique"')),
     ],
     ("manifest_semantic", "a_repeated_operation_id_fails_before_the_store_is_asked"): [
         (16, "a repeated operation id fails locally", MANIFEST_VALIDATOR, swap("if local.outcome == ManifestOutcome::Fail {", "if false {")),
