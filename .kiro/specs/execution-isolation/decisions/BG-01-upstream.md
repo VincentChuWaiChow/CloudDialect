@@ -1,11 +1,11 @@
 # BG-01: is Spec 1 ready to build on?
 
 Status: **OPEN**. Assessed again on 2027-01-02 against the code, after
-the owner's [decisions](../../../../.workflow/ultracode/bg01-closure-2026-12-31/decisions.md) of 2026-12-31. TASK-006. REQ-001, REQ-004, REQ-008;
+the owner's [decisions](../../../../.workflow/ultracode/bg01-closure-2026-12-31/decisions.md) of 2026-12-31 to 2027-01-02. TASK-006. REQ-001, REQ-004, REQ-008;
 DES-004, DES-008.
 
-For the commit below, points 1, 3 and 5 are decided, and a run has shown 2 and 4. The owner hasn't accepted
-that run's report. **Both owner approvals are missing** too, so the gate stays open.
+For the commit below, points 1, 3 and 5 are decided, and run 53255216339 has shown 2 and 4. The owner
+hasn't accepted its report. **Both owner approvals are missing** too, so the gate stays open.
 
 ## What was checked
 
@@ -18,7 +18,7 @@ of the crate and the catalog are the ones recorded there.
 | Question | Finding |
 |---|---|
 | Public Rust API | The [consumer probe](../../../../scripts/verification/execution-isolation/upstream_signatures.rs) compiles as part of the crate's tests. It covers types, fields and signatures, not every public item. |
-| Schemas and catalog | Five schemas at 1.0.0, one catalog digest. 18 of the 38 file digests recorded in October no longer match; the new table replaces them. |
+| Schemas and catalog | Five schemas at 1.0.0, one catalog digest. 26 of the 38 file digests recorded in October no longer match; the new table replaces them. |
 | Structural and semantic validation | Implemented; 373 Rust tests pass |
 | Conformance | 103 fixtures pass, and 3.2.41 with the network off passed in the [second run of 2027-01-02](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53255216339). 3.2.46 (access between projects) belongs to TASK-014 |
 | Completeness of evidence | Implemented. `Deferred`, `EvidenceComplete` and `Blocked` are all outcomes, and **none of them accepts anything**. There is no "passed" outcome. |
