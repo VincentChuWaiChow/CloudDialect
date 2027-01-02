@@ -1,6 +1,6 @@
 # Qualification plan for Docker with gVisor: TASK-001, TASK-003, TASK-005
 
-Status: **Every case that needs no engine passed once, and the measurements ran once.** See [the runs](#runs). This plan
+Status: **Every case that needs no engine passed in two runs, and the measurements ran once.** See [the runs](#runs). This plan
 approves no run.
 
 ## What the experiment is
@@ -147,6 +147,7 @@ test program. A case that couldn't run is `NOT RUN`, never a pass.
 | 2026-12-31, [run 52894648276](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/52894648276) | `7c358cf` | ISO-00 and LIM-00 **passed**, 61 comparisons |
 | 2027-01-02, [run 53241722633](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53241722633) | `26274ad` | Every case **passed**: 29 results, 644 checks. Measurements not run |
 | 2027-01-02, [run 53244213131](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53244213131) | `26274ad` | Measurements **passed** on three runners: 1,710 samples, no rule broken |
+| 2027-01-02, [run 53255216339](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53255216339) | `43b2b5f` | Every case **passed** again: 29 results, 644 checks, another kernel |
 
 ### First run
 
@@ -190,7 +191,18 @@ What it doesn't show:
   kernel refused it a thread; the report doesn't show which program it was. The attempt failed, as it should.
 - LIM-08 reaches its limits by validating one document again and again. That shows the limit, the kill and that
   the verdict isn't accepted. It doesn't show that a single validation can be exhausted.
-- One run on one hosted runner. The report lists what the observers can't see.
+- One run on one hosted runner; the [second run](#second-run-with-every-case) was on another. The report lists what the observers can't see.
+
+### Second run with every case
+
+[Report](../../../../.workflow/gvisor-experiment/run-53255216339.json), as printed. The contracts crate had changed, so
+LIM-08 and fixture 3.2.41 had to run again on the new commit. The owner approved this one run with the same proposed
+limits, for this run only. The checks, gVisor, Docker and the image were the same; the kernel was Linux 7.0.0-1018-aws
+instead of 7.0.0-1020-azure.
+
+It found the same, ISO-09 b included, which is still not solved. The latest order to kill came 20 ms after crossing,
+cleanup took at most 111 ms, and output reached at most 1.26 MiB. It doesn't show anything that the first run leaves
+open.
 
 ### Measurements
 

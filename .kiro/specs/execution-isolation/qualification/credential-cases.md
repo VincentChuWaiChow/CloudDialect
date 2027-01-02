@@ -1,6 +1,6 @@
 # Zero-credential cases: TASK-003
 
-Status: **CRED-01 to CRED-06 and CRED-08 [passed once](isolation-plan.md#runs)**; the report waits for the owner.
+Status: **CRED-01 to CRED-06 and CRED-08 [passed in two runs](isolation-plan.md#runs)**; the report waits for the owner.
 CRED-07 needs the engine. The cases run inside the [isolation experiment](isolation-plan.md) and need its
 approval. The canaries are public test strings, not secrets. Never look for real credentials, on the
 host or anywhere else.

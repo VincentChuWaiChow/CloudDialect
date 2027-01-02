@@ -1,7 +1,7 @@
 # UD-5: what a run may use
 
 Status: **OPEN**. The owner [decided](README.md) on 2026-12-28 on ceilings for the experiments;
-LIM-00 to LIM-08 [passed once](../qualification/isolation-plan.md#runs), and the
+LIM-00 to LIM-08 [passed in two runs](../qualification/isolation-plan.md#runs), and the
 [measurements](#results) ran once. Real limits are MISSING. TASK-005. REQ-001, REQ-003, REQ-010; DES-001, DES-003,
 DES-010.
 
