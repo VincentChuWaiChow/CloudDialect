@@ -1792,11 +1792,11 @@ class Repairs(unittest.TestCase):
             finally:
                 self.clock.now -= 2 * 3600
 
-    def ended(self, run="r1", reason="INTERRUPTED"):
+    def ended(self, run="r1", reason="INTERRUPTED", who=ANN):
         store = self.stores[0]
-        status = store.status(ANN, run)
+        status = store.status(who, run)
         self.assertEqual((status["state"], status["reason"], status["used"]), ("blocked", reason, 50))
-        self.refused("state", store.accept, ANN, run, status["binding"])
+        self.refused("state", store.accept, who, run, status["binding"])
 
     def test_store_53_order_that_cannot_be_written(self):
         for why in ("full disk", "locked", "unreadable", "clock"):
@@ -1805,15 +1805,25 @@ class Repairs(unittest.TestCase):
                     with self.subTest(why=why, order=order, leave=leave):
                         self.again()
                         store = self.open()
-                        self.until("verified", store)
-                        approved = store.status(ANN, "r1")["binding"]
-                        with self.unwritable(why), self.assertRaises(Refused):
-                            store.stop(ANN, "r1", "REVOKED") if order == "stop" else store.delete(ANN)
-                        self.refused("AUDIT_UNAVAILABLE", store.accept, ANN, "r1", approved)
+                        for run in ("r1", "r2"):
+                            self.until("verified", store, run)
+                        self.until("verified", store, "other", OTHER_TENANT)
+                        approved = {run: store.status(ANN, run)["binding"] for run in ("r1", "r2")}
+                        with self.unwritable(why):
+                            if order == "delete":
+                                with self.assertRaises(Refused):
+                                    store.delete(ANN)
+                            for run in approved if order == "stop" else ():
+                                with self.assertRaises(Refused):
+                                    store.stop(ANN, run, "REVOKED")
+                        for run in approved:
+                            self.refused("AUDIT_UNAVAILABLE", store.accept, ANN, run, approved[run])
                         if leave == "crash":
                             self.crash()
                         self.open()
-                        self.ended()
+                        for run in approved:
+                            self.ended(run)
+                        self.ended("other", who=OTHER_TENANT)  # The core can't know that it wasn't meant.
 
     def test_store_53_closed_while_nothing_can_be_written(self):
         for why in ("full disk", "locked", "unreadable"):
@@ -1894,36 +1904,142 @@ class Repairs(unittest.TestCase):
         self.ended("r3")  # The core can't know that it wasn't meant.
 
     def test_store_53_order_that_arrives_while_the_store_closes(self):
-        for when in ("before", "while it waits for the database"):
-            with self.subTest(when):
+        """Either the next start knows of it, or the caller hears that nobody has taken it."""
+        for order in ("stop", "delete"):
+            for when, code in (("before", "AUDIT_UNAVAILABLE"), ("waiting", None), ("too late", "closed")):
+                with self.subTest(order=order, when=when):
+                    self.again()
+                    store, answers = self.open(), []
+                    self.until("verified", store)
+                    transaction, commit = store.transaction, store.commit
+
+                    def give():
+                        try:
+                            store.stop(ANN, "r1", "REVOKED") if order == "stop" else store.delete(ANN)
+                        except Refused as refusal:
+                            answers.append(refusal.code)
+
+                    thread = threading.Thread(target=give)
+
+                    def arrives(now):
+                        if when == now:
+                            thread.start()
+                            limit = time.monotonic() + 10
+                            while not store.doomed and time.monotonic() < limit:
+                                time.sleep(0.001)
+
+                    @contextlib.contextmanager
+                    def waits():
+                        with transaction():
+                            arrives("waiting")
+                            yield
+
+                    with mock.patch.object(store, "transaction", waits), store.guard, \
+                            mock.patch.object(store, "commit", lambda: (arrives("too late"), commit())):
+                        arrives("before")
+                        store.close()  # It has the lock, so the order can't be written any more.
+                    thread.join(10)
+                    self.assertEqual(len(answers), 1)
+                    if code == "closed":
+                        self.assertEqual(answers, ["closed"])
+                        self.assertEqual(self.open().status(ANN, "r1")["state"], "verifying")
+                    else:
+                        self.open()
+                        self.ended()
+                    self.refused("closed", store.stop, ANN, "r1", "REVOKED")
+                    self.refused("closed", store.delete, ANN)
+
+    def test_store_53_order_that_concerns_no_active_run(self):
+        """Nobody else may lose a run that waits for approval because of it."""
+        for why in ("full disk", "locked", "unreadable", "clock"):
+            with self.subTest(why):
+                self.again()
+                store = self.open()
+                self.until("accepted", store)
+                self.until("verified", store, "other", OTHER_TENANT)
+                with self.unwritable(why):
+                    for call in (lambda: store.stop(ANN, "r1", "REVOKED"), lambda: store.stop(ANN, "unknown", "REVOKED"),
+                                 lambda: store.delete(SAME_TENANT)):
+                        with contextlib.suppress(Refused):
+                            call()
+                store = self.open()
+                self.accept(store, "other", OTHER_TENANT)
+        for name in ("\ud800", 2**70, b"r1", None):
+            with self.subTest(name):
                 self.again()
                 store = self.open()
                 self.until("verified", store)
-                arrived, both, transaction = threading.Event(), store.both, store.transaction
-                thread = threading.Thread(target=self.refused, args=("AUDIT_UNAVAILABLE", store.stop, ANN, "r1", "REVOKED"))
+                with contextlib.suppress(Exception):
+                    store.stop(SAME_TENANT, name, "REVOKED")
+                with contextlib.suppress(Exception):
+                    store.delete(SAME_TENANT._replace(project=name))
+                self.accept(self.open())
 
-                def noticed(*arguments):
-                    arrived.set()
-                    return both(*arguments)
+    def test_store_53_changed_run(self):
+        """What a changed row says is no proof that the run has ended, or that it doesn't exist."""
+        for change, back in (("state = 'accepted', ended = admitted", "state = 'verifying', ended = NULL"),
+                             ("ended = admitted", "ended = NULL"), ("run = 'x'", "run = 'r1'")):
+            for order in ("stop", "delete"):
+                for why in ("nothing", "full disk"):
+                    for restart in (False, True):
+                        with self.subTest(change=change, order=order, why=why, restart=restart):
+                            self.again()
+                            store = self.open()
+                            self.until("verified", store)
+                            approved = store.status(ANN, "r1")["binding"]
+                            self.edit(f"UPDATE run SET {change}")
+                            with full_disk() if why == "full disk" else contextlib.nullcontext(), \
+                                    contextlib.suppress(Refused):
+                                store.stop(ANN, "r1", "REVOKED") if order == "stop" else store.delete(ANN)
+                            if restart and change == "run = 'x'":
+                                store.close()
+                            self.edit(f"UPDATE run SET {back}")
+                            with self.assertRaises(Refused):
+                                if restart:
+                                    store = self.open()
+                                store.accept(ANN, "r1", approved)
 
-                def order():
-                    if not thread.ident:
-                        thread.start()
-                        self.assertTrue(arrived.wait(10))
+    def test_store_53_two_deletions_at_once(self):
+        store, query, asked = self.open(), Store.query, []
+        guard = store.guard
 
-                @contextlib.contextmanager
-                def waits():
-                    with transaction():
-                        order()
-                        yield
+        class Waits:
+            """The first deletion, and then an admission, come before the second one gets the lock."""
+            def __enter__(waits):
+                store.guard = guard
+                store.delete(ANN)
+                self.until("admitted", store)
+                return guard.__enter__()
 
-                with mock.patch.object(store, "both", noticed), mock.patch.object(store, "transaction", waits), store.guard:
-                    if when == "before":
-                        order()
-                    store.close()  # It has the lock, so the order can't be written any more.
-                thread.join(10)
-                self.open()
-                self.ended()
+            def __exit__(waits, *error):
+                return guard.__exit__(*error)
+
+        store.guard = Waits()
+
+        def unreadable(statement, *values):
+            if statement.startswith("SELECT run FROM run WHERE tenant"):
+                asked.append(1)
+                if len(asked) == 2:
+                    raise Refused("RECOVERY_BLOCKED")
+            return query(store, statement, *values)
+
+        with mock.patch.object(store, "query", unreadable):
+            self.refused("RECOVERY_BLOCKED", store.delete, ANN)
+        self.refused("AUDIT_UNAVAILABLE", store.dispatch, ANN, "r1")
+
+    def test_store_53_deletion_goes_on_after_an_error(self):
+        store, step = self.open(), Store.step
+        for run in ("r1", "r2"):
+            self.until("accepted", store, run)
+
+        def fails(who, run, *arguments, **options):
+            if run == "r1":
+                raise Refused("AUDIT_UNAVAILABLE")
+            step(store, who, run, *arguments, **options)
+
+        with mock.patch.object(store, "step", fails):
+            self.refused("AUDIT_UNAVAILABLE", store.delete, ANN)
+        self.assertEqual([store.status(ANN, run)["content"] for run in ("r1", "r2")], ["kept", "deleted"])
 
     def test_store_53_run_that_is_admitted_while_its_order_waits(self):
         store = self.open()

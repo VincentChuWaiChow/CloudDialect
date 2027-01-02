@@ -118,17 +118,20 @@ confirmed, so the order itself can't be relied on to reach the disk. Instead the
 
 - **The mark.** The last thing a start does is to commit the mark "open". If that fails, the core doesn't start. So it
   is always on the disk before the first order can arrive.
-- **Closing in order** removes the mark, but only if every order to stop that has arrived was written, or its run
-  has ended or doesn't exist. An order counts from the moment it arrives, also while it waits for other work.
-- **A start that finds the mark** ends every run that hasn't ended, also those that wait for approval:
-  `blocked` with `[INTERRUPTED]`. It can't know which run the order was for, and the crash may have come before the
-  order could be written. The mark stays until all of them have ended.
+- **Closing in order** removes the mark, unless there is an order to stop, not yet written, for a run that hasn't ended.
+  An order counts from the moment it arrives, also while it waits for other work. If the mark can't be removed, or the
+  runs can't be read, it stays.
+- **A start that finds the mark** ends every run that hasn't ended, in all projects, also those that wait for approval:
+  these become `blocked` with `[INTERRUPTED]`. It can't know which run the order was for, and the crash may have come
+  before the order could be written. The mark stays until all of them have ended.
 - **Repeating the order** helps: once it is written, nothing is left to remember.
-- **Deleting a project's data** is an order to stop all its active runs. If even its runs can't be read, every step in this
-  project is refused, also admissions, until the deletion is repeated or the core starts again.
+- **What a row says ends no order** if the row was changed, or if a run is missing. Otherwise somebody could put it back.
+- **Deleting a project's data** is an order to stop all its active runs. If even its runs can't be read, or one is missing, every
+  step in this project is refused, also admissions, until the deletion is repeated or the core starts again.
+- **The core's own orders** count too, such as the end of a run after a report with a wrong use.
 
-An order that arrives after the core has begun to close, or while none runs, gets an error and has no effect on
-the state. Nobody has taken it, so the caller has to give it to the next coordinator.
+Once the core has begun to close, it answers a new order with `closed`: nobody has taken it, and the caller has to give it
+to the next coordinator. The same goes for an order while no coordinator runs.
 
 ## Files
 
@@ -209,8 +212,8 @@ them yet.
    for all of them.
 6. **After a crash no run waits for approval any more.** The owner asked for a repair of the lost order to stop before
    the gate closes. This is its price: after a crash, a power failure or a killed process every run that waits for approval has to
-   be done again, in all projects. The same happens after closing in order if an order couldn't be written and nobody
-   repeated it. The alternative is a second place for orders, reserved in advance. It would keep these runs, but it
+   be done again, in all projects. The same happens after closing in order if an order for an active run couldn't be
+   written and nobody repeated it, also one of the core's own, or if the disk can't be written at that moment. The alternative is a second place for orders, reserved in advance. It would keep these runs, but it
    fails too if the disk can't be written at all, or if the crash comes before the order is written.
 7. **A store whose `id` is lost or damaged** leaves its containers running until the operator stops them.
 8. **Refused requests from other projects:** whether they need a record of their own, which would be a new kind of data.

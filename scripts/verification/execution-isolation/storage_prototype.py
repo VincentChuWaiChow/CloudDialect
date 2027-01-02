@@ -231,7 +231,7 @@ class Store:
         self.guard = threading.RLock()
         self.writing = set()  # Files of steps that are still going on.
         self.doomed = set()  # Runs, or whole projects, to stop as long as "stopping" isn't written.
-        self.ready = False  # Has the start written that the store is open?
+        self.ready = self.closing = False  # Has the start written that the store is open? Is it being closed?
         self.halted = set()  # Containers that a pass stopped, although their runs were active.
         self.unexpected = set()  # What the last pass found in "files" and didn't touch.
         self.db = self.files = self.handle = None
@@ -251,10 +251,11 @@ class Store:
 
     def close(self):
         with self.guard:
+            self.closing = True  # First, so each order either is in "doomed" in time or hears that it came too late.
             try:
                 if self.ready:
                     self.ready = False
-                    self.mark_open(lambda: bool(self.doomed))
+                    self.mark_open(self.order_left)
             except Refused:  # The mark stays, so the next start takes it for a crash.
                 pass
             finally:
@@ -269,6 +270,16 @@ class Store:
         """As long as the mark is there, an order to stop may exist that couldn't be written."""
         with self.transaction():  # Ask only now: getting the lock can take a while, and an order may arrive.
             self.write("UPDATE store SET open = ?", (int(still()),))
+
+    def order_left(self):
+        """Is there an order to stop for a run that hasn't ended?"""
+        self.count()  # A run that is missing may come back.
+        return any({(who.tenant, who.project, run), who[:2]} & self.doomed and not self.has_ended(who, run, row)
+                   for who, run, row in self.everything())
+
+    def has_ended(self, who, run, row):
+        """What a changed row says is no proof."""
+        return row["ended"] is not None and (self.sound(who, run, row) or self.marked(who, run, row))
 
     # Containers
 
@@ -776,16 +787,15 @@ class Store:
         self.doomed.add(key)  # Before all that can wait or fail: whoever closes the store has to know.
         for name in self.both(who, run):  # At once, whatever else is going on.
             self.halt(name)
+        if self.closing:
+            raise Refused("closed")
         with self.guard:
+            self.doomed.add(key)  # Again: an admission or another order may have removed it in the meantime.
             try:
                 self.step(who, run, "stopping", ACTIVE, lambda row: row.update(state="stopping", reason=reason))
                 self.doomed.discard(key)
             except Refused as refusal:
-                problem = refusal
-                if refusal.code in ("state", "PERMISSION_DENIED"):  # It has ended, or doesn't exist.
-                    self.doomed.discard(key)
-                else:  # An admission or another order may have removed it in the meantime.
-                    self.doomed.add(key)
+                problem = refusal  # Whatever it says, the order is kept: the row may have been changed.
             for name in self.both(who, run):  # Again, because one may have started in between.
                 self.halt(name)
             clean = self.gone(who, run)
@@ -868,15 +878,23 @@ class Store:
         """A user deletes the content of the project. The answer names what stays."""
         receipt, problem = {}, None
         self.doomed.add(who[:2])  # Until all of its runs are stopped, or known as runs to stop.
+        if self.closing:
+            raise Refused("closed")
         with self.guard:
-            runs = self.query("SELECT run, ended FROM run WHERE tenant = ? AND project = ? ORDER BY run", who[:2])
-            for row in runs:
-                if row["ended"] is None:
+            self.doomed.add(who[:2])  # Again: another deletion may have removed it in the meantime.
+            runs = [row["run"] for row in self.query(
+                "SELECT run FROM run WHERE tenant = ? AND project = ? ORDER BY run", who[:2])]
+            for run in runs:
+                ended = False
+                with contextlib.suppress(Refused):
+                    ended = self.has_ended(who, run, self.row(who, run))
+                if not ended:
                     with contextlib.suppress(Refused):  # Below it is tried again.
-                        self.stop(who, row["run"], "CANCELLED")
+                        self.stop(who, run, "CANCELLED")
+            self.count()  # A run that is missing may come back.
             self.doomed.discard(who[:2])
         self.now()
-        for run in (row["run"] for row in runs):
+        for run in runs:
             try:
                 with self.guard:  # Otherwise the run can be accepted between the check and the stop.
                     self.find_change(who, run)
