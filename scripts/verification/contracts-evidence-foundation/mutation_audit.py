@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prove that the tests behind Spec 1 tasks 2-12 and 15, the rules for
-manifests on syntax, levels, operation ids, empty fields and catalog versions (task 16),
+manifests on syntax, levels, operation ids, missing lists, empty fields and catalog versions (task 16),
 and the rules on what validation may cost (tasks 10, 13, 14 and 17) can fail.
 
 Each case plants one defect against one acceptance criterion in a disposable
@@ -691,6 +691,14 @@ MUST_CATCH = {
         (16, "128 levels are not too many", MANIFEST_VALIDATOR, swap("depth == 129", "depth == 128")),
         (16, "arrays count as levels", MANIFEST_VALIDATOR, swap("DeValue::Array(array) => array.into_iter().collect(),\n", "")),
         (16, "the offset is that of the first deep value", MANIFEST_VALIDATOR, swap("value.span().start).min()", "value.span().start).max()")),
+    ],
+    ("manifest_validation", "every_operation_lists_its_assumptions_and_limitations_even_if_there_are_none"): [
+        (16, "missing assumptions fail", MANIFEST_VALIDATOR, swap("if list.is_none() {", 'if list.is_none() && field != "assumptions" {')),
+        (16, "missing limitations fail", MANIFEST_VALIDATOR, swap("if list.is_none() {", 'if list.is_none() && field != "limitations" {')),
+        (16, "an empty list passes", MANIFEST_VALIDATOR, swap("if list.is_none() {", "if list.as_ref().is_none_or(Vec::is_empty) {")),
+        (16, "an unsupported operation needs both lists", MANIFEST_VALIDATOR, swap(
+            "if list.is_none() {", "if list.is_none() && operation.behavioral_fidelity != ManifestFidelity::Unsupported {")),
+        (16, "every operation needs both lists", MANIFEST_VALIDATOR, swap("if list.is_none() {", "if list.is_none() && index > 0 {")),
     ],
     ("manifest_validation", "every_empty_field_of_pack_source_and_target_is_reported"): [
         (16, "an empty pack.name fails", MANIFEST_VALIDATOR, swap('            ("pack.name", &manifest.pack.name),\n', "")),

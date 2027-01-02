@@ -206,6 +206,26 @@ impl ManifestValidator {
                     "Operation identifier must not be empty",
                 );
             }
+            for (field, list, text) in [
+                (
+                    "assumptions",
+                    &operation.assumptions,
+                    "Operation must list its assumptions, even if there are none",
+                ),
+                (
+                    "limitations",
+                    &operation.limitations,
+                    "Operation must list its limitations, even if there are none",
+                ),
+            ] {
+                if list.is_none() {
+                    report(
+                        &format!("operations[{index}].{field}"),
+                        ErrorCategory::Semantic,
+                        text,
+                    );
+                }
+            }
             if !operation_ids.insert(&operation.id) {
                 report(
                     &format!("operations[{index}].id"),

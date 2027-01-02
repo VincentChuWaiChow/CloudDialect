@@ -38,6 +38,8 @@ limitations = []
 [[operations]]
 id = "delete_object"
 behavioral_fidelity = "unsupported"
+assumptions = []
+limitations = []
 [[toolchain]]
 name = "boto3"
 version_range = ">=1.28.0"
@@ -173,6 +175,45 @@ fn fails_only_at(result: ManifestValidationResult, expected: &[(&str, &str)]) {
         })
         .collect();
     assert_eq!(errors, expected);
+}
+
+// Req 5.2
+#[test]
+fn every_operation_lists_its_assumptions_and_limitations_even_if_there_are_none() {
+    let texts = [
+        (
+            "assumptions",
+            "Operation must list its assumptions, even if there are none",
+        ),
+        (
+            "limitations",
+            "Operation must list its limitations, even if there are none",
+        ),
+    ];
+    let without = |input: &mut toml::Value, index: usize, field: &str| {
+        let entry = input["operations"][index].as_table_mut().unwrap();
+        entry.remove(field).unwrap();
+    };
+    for fidelity in ["full", "partial", "unsupported"] {
+        for index in [0, 1] {
+            let mut both = value();
+            both["operations"][index]["behavioral_fidelity"] = fidelity.into();
+            for (field, text) in texts {
+                let mut input = both.clone();
+                without(&mut input, index, field);
+                let path = format!("operations[{index}].{field}");
+                fails_only_at(validate(&input), &[(&path, text)]);
+            }
+            for (field, _) in texts {
+                without(&mut both, index, field);
+            }
+            let paths = texts.map(|(field, _)| format!("operations[{index}].{field}"));
+            fails_only_at(
+                validate(&both),
+                &[(&paths[0], texts[0].1), (&paths[1], texts[1].1)],
+            );
+        }
+    }
 }
 
 // Req 5.1

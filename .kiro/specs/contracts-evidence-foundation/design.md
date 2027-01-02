@@ -259,7 +259,7 @@ format_version = "1.0.0"
 
 1. `[pack].id` must match the dot-separated reverse-domain-name grammar. `name` and `description` of `[pack]`, `cloud`, `service` and `language` of `[source]`, and `cloud` and `service` of `[target]` must not be empty. Only the empty string counts as empty, here and in the rules below. Traceability: Requirement 5.1.
 2. `[pack].version`, `[compatibility].catalog_min`, `[compatibility].catalog_max` must be SemVer 2.0.0. `catalog_min` must not be above `catalog_max` by SemVer precedence, which ignores build metadata; the error is at `compatibility.catalog_min`. Whether the active catalog lies between them isn't checked here. Traceability: Requirement 5.1, 5.4.
-3. Each `[[operations]]` entry's `behavioral_fidelity` must be one of `full` / `partial` / `unsupported`, and its `id` must not be empty. Nor may it repeat that of an earlier entry, because one identifier could then have two classifications. Identifiers are compared byte for byte, like the keys of `[contracts]`. Each empty identifier and each repetition is a `semantic` error at `operations[N].id`; a second empty one gets both errors. They belong to the local phase, so the document store isn't asked. `check_fidelity_mapping` leaves these rules to its caller, like all local rules. Traceability: Requirement 5.2.
+3. Each `[[operations]]` entry's `behavioral_fidelity` must be one of `full` / `partial` / `unsupported`, and its `id` must not be empty. Nor may it repeat that of an earlier entry, because one identifier could then have two classifications. Identifiers are compared byte for byte, like the keys of `[contracts]`. Each empty identifier and each repetition is a `semantic` error at `operations[N].id`; a second empty one gets both errors. Every entry, `unsupported` ones too, must have `assumptions` and `limitations`, where `[]` states that there are none; a missing list is a `semantic` error at `operations[N].assumptions` or `operations[N].limitations`. In the Rust type both stay `Option`, so that the public API doesn't change. All these errors belong to the local phase, so the document store isn't asked. `check_fidelity_mapping` leaves these rules to its caller, like all local rules. Traceability: Requirement 5.2.
 4. Each `[contracts.*]` entry must carry `id` and `format_version` and must NOT include the body of the contract document. Traceability: Requirement 5.3.
 5. If any `[[operations]]` entry declares `behavioral_fidelity` as `full` or `partial`, the `[[toolchain]]` array must be present and non-empty. No entry may have an empty `name`, whatever the operations are. Traceability: Requirement 5.5.
 6. `[x]` fields are accepted and preserved; they must not conflict with top-level core keys. Traceability: Requirement 5.6.
@@ -1136,8 +1136,8 @@ requirements = []                                 # required; or typed array-of-
 # One entry per supported operation
 id                  = "<string>"                  # required, nonempty, unique
 behavioral_fidelity = "full | partial | unsupported"  # required
-assumptions         = ["<string>"]                # optional, default []
-limitations         = ["<string>"]                # optional, default []
+assumptions         = ["<string>"]                # required, [] if there are none
+limitations         = ["<string>"]                # required, [] if there are none
 
 [[toolchain]]
 # One entry per toolchain dependency
