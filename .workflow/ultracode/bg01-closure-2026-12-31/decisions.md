@@ -30,3 +30,7 @@ if a tool has no name, if a field of `pack`, `source` or `target` is empty, or i
 That changed the crate, so the owner approved **one** more [run](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53255216339) of all gVisor cases on
 `43b2b5f1161e94a0cec45488189e62813634fbe0`, with the same proposed limits for that run only. This approval is used up
 too, and it accepts neither the limits nor the report.
+
+Later that day, the owner approved the trial limits, 20 s of CPU time included, as the
+[limits of version 1](../../../.kiro/specs/execution-isolation/decisions/UD-5-budgets.md#results). The tolerances of
+the experiment aren't approved, and the reports aren't accepted.
