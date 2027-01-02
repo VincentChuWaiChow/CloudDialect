@@ -7,8 +7,10 @@ installed or fetched. This is not a production parser, broker or qualification.
 import copy
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
+import statistics
 import unittest
 
 from jsonschema import Draft202012Validator
@@ -122,11 +124,12 @@ class OfflineProposalTests(unittest.TestCase):
             with self.subTest(file=name):
                 self.assertEqual(REPLACED.findall(text), [])
 
-    def test_ceilings_agree_and_are_not_approved_limits(self):
+    def test_ceilings_agree_and_are_the_approved_limits(self):
         record = json.loads(read("qualification/budget-measurements.json"))
         ceilings = record["experimental_ceilings"]
-        self.assertIsNone(record["approved_limits"])
-        self.assertEqual(record["measurements"], [])
+        approved = record["approved_limits"]
+        self.assertEqual({name: approved[name] for name in ceilings if name in approved},
+                         {name: value for name, value in ceilings.items() if name not in ("purpose", "accepted_by_owner_on")})
         rows = dict(re.findall(r"^\| ([\w ]+?) \| ([^|]+?) \|", read("decisions/UD-5-budgets.md"), re.MULTILINE))
         mib = 1024 * 1024
         self.assertEqual(ceilings["swap_bytes"], 0)
@@ -146,10 +149,115 @@ class OfflineProposalTests(unittest.TestCase):
             read("decisions/README.md"),
         )
         # CPU time must be able to run out before the wall clock does.
-        proposed = record["proposed_for_owner_approval"]["cpu_time_seconds"]
-        self.assertLess(proposed, ceilings["cpu_bandwidth_cpus"] * ceilings["wall_clock_seconds"])
-        self.assertEqual(rows["CPU time"], f"{proposed} s, **proposed, not approved**")
-        self.assertIn(f"{proposed} seconds of CPU time", read("decisions/README.md"))
+        cpu_time = approved["cpu_time_seconds"]
+        self.assertLess(cpu_time, ceilings["cpu_bandwidth_cpus"] * ceilings["wall_clock_seconds"])
+        self.assertEqual(rows["CPU time"], f"{cpu_time} s")
+        self.assertIn(f"{cpu_time} seconds of CPU time", read("decisions/README.md"))
+
+    def test_measurements_are_what_the_reports_say(self):
+        record = json.loads(read("qualification/budget-measurements.json"))
+        reports = [json.loads((SPEC.parents[2] / path).read_text()) for path in record["reports"]]
+        self.assertEqual([len(set(record["reports"])), len({json.dumps(report) for report in reports})], [3, 3])
+        environment = record["environment"]
+        taken = {}
+        for report in reports:
+            self.assertEqual(report["revision"], record["revision"])
+            self.assertEqual([report["host"]["KernelVersion"], report["host"]["ServerVersion"], report["image"],
+                              report["gvisor"]["sha512"], report["runner image"]],
+                             [environment[name] for name in (
+                                 "kernel", "docker", "image_digest", "runsc_sha512", "runner_image")])
+            self.assertEqual(set(report["results"].values()), {"PASS"})
+            for workload, found in report["samples"].items():
+                self.assertEqual([sample["broken rules"] for sample in found["samples"]], [[]] * 30)
+                taken.setdefault(workload, []).extend(sample["use"] for sample in found["samples"])
+        crossed = {"CPU time": ("cpu usage_usec", 20_000_000), "output": ("output", 1024 * 1024),
+                   "wall clock": ("wall_ns", 30_000_000_000)}
+        wanted = {}
+        for workload, uses in taken.items():
+            metrics = {
+                "cpu_time": [use["cpu usage_usec"] for use in uses],
+                "memory_peak": [use["memory.peak"] for use in uses],
+                "host_tasks_peak": [use["pids.peak"] for use in uses],
+                "wall_clock": [use["wall_ns"] for use in uses],
+                "output": [use["output"] for use in uses],
+                "sample_gap": [round(use["largest gap between samples"] * 1e9) for use in uses],
+                "cleanup": [round(use["cleanup seconds"] * 1e9) for use in uses],
+            }
+            if all(use["order"] for use in uses):
+                metrics["stop_delay"] = [round(use["order"]["seconds from crossing to order"] * 1e9) for use in uses]
+                name, limit = crossed[uses[0]["order"]["reason"]]
+                metrics["overshoot"] = [use[name] - limit for use in uses]
+            wanted[workload] = {name: {
+                "count": len(values), "median": statistics.median(values),
+                "p95": sorted(values)[math.ceil(0.95 * len(values)) - 1], "maximum": max(values),
+            } for name, values in metrics.items()}
+        self.assertEqual({entry["workload"]: entry["metrics"] for entry in record["measurements"]}, wanted)
+        self.assertIn(environment["runsc_version"].removeprefix("release-"), reports[0]["gvisor"]["archive"])
+
+    def test_results_in_the_text_are_the_measured_ones(self):
+        record, text = json.loads(read("qualification/budget-measurements.json")), read("decisions/UD-5-budgets.md")
+        found = {entry["workload"]: entry["metrics"] for entry in record["measurements"]}
+        ceilings = record["experimental_ceilings"]
+        for name, metric, scale, form, ceiling, shown in (
+            ("CPU time", "cpu_time", 1e6, "{:.2f} s", record["approved_limits"]["cpu_time_seconds"], "20 s"),
+            ("memory", "memory_peak", 1e6, "{:.0f} MB", ceilings["memory_bytes"] / 1e6, "1,074 MB"),
+            ("host tasks", "host_tasks_peak", 1, "{:.0f}", ceilings["host_tasks"], "256"),
+            ("wall clock", "wall_clock", 1e9, "{:.2f} s", ceilings["wall_clock_seconds"], "30 s"),
+        ):
+            used = found["W1"][metric]
+            cells = [form.format(used[column] / scale) for column in ("median", "p95", "maximum")]
+            margin = ceiling / (used["maximum"] / scale)
+            self.assertIn(f"| W1 {name} | {' | '.join(cells)} | {shown} | {margin:.1f} |", text)
+        for name, row, scale, delay, unit in (
+            ("CPU time", "CPU time, 20 s", 1e6, "{:.0f}", "s"), ("wall clock", "Wall clock, 30 s", 1e9, "{:.0f}", "s"),
+            ("output", "Output, 1 MiB", 1024 * 1024, "{:.1f}", "MiB"),
+        ):
+            used = found[f"W2, {name}, beyond"]
+            self.assertIn(f"| {row} | {delay.format(used['stop_delay']['maximum'] / 1e6)} ms | "
+                          f"{used['overshoot']['maximum'] / scale:.2f} {unit}", text)
+        gap, cleanup = (max(metrics[name]["maximum"] for metrics in found.values()) for name in ("sample_gap", "cleanup"))
+        self.assertIn(f"Cleanup took at most {cleanup / 1e9:.2f} s, and samples were at most {gap / 1e6:.0f} ms", text)
+
+    def test_only_the_limits_are_approved(self):
+        """The owner approved the limits of version 1, not the tolerances, an input ceiling, a report or the gate."""
+        record, text = json.loads(read("qualification/budget-measurements.json")), read("decisions/UD-5-budgets.md")
+        self.assertEqual(record["status"],
+                         "MEASURED_ONCE_ON_THREE_HOSTED_RUNNERS; limits of version 1 approved, gate open")
+        limits = {name: value for name, value in record["experimental_ceilings"].items()
+                  if name not in ("purpose", "accepted_by_owner_on")}
+        self.assertEqual(record["approved_limits"], limits | {
+            "for": "version 1", "approved_by_owner_on": "2027-01-02", "cpu_time_seconds": 20})
+        self.assertEqual(record["not_approved"], {
+            "tolerances of the experiment": "memory 1 %, order to stop within 500 ms, samples at most 100 ms apart, "
+                                            "160 MiB of memory to show a single workspace",
+            "input size": "no ceiling proposed"})
+        self.assertEqual(re.findall(r"[^.|]*\bapproved by the owner[^.|]*", text, re.IGNORECASE), [
+            "\n\n**Approved by the owner on 2027-01-02:** the ceilings above, 20 s of CPU time included, "
+            "are the limits of version 1"])
+        for open_item in ("Status: **OPEN**", "A ceiling for the input is MISSING", "**has no ceiling yet**",
+                          "1 %, 500 ms and 100 ms are still **proposed**", "Still open: a ceiling for the size of the input",
+                          "and has accepted the reports"):
+            self.assertIn(open_item, text)
+        register = read("decisions/README.md")
+        self.assertEqual(register.count("the report waits for the owner |"), 2)
+        self.assertIn("limits approved](UD-5-budgets.md#results); the ceiling for the input and the reports wait "
+                      "for the owner |", register)
+
+    def test_runs_in_the_text_are_what_the_reports_say(self):
+        plan = read("qualification/isolation-plan.md")
+        for run in ("53241722633", "53255216339"):
+            report = json.loads((SPEC.parents[2] / f".workflow/gvisor-experiment/run-{run}.json").read_text())
+            self.assertEqual(set(report["results"].values()), {"PASS"})
+            self.assertTrue(all(check["passed"] for check in report["checks"]))
+            row = re.search(rf"^\| [\d-]+, \[run {run}\].*$", plan, re.MULTILINE).group()
+            self.assertIn(f"| `{report['revision'][:7]}` | Every case **passed**", row)
+            self.assertIn(f"{len(report['results'])} results, {len(report['checks'])} checks", row)
+        uses = [use for use in report["samples"].values() if isinstance(use, dict) and "wall_ns" in use]
+        delay = max(use["order"]["seconds from crossing to order"] for use in uses if use["order"])
+        self.assertIn(f"The latest order to kill came {delay * 1000:.0f} ms after crossing,\ncleanup took at most "
+                      f"{max(use['cleanup seconds'] for use in uses) * 1000:.0f} ms, and output reached at most "
+                      f"{max(use['output'] for use in uses) / 1024 / 1024:.2f} MiB.", plan)
+        self.assertIn(f"Linux {report['host']['KernelVersion']}", plan)
 
     def test_numbers_stated_twice_agree(self):
         register = read("decisions/README.md")

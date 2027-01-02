@@ -1,17 +1,17 @@
 # UD-5: what a run may use
 
-Status: **OPEN**. The owner [decided](README.md) on 2026-12-28 on ceilings for the experiments;
-LIM-00 to LIM-08 [passed once](../qualification/isolation-plan.md#runs), but
-measurements and real limits are MISSING. TASK-005. REQ-001, REQ-003, REQ-010; DES-001, DES-003,
-DES-010.
+Status: **OPEN**. The owner [decided](README.md) on 2026-12-28 on ceilings for the experiments, and on 2027-01-02
+that they are the limits of version 1. LIM-00 to LIM-08 [passed in two runs](../qualification/isolation-plan.md#runs),
+and the [measurements](#results) ran once. A ceiling for the input is MISSING. TASK-005. REQ-001, REQ-003, REQ-010;
+DES-001, DES-003, DES-010.
 
-These numbers protect the machine during experiments. **They are not production limits.** The core
-refuses to run anything until measured limits are approved (REQ-003.1).
+These are the limits of every experiment and, [approved](#results) on 2027-01-02, of version 1. They make no host
+supported. The core refuses to run anything without approved limits (REQ-003.1).
 
 | Resource | Ceiling | What counts | How it is enforced | Read from |
 |---|---|---|---|---|
 | CPU speed | 1 CPU | Everything in the run's cgroup, gVisor included | Kernel, `cpu.max` | `cpu.stat`, throttling |
-| CPU time | 20 s, **proposed, not approved** | The same, added up over the whole run | Core reads the counter and stops the run | `cpu.stat`, `usage_usec` |
+| CPU time | 20 s | The same, added up over the whole run | Core reads the counter and stops the run | `cpu.stat`, `usage_usec` |
 | Memory | 1 GiB, no swap | The same, plus files in the workspace, which is a tmpfs | Kernel, `memory.max` and `memory.swap.max` | `memory.peak`, `memory.events` |
 | Host tasks | 256 | Host threads and processes in the run's cgroup, gVisor's own included | Kernel, `pids.max` | `pids.peak`, `pids.events` |
 | Wall clock | 30 s | From the first `docker create` of the run to the last end of a container or validator | Core's monotonic clock | Core |
@@ -24,7 +24,7 @@ refuses to run anything until measured limits are approved (REQ-003.1).
 
 - **CPU speed isn't CPU time.** `cpu.max` limits how much is used per period, not the total. One CPU
   for 30 s allows about 30 CPU-seconds, so a time limit of 30 s or more would never be reached
-  before the deadline and couldn't be tested. 20 s is a proposal by that reasoning, not a measurement.
+  before the deadline and couldn't be tested. 20 s follows from that reasoning. W1 [needed at most 2.6 s](#results).
 - **Host tasks aren't guest processes.** The kernel counts threads, and gVisor adds its own: extra
   processes for each address space, and the threads of its kernel. A reviewer estimates from the
   source that 256 host tasks are roughly 80 busy guest processes. In LIM-04, 113 processes
@@ -43,7 +43,7 @@ refuses to run anything until measured limits are approved (REQ-003.1).
   bounds that work; the experiment reports it separately.
 - **Input and results on disk** aren't part of the workspace. A result can't be larger than the
   output limit, because it only leaves through stdout. The size of the input is recorded before
-  launch, but **has no ceiling yet**; the owner sets one together with the real limits.
+  launch, but **has no ceiling yet**; the owner still has to set one.
 - **After an interruption** the ledger in the database counts. If the use of an interrupted attempt
   is unknown, the whole reservation stays charged and the run ends as `[ACCOUNTING_UNKNOWN]`.
 
@@ -70,11 +70,61 @@ It runs in the experiment for [UD-1](../qualification/isolation-plan.md) and fil
   between crossing and the order to kill, and the amount used beyond the limit. They pass if the
   order to kill came within 500 ms of crossing and the cleanup was finished 15 s after the order. The
   core reads the counters at least every 100 ms.
-- The 1 %, 500 ms and 100 ms are **proposed**, like the CPU time.
+- The 1 %, 500 ms and 100 ms are still **proposed**. Three runs were approved with them, each for that run only.
 - A missing counter, or samples more than 100 ms apart, makes the result invalid, never zero.
+
+## Results
+
+One [run](../qualification/isolation-plan.md#measurements) on three hosted runners with the same image and kernel,
+30 samples per workload and runner. No sample broke a rule. The figures come from
+[budget-measurements.json](../qualification/budget-measurements.json), and a test compares them.
+
+| Use of one container | Median | 95th percentile | Maximum | Ceiling | Ceiling ÷ maximum |
+|---|---|---|---|---|---|
+| W1 CPU time | 2.22 s | 2.52 s | 2.60 s | 20 s | 7.7 |
+| W1 memory | 51 MB | 59 MB | 65 MB | 1,074 MB | 16.5 |
+| W1 host tasks | 29 | 30 | 30 | 256 | 8.5 |
+| W1 wall clock | 2.33 s | 2.67 s | 2.78 s | 30 s | 10.8 |
+
+The runners differed: the most CPU time that W1 used was 2.35 s, 1.98 s and 2.60 s. The reports don't name the
+processor.
+
+| Limit enforced by the core | Latest order to kill | Most used beyond the limit |
+|---|---|---|
+| CPU time, 20 s | 23 ms | 0.09 s |
+| Wall clock, 30 s | 22 ms | 0.26 s, cleanup included |
+| Output, 1 MiB | 2.4 ms | 1.11 MiB, so 2.11 MiB in all |
+
+For CPU time the delay counts from the earliest moment at which the limit can have been crossed, so it is an upper
+bound. For output it counts from when the core found the data to read; time in Docker's pipes isn't in it.
+
+Memory and host tasks never went above their limits. Cleanup took at most 0.41 s, and samples were at most 28 ms
+apart.
+
+What they don't show:
+
+- **Whether real projects fit.** W1 is a small example. A large test suite may need more than 20 s of CPU time.
+- **What a whole run uses.** W1 is one container. A run has two, and Spec 1's validator on top, which wasn't measured
+  and can need a gigabyte. Two containers like W1 would leave about 3.8 times for CPU time; that is an estimate.
+- **How much of the workspace W1 uses.** REQ-003.1 asks for a measured limit. Only the W2 programs say how much they
+  wrote.
+- **How large the input may be.** No workload varied it.
+- **The limit of one attempt, and the 15 s for cleanup.** Nothing came near either.
+- **Any other host.** All three runners had the same image and kernel.
+
+**Approved by the owner on 2027-01-02:** the ceilings above, 20 s of CPU time included, are the limits of version 1. The
+margin above the W1 maximum is the last column of the first table. What speaks for and against it:
+
+- For: the kernel's limits held, and the core stopped every run with the overshoot above.
+- Against: a limit that is too low stops a run midway, and with one attempt that run is lost. Nothing here shows that
+  the limits aren't higher than needed either.
+- Memory may run out before 256 tasks: the run with the most tasks reached 1,047 of 1,074 MB.
 
 ## Closure
 
-The owner approves the CPU time and the tolerances now, for the experiment. The gate closes when the
-measurements exist and the owner has approved real limits with a stated margin above the W1 maximum. A
-different supported host needs its own measurement.
+The gate closes when the measurements exist and the owner has approved real limits with a stated margin above the W1
+maximum and a ceiling for the size of the input, and has accepted the reports. A different supported host needs its own
+measurement.
+
+Done: the measurements and the approval of the limits. Still open: a ceiling for the size of the input, and the owner's
+[acceptance of the reports](README.md#when-a-gate-closes).

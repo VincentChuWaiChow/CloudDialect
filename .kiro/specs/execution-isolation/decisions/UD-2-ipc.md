@@ -1,6 +1,6 @@
 # UD-2: one request, one answer
 
-Status: **OPEN**. The owner [decided](README.md) on 2026-12-28; the cases passed in the [prototype](../qualification/ipc-cases.md#report) and, for IPC-20, in [one run](../qualification/isolation-plan.md#runs). Both reports wait for the owner. TASK-002.
+Status: **OPEN**. The owner [decided](README.md) on 2026-12-28; the cases passed in the [prototype](../qualification/ipc-cases.md#report) and, for IPC-20, in [two runs](../qualification/isolation-plan.md#runs). Both reports wait for the owner. TASK-002.
 REQ-001, REQ-003, REQ-006, REQ-010; DES-001, DES-006, DES-010.
 
 The core and a container exchange exactly two messages, in a strict subset of

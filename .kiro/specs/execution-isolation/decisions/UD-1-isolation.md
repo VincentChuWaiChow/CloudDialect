@@ -1,6 +1,6 @@
 # UD-1: untrusted code runs in Docker with gVisor
 
-Status: **OPEN**. The owner [decided](README.md) on 2026-12-28; the cases [passed once](../qualification/isolation-plan.md#runs), and the report waits for the owner. TASK-001.
+Status: **OPEN**. The owner [decided](README.md) on 2026-12-28; the cases [passed in two runs](../qualification/isolation-plan.md#runs), and the report waits for the owner. TASK-001.
 REQ-001, REQ-002, REQ-005, REQ-008; DES-001, DES-002, DES-008.
 
 ## Rules
@@ -76,7 +76,8 @@ Checked on 2026-12-28 in the official documentation:
 
 - **Riskiest assumption, tested first:** a run's cgroup as the parent of a gVisor container, with
   Docker's systemd driver. It [held once](../qualification/isolation-plan.md#runs) on 2026-12-31 for a
-  harmless program without load, and LIM-01 to LIM-07 passed once on 2027-01-02. Both on one hosted runner.
+  harmless program without load, and LIM-01 to LIM-07 passed in two runs on 2027-01-02. All on
+  hosted runners.
 - **Observing side effects.** The core can compare answers with results that the container never saw.
   It can't yet prove what a program *did*, for example which S3 calls it made: a recorder in the same
   container can be forged by the program next to it. Such a record doesn't count as independent
