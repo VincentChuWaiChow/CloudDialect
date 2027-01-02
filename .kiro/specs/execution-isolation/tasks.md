@@ -22,7 +22,7 @@ Earlier preparation, its counts and the Firecracker plan are history: see the [v
 | 3, done | One harmless run: ISO-00 and LIM-00 [passed](qualification/isolation-plan.md#runs) | 1.1 | Step 2 merged | Owner approves the run |
 | 4, done | All other cases [passed in two runs](qualification/isolation-plan.md#runs), and the measurements in one | 1.1, 1.2, 1.3, 1.5 | Step 3 passed | Owner approved each run |
 | **5, next** | Close BG-01 | 1.6 | Step 4, and the open points in [BG-01](decisions/BG-01-upstream.md#needed-to-close) | Owner decides and signs |
-| 6 | Accept the reports and set a ceiling for the input | 1.1 to 1.6 | Steps 1, 4, 5 | Owner |
+| 6 | Accept the reports | 1.1 to 1.6 | Steps 1, 4, 5 | Owner |
 | 7 | Build the engine | 1.7 to 11.1 | Step 6 | Owner authorizes implementation |
 | 8 | Integrate, and qualify a named host | 12.1 to 12.3 | Step 7 | Owner names the host |
 | 9 | Release readiness | 12.4 | Step 8 | A decision about backups (REQ-009.9), signing |
@@ -123,7 +123,7 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
   - [ ] 5.1 TASK-011 Implement external authorization and immutable admission
     - Implement grant intersection, separate propose/approve/deploy/delete categories, fresh approval checks, revocation, admitted executable/dependency identity and signer/provenance policy. Consume agreed capability representation only.
     - Files: `EXEC/src/policy.rs`, `EXEC/tests/policy.rs`, `EXEC/tests/fixtures/admission-cases.json`.
-    - Tests: pre-candidate grant succeeds with bound input/context and no future digest; candidate-specific grant or approval requires frozen verification binding; unknown declarations, optional-extension escalation, tamper/substitution, disallowed signer/version, malicious valid signature, expired approval, project mismatch and missing policy.
+    - Tests: pre-candidate grant succeeds with bound input/context and no future digest; candidate-specific grant or approval requires frozen verification binding; unknown declarations, optional-extension escalation, tamper/substitution, disallowed signer/version, malicious valid signature, expired approval, project mismatch and missing policy; an input at the [ceiling](decisions/UD-5-budgets.md#accounting) is admitted, and one byte or one entry more is refused before anything starts.
     - Done criteria: denied cases never dispatch; approvals and signatures cannot waive isolation/verification; real Spec 1 fixtures validate consumed input.
     - Estimate: 4h. Dependencies: 1.7.
     - Design: DES-004.

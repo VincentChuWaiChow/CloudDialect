@@ -2,7 +2,7 @@
 
 Status: **OPEN**. The owner [decided](README.md) on 2026-12-28 on ceilings for the experiments, and on 2027-01-02
 that they are the limits of version 1. LIM-00 to LIM-08 [passed in two runs](../qualification/isolation-plan.md#runs),
-and the [measurements](#results) ran once. A ceiling for the input is MISSING. TASK-005. REQ-001, REQ-003, REQ-010;
+and the [measurements](#results) ran once. The reports aren't accepted yet. TASK-005. REQ-001, REQ-003, REQ-010;
 DES-001, DES-003, DES-010.
 
 These are the limits of every experiment and, [approved](#results) on 2027-01-02, of version 1. They make no host
@@ -43,7 +43,9 @@ supported. The core refuses to run anything without approved limits (REQ-003.1).
   bounds that work; the experiment reports it separately.
 - **Input and results on disk** aren't part of the workspace. A result can't be larger than the
   output limit, because it only leaves through stdout. The size of the input is recorded before
-  launch, but **has no ceiling yet**; the owner still has to set one.
+  launch, and a larger one is refused there with `[BUDGET_EXHAUSTED]`; no container starts. The input is the worker's
+  whole read-only input: **32 MiB and 10,000 files**, approved by the owner on 2027-01-02. The sizes of its files add
+  up, and directories and links count as files, so that empty ones can't get around the limit.
 - **After an interruption** the ledger in the database counts. If the use of an interrupted attempt
   is unknown, the whole reservation stays charged and the run ends as `[ACCOUNTING_UNKNOWN]`.
 
@@ -108,7 +110,9 @@ What they don't show:
   and can need a gigabyte. Two containers like W1 would leave about 3.8 times for CPU time; that is an estimate.
 - **How much of the workspace W1 uses.** REQ-003.1 asks for a measured limit. Only the W2 programs say how much they
   wrote.
-- **How large the input may be.** No workload varied it.
+- **How large the input may be.** No workload varied it. The ceiling for the input is reasoning, not a measurement: a
+  worker that copies 32 MiB still has half of its workspace. The 10,000 files are an estimate; whether so many fit
+  into the time is unknown.
 - **The limit of one attempt, and the 15 s for cleanup.** Nothing came near either.
 - **Any other host.** All three runners had the same image and kernel.
 
@@ -126,5 +130,5 @@ The gate closes when the measurements exist and the owner has approved real limi
 maximum and a ceiling for the size of the input, and has accepted the reports. A different supported host needs its own
 measurement.
 
-Done: the measurements and the approval of the limits. Still open: a ceiling for the size of the input, and the owner's
+Done: the measurements, and the approval of the limits and of the ceiling for the input. Still open: the owner's
 [acceptance of the reports](README.md#when-a-gate-closes).
