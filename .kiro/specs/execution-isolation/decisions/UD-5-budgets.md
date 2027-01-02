@@ -84,7 +84,8 @@ It runs in the experiment for [UD-1](../qualification/isolation-plan.md) and fil
   160 MiB. That bound is weak. The run that looks for a second place to write peaked at 97.3 and 97.5 MiB, and runs
   that only fill the workspace at 93.6 to 101.8 MiB. Another 64 MiB would end between 158 and 166 MiB, so it might
   have stayed below the bound. That no second place exists therefore rests on the program's own statement and on the
-  settings that the host compares before the start: a read-only root and one tmpfs.
+  settings that the host compares before the start: a read-only root and the one tmpfs that we ask for. For `/dev`,
+  which is a tmpfs too, only the program's statement shows that it can't be written.
 - A missing counter, or samples more than 100 ms apart, makes the result invalid, never zero.
 
 ## Results
