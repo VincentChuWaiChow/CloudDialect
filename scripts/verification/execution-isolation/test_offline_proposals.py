@@ -219,29 +219,54 @@ class OfflineProposalTests(unittest.TestCase):
         self.assertIn(f"Cleanup took at most {cleanup / 1e9:.2f} s, and samples were at most {gap / 1e6:.0f} ms", text)
 
     def test_only_the_limits_are_approved(self):
-        """The owner approved the limits of version 1, not the tolerances, an input ceiling, a report or the gate."""
+        """The owner approved the limits of version 1, not the tolerances, a report or the gate."""
         record, text = json.loads(read("qualification/budget-measurements.json")), read("decisions/UD-5-budgets.md")
         self.assertEqual(record["status"],
                          "MEASURED_ONCE_ON_THREE_HOSTED_RUNNERS; limits of version 1 approved, gate open")
         limits = {name: value for name, value in record["experimental_ceilings"].items()
                   if name not in ("purpose", "accepted_by_owner_on")}
         self.assertEqual(record["approved_limits"], limits | {
-            "for": "version 1", "approved_by_owner_on": "2027-01-02", "cpu_time_seconds": 20})
+            "for": "version 1", "approved_by_owner_on": "2027-01-02", "cpu_time_seconds": 20,
+            "input_bytes": 32 * 1024 * 1024, "input_files": 10_000,
+            "test_program_bytes": 32 * 1024 * 1024, "test_program_files": 10_000})
         self.assertEqual(record["not_approved"], {
             "tolerances of the experiment": "memory 1 %, order to stop within 500 ms, samples at most 100 ms apart, "
-                                            "160 MiB of memory to show a single workspace",
-            "input size": "no ceiling proposed"})
-        self.assertEqual(re.findall(r"[^.|]*\bapproved by the owner[^.|]*", text, re.IGNORECASE), [
-            "\n\n**Approved by the owner on 2027-01-02:** the ceilings above, 20 s of CPU time included, "
-            "are the limits of version 1"])
-        for open_item in ("Status: **OPEN**", "A ceiling for the input is MISSING", "**has no ceiling yet**",
-                          "1 %, 500 ms and 100 ms are still **proposed**", "Still open: a ceiling for the size of the input",
-                          "and has accepted the reports"):
-            self.assertIn(open_item, text)
+                                            "160 MiB of memory to show a single workspace"})
+        approvals = re.findall(r"[^.|]*(?:\b(?:approved|accepted) by the owner|\bowner (?:\w+ ){0,2}(?:approved|accepted))[^.|]*",
+                               text, re.IGNORECASE)
+        self.assertEqual([" ".join(approval.split()) for approval in approvals], [
+            "Its ceiling is **32 MiB and 10,000 files**, approved by the owner on 2027-01-02; a larger project is "
+            "refused before launch",
+            "The admitted test programs, which only the verifier gets, have the same ceiling, counted separately: "
+            "**32 MiB and 10,000 files**, approved by the owner on 2027-01-02",
+            "**Approved by the owner on 2027-01-02:** the ceilings above, 20 s of CPU time included, are the limits of "
+            "version 1",
+            "## Closure The gate closes when the measurements exist and the owner has approved real limits with a stated "
+            "margin above the W1 maximum and ceilings for the input and for the verifier's test programs, and has "
+            "accepted the reports"])
+        flat = " ".join(text.split())
+        for stated in (
+            "Status: **OPEN**", "The reports aren't accepted yet.",
+            "1 %, 500 ms and 100 ms are still **proposed**",
+            "The ceiling for both is reasoning, not a measurement",
+            "**How to count** is our reading and not part of these approvals.",
+            "The input is the admitted files of the project, and the test programs are the admitted protected suite, also "
+            "when a request only verifies. The candidate belongs to neither.",
+            "Every name below the root counts as a file, also directories, links and further names of the same file, "
+            "and links aren't followed. Exactly 32 MiB or 10,000 is admitted. Too much of either is refused before any "
+            "container starts, so that no run ends for it halfway. The refusal is `[BUDGET_EXHAUSTED]`.",
+            "Done: the measurements, and the approval of the limits and of the ceilings for the input and the test "
+            "programs. Still open: the owner's [acceptance of the reports]",
+        ):
+            self.assertIn(stated, flat)
         register = read("decisions/README.md")
         self.assertEqual(register.count("the report waits for the owner |"), 2)
-        self.assertIn("limits approved](UD-5-budgets.md#results); the ceiling for the input and the reports wait "
-                      "for the owner |", register)
+        self.assertEqual(re.findall(
+            r"[^.|\n]*(?:\baccepted by the owner|\bowner (?:\w+ ){0,2}accepted)[^.|\n]*", register, re.IGNORECASE), [
+            "**The owner accepted all five on 2026-12-28",
+            "A gate closes when its cases have passed **and** the owner has accepted the report"])
+        self.assertIn("with 20 seconds of CPU time. Input and test programs: 32 MiB and 10,000 files each. |", register)
+        self.assertIn("limits approved](UD-5-budgets.md#results); the reports wait for the owner |", register)
 
     def test_runs_in_the_text_are_what_the_reports_say(self):
         plan = read("qualification/isolation-plan.md")

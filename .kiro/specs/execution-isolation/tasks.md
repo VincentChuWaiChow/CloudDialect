@@ -22,7 +22,7 @@ Earlier preparation, its counts and the Firecracker plan are history: see the [v
 | 3, done | One harmless run: ISO-00 and LIM-00 [passed](qualification/isolation-plan.md#runs) | 1.1 | Step 2 merged | Owner approves the run |
 | 4, done | All other cases [passed in two runs](qualification/isolation-plan.md#runs), and the measurements in one | 1.1, 1.2, 1.3, 1.5 | Step 3 passed | Owner approved each run |
 | **5, next** | Close BG-01 | 1.6 | Step 4, and the open points in [BG-01](decisions/BG-01-upstream.md#needed-to-close) | Owner decides and signs |
-| 6 | Accept the reports and set a ceiling for the input | 1.1 to 1.6 | Steps 1, 4, 5 | Owner |
+| 6 | Accept the reports | 1.1 to 1.6 | Steps 1, 4, 5 | Owner |
 | 7 | Build the engine | 1.7 to 11.1 | Step 6 | Owner authorizes implementation |
 | 8 | Integrate, and qualify a named host | 12.1 to 12.3 | Step 7 | Owner names the host |
 | 9 | Release readiness | 12.4 | Step 8 | A decision about backups (REQ-009.9), signing |
@@ -123,7 +123,7 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
   - [ ] 5.1 TASK-011 Implement external authorization and immutable admission
     - Implement grant intersection, separate propose/approve/deploy/delete categories, fresh approval checks, revocation, admitted executable/dependency identity and signer/provenance policy. Consume agreed capability representation only.
     - Files: `EXEC/src/policy.rs`, `EXEC/tests/policy.rs`, `EXEC/tests/fixtures/admission-cases.json`.
-    - Tests: pre-candidate grant succeeds with bound input/context and no future digest; candidate-specific grant or approval requires frozen verification binding; unknown declarations, optional-extension escalation, tamper/substitution, disallowed signer/version, malicious valid signature, expired approval, project mismatch and missing policy.
+    - Tests: pre-candidate grant succeeds with bound input/context and no future digest; candidate-specific grant or approval requires frozen verification binding; unknown declarations, optional-extension escalation, tamper/substitution, disallowed signer/version, malicious valid signature, expired approval, project mismatch and missing policy; an input, and test programs, at the [ceiling](decisions/UD-5-budgets.md#accounting) are admitted, and one byte or one entry more is refused before anything starts.
     - Done criteria: denied cases never dispatch; approvals and signatures cannot waive isolation/verification; real Spec 1 fixtures validate consumed input.
     - Estimate: 4h. Dependencies: 1.7.
     - Design: DES-004.
@@ -168,7 +168,7 @@ Step 3 comes before everything else in gVisor because it tests the [riskiest ass
     - Consume real Spec 1 structural/semantic/results/errors without redefining schemas; bind exact candidate/suite/configuration/policy/attempt; enforce independent observation provenance ([open risk](decisions/UD-1-isolation.md#open-risks)); run Spec 1's validators only in a limited child process ([rule](decisions/UD-5-budgets.md#accounting)); never read a `BehavioralResult` from worker output, although the type can be deserialized; return non-accepting obligation diagnostics and acceptance intents only.
     - Fill `verification_result` and `test_results` of a `BehavioralResult` only from the validated verification result of the bound attempt. Before any acceptance intent, compare both with that document and refuse a mismatched or stale projection. Moved here on 2026-12-25 from Spec 1 task 9 and Req 8.6 ([ruling D1](../../../.workflow/ultracode/spec1-closure-2026-12-22/final-report.md#rulings-of-2026-12-25)); Spec 1 does not check it.
     - Files: `EXEC/src/verifier.rs`, `EXEC/tests/verifier.rs`, `EXEC/tests/fixtures/verification-cases.json`.
-    - Tests: Deferred/EvidenceComplete non-acceptance, unknown/failed/skipped/stale/missing evidence, false pass/import shadowing, assertion removal, candidate substitution, unauthorized approval; a projection that differs from its document in the reference, in any field of a test, or by a missing, added or reordered test, or that belongs to an earlier attempt; include valid positive candidate.
+    - Tests: Deferred/EvidenceComplete non-acceptance, unknown/failed/skipped/stale/missing evidence, false pass/import shadowing, assertion removal, candidate substitution, a suite other than the admitted one, unauthorized approval; a projection that differs from its document in the reference, in any field of a test, or by a missing, added or reordered test, or that belongs to an earlier attempt; include valid positive candidate.
     - Done criteria: actual contracts compile, all mapped outcomes are representable, every declared seeded critical defect blocked/rejected, no mismatched or stale projection reaches an intent, valid reference path produces only an intent pending final commit; mocks alone cannot establish observation authenticity.
     - Estimate: 4h conditional slice. Dependencies: 1.7.
     - Design: DES-008.
