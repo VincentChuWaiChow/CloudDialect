@@ -1,6 +1,6 @@
 # Qualification plan for Docker with gVisor: TASK-001, TASK-003, TASK-005
 
-Status: **Every case that needs no engine passed once; the measurements are NOT RUN.** See [the runs](#runs). This plan
+Status: **Every case that needs no engine passed once, and the measurements ran once.** See [the runs](#runs). This plan
 approves no run.
 
 ## What the experiment is
@@ -146,6 +146,7 @@ test program. A case that couldn't run is `NOT RUN`, never a pass.
 |---|---|---|
 | 2026-12-31, [run 52894648276](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/52894648276) | `7c358cf` | ISO-00 and LIM-00 **passed**, 61 comparisons |
 | 2027-01-02, [run 53241722633](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53241722633) | `26274ad` | Every case **passed**: 29 results, 644 checks. Measurements not run |
+| 2027-01-02, [run 53244213131](https://github.com/VincentChuWaiChow/CloudDialect/actions/runs/53244213131) | `26274ad` | Measurements **passed** on three runners: 1,710 samples, no rule broken |
 
 ### First run
 
@@ -190,6 +191,14 @@ What it doesn't show:
 - LIM-08 reaches its limits by validating one document again and again. That shows the limit, the kill and that
   the verdict isn't accepted. It doesn't show that a single validation can be exhausted.
 - One run on one hosted runner. The report lists what the observers can't see.
+
+### Measurements
+
+Reports of runner [1](../../../../.workflow/gvisor-experiment/run-53244213131-runner-1.json),
+[2](../../../../.workflow/gvisor-experiment/run-53244213131-runner-2.json) and
+[3](../../../../.workflow/gvisor-experiment/run-53244213131-runner-3.json), as printed: same versions as in the run
+with every case. The owner approved this one run with the same proposed limits, for this run only. Results and what
+they don't show: [UD-5](../decisions/UD-5-budgets.md#results).
 
 The owner hasn't accepted a report, so no gate moves.
 

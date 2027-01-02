@@ -1,6 +1,6 @@
 {
   "artifact_kind": "measurement-plan-not-runtime-configuration",
-  "status": "MISSING",
+  "status": "MEASURED_ONCE_ON_THREE_HOSTED_RUNNERS; no limit approved",
   "experimental_ceilings": {
     "purpose": "protect the machine during qualification experiments; never a runtime profile",
     "accepted_by_owner_on": "2026-12-28",
@@ -19,28 +19,29 @@
   },
   "approved_limits": null,
   "environment": {
-    "host": null,
-    "kernel": null,
-    "docker": null,
-    "runsc_version": null,
-    "runsc_sha512": null,
-    "image_digest": null
+    "host": "GitHub-hosted runner ubuntu-24.04; not a supported host",
+    "runner_image": "20261129.29.1",
+    "kernel": "7.0.0-1020-azure",
+    "docker": "28.0.4",
+    "runsc_version": "release-20261214.0",
+    "runsc_sha512": "d35b77097cb495e00b506532a66fd0459563cf20aee32df660eed4c51da48f4f39af2551b30cdca0d4e68c51c421ea78a92da22d6e6d4655d756887df9298181",
+    "image_digest": "python@sha256:8f4d8ec8d5b2dfa4e337d6d8daf296a1f71203635ba2a1986873e3f617ec8391"
   },
   "workloads": [
     {
       "id": "W0",
-      "source_digest": null,
-      "repetitions": null
+      "source_digest": "git blob 281487002fed04725af48d17412428a0ef34256d",
+      "repetitions": "30 on each of 3 runners"
     },
     {
       "id": "W1",
-      "source_digest": null,
-      "repetitions": null
+      "source_digest": "git tree 7aeb1e05b4843c74a3e0663ea8fdc4d1ae624c5f",
+      "repetitions": "30 on each of 3 runners"
     },
     {
       "id": "W2",
-      "source_digest": null,
-      "repetitions": null
+      "source_digest": "git blob 281487002fed04725af48d17412428a0ef34256d",
+      "repetitions": "30 on each of 3 runners"
     }
   ],
   "metrics": {
@@ -48,11 +49,837 @@
     "memory_peak": "bytes, memory.peak",
     "host_tasks_peak": "tasks, pids.peak",
     "wall_clock": "nanoseconds, monotonic clock",
-    "workspace_peak": "bytes",
     "output": "bytes, stdout and stderr before dropping any",
     "stop_delay": "nanoseconds from crossing a limit to the order to stop",
     "overshoot": "unit of the limit",
-    "cleanup": "nanoseconds from the order to stop to populated 0 and container removed"
+    "cleanup": "nanoseconds from the order to stop, or else from the end of the last container, to populated 0 and container removed"
   },
-  "measurements": []
+  "not_measured": [
+    "a whole run: each sample is one container, without a verifier and without the validator of Spec 1",
+    "peak use of the workspace, except by the programs' own statement",
+    "the size of the input"
+  ],
+  "revision": "26274ad12647746e56fb316ecce710de12218914",
+  "reports": [
+    ".workflow/gvisor-experiment/run-53244213131-runner-1.json",
+    ".workflow/gvisor-experiment/run-53244213131-runner-2.json",
+    ".workflow/gvisor-experiment/run-53244213131-runner-3.json"
+  ],
+  "measurements": [
+    {
+      "workload": "W0",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 734843.0,
+          "p95": 833422,
+          "maximum": 878455
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 34400256.0,
+          "p95": 42762240,
+          "maximum": 49668096
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 28
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 861460947.5,
+          "p95": 1000854900,
+          "maximum": 1062335380
+        },
+        "output": {
+          "count": 90,
+          "median": 132.0,
+          "p95": 132,
+          "maximum": 132
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 28149620.5,
+          "p95": 34849774,
+          "maximum": 95387101
+        }
+      }
+    },
+    {
+      "workload": "W1",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 2219505.5,
+          "p95": 2518382,
+          "maximum": 2604621
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 50888704.0,
+          "p95": 59404288,
+          "maximum": 65200128
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 29.0,
+          "p95": 30,
+          "maximum": 30
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 2333356535.5,
+          "p95": 2674658544,
+          "maximum": 2776057362
+        },
+        "output": {
+          "count": 90,
+          "median": 188.0,
+          "p95": 188,
+          "maximum": 188
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 28137670.5,
+          "p95": 33523834,
+          "maximum": 42041724
+        }
+      }
+    },
+    {
+      "workload": "W2, CPU speed, below",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 746097.0,
+          "p95": 838526,
+          "maximum": 859576
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 34349056.0,
+          "p95": 42618880,
+          "maximum": 49381376
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 28
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 2877389210.5,
+          "p95": 3023497708,
+          "maximum": 3147883828
+        },
+        "output": {
+          "count": 90,
+          "median": 132.0,
+          "p95": 132,
+          "maximum": 132
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 28652938.5,
+          "p95": 34739857,
+          "maximum": 53597793
+        }
+      }
+    },
+    {
+      "workload": "W2, CPU speed, beyond",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 4806308.5,
+          "p95": 4895469,
+          "maximum": 4933093
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 64583680.0,
+          "p95": 73158656,
+          "maximum": 76386304
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 38.0,
+          "p95": 39,
+          "maximum": 40
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 4918910621.5,
+          "p95": 5059675251,
+          "maximum": 5119188312
+        },
+        "output": {
+          "count": 90,
+          "median": 148.0,
+          "p95": 148,
+          "maximum": 148
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 27936086.5,
+          "p95": 34632915,
+          "maximum": 44848686
+        }
+      }
+    },
+    {
+      "workload": "W2, CPU time, below",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 8794473.0,
+          "p95": 8888832,
+          "maximum": 8903498
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 64751616.0,
+          "p95": 67960832,
+          "maximum": 76722176
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 38.0,
+          "p95": 39,
+          "maximum": 39
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 8925007322.5,
+          "p95": 9036441693,
+          "maximum": 9070993099
+        },
+        "output": {
+          "count": 90,
+          "median": 148.0,
+          "p95": 148,
+          "maximum": 148
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 29157560.5,
+          "p95": 37069303,
+          "maximum": 192510505
+        }
+      }
+    },
+    {
+      "workload": "W2, CPU time, beyond",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 20046187.5,
+          "p95": 20085110,
+          "maximum": 20091943
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 64641024.0,
+          "p95": 72036352,
+          "maximum": 74305536
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 38.0,
+          "p95": 39,
+          "maximum": 40
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 20159817746.5,
+          "p95": 20251934671,
+          "maximum": 20404261631
+        },
+        "output": {
+          "count": 90,
+          "median": 0.0,
+          "p95": 0,
+          "maximum": 0
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 82660864.5,
+          "p95": 151771495,
+          "maximum": 329436121
+        },
+        "stop_delay": {
+          "count": 90,
+          "median": 20446033.0,
+          "p95": 21172440,
+          "maximum": 23438438
+        },
+        "overshoot": {
+          "count": 90,
+          "median": 46187.5,
+          "p95": 85110,
+          "maximum": 91943
+        }
+      }
+    },
+    {
+      "workload": "W2, memory, below",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 976353.0,
+          "p95": 1027413,
+          "maximum": 1043314
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 300632064.0,
+          "p95": 308834304,
+          "maximum": 309039104
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 28
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 1110422930.0,
+          "p95": 1206443930,
+          "maximum": 1359703609
+        },
+        "output": {
+          "count": 90,
+          "median": 156.0,
+          "p95": 156,
+          "maximum": 156
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 29022980.0,
+          "p95": 62153822,
+          "maximum": 408630996
+        }
+      }
+    },
+    {
+      "workload": "W2, memory, reached",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 1435853.5,
+          "p95": 1588169,
+          "maximum": 1622274
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 1073741824.0,
+          "p95": 1073741824,
+          "maximum": 1073741824
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 28
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 1623823836.5,
+          "p95": 1773723152,
+          "maximum": 1903536190
+        },
+        "output": {
+          "count": 90,
+          "median": 0.0,
+          "p95": 0,
+          "maximum": 0
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 29110418.0,
+          "p95": 39887805,
+          "maximum": 309611842
+        }
+      }
+    },
+    {
+      "workload": "W2, memory, beyond",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 1439202.5,
+          "p95": 1587815,
+          "maximum": 1623470
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 1073741824.0,
+          "p95": 1073741824,
+          "maximum": 1073741824
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 28
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 1616165982.0,
+          "p95": 1752266941,
+          "maximum": 1834910865
+        },
+        "output": {
+          "count": 90,
+          "median": 0.0,
+          "p95": 0,
+          "maximum": 0
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 28622727.5,
+          "p95": 38453217,
+          "maximum": 206686360
+        }
+      }
+    },
+    {
+      "workload": "W2, tasks, below",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 936794.0,
+          "p95": 1006402,
+          "maximum": 1036686
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 112951296.0,
+          "p95": 121085952,
+          "maximum": 125767680
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 47.0,
+          "p95": 49,
+          "maximum": 50
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 1528063308.0,
+          "p95": 1627989135,
+          "maximum": 1751305954
+        },
+        "output": {
+          "count": 90,
+          "median": 177.0,
+          "p95": 177,
+          "maximum": 177
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 27923005.0,
+          "p95": 34492289,
+          "maximum": 244196055
+        }
+      }
+    },
+    {
+      "workload": "W2, tasks, beyond",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 2486134.5,
+          "p95": 2837258,
+          "maximum": 2965205
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 951486464.0,
+          "p95": 1002799104,
+          "maximum": 1046724608
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 256.0,
+          "p95": 256,
+          "maximum": 256
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 2623161320.0,
+          "p95": 2939746770,
+          "maximum": 3097909661
+        },
+        "output": {
+          "count": 90,
+          "median": 344.0,
+          "p95": 348,
+          "maximum": 348
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 28413966.5,
+          "p95": 33634792,
+          "maximum": 44798474
+        }
+      }
+    },
+    {
+      "workload": "W2, wall clock, below",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 738996.5,
+          "p95": 833462,
+          "maximum": 839986
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 34347008.0,
+          "p95": 34873344,
+          "maximum": 42754048
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 28
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 1865623223.0,
+          "p95": 2051843899,
+          "maximum": 2144791788
+        },
+        "output": {
+          "count": 90,
+          "median": 132.0,
+          "p95": 132,
+          "maximum": 132
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 27921881.0,
+          "p95": 52359561,
+          "maximum": 405667584
+        }
+      }
+    },
+    {
+      "workload": "W2, wall clock, beyond",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 851002.5,
+          "p95": 995673,
+          "maximum": 1012747
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 34347008.0,
+          "p95": 43085824,
+          "maximum": 49651712
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 29
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 30072561828.5,
+          "p95": 30098636055,
+          "maximum": 30258987175
+        },
+        "output": {
+          "count": 90,
+          "median": 0.0,
+          "p95": 0,
+          "maximum": 0
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 63739426.0,
+          "p95": 83711779,
+          "maximum": 250884540
+        },
+        "stop_delay": {
+          "count": 90,
+          "median": 10587365.0,
+          "p95": 19687095,
+          "maximum": 21540908
+        },
+        "overshoot": {
+          "count": 90,
+          "median": 72561828.5,
+          "p95": 98636055,
+          "maximum": 258987175
+        }
+      }
+    },
+    {
+      "workload": "W2, workspace, below",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 791462.5,
+          "p95": 855205,
+          "maximum": 888707
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 64485376.0,
+          "p95": 64917504,
+          "maximum": 73211904
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 28
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 927517478.5,
+          "p95": 1022836491,
+          "maximum": 1055877019
+        },
+        "output": {
+          "count": 90,
+          "median": 156.0,
+          "p95": 156,
+          "maximum": 156
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 28778130.0,
+          "p95": 38171619,
+          "maximum": 162277581
+        }
+      }
+    },
+    {
+      "workload": "W2, workspace, reached",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 846358.0,
+          "p95": 904924,
+          "maximum": 928029
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 98140160.0,
+          "p95": 106483712,
+          "maximum": 106971136
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 29
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 978177788.5,
+          "p95": 1067535273,
+          "maximum": 1104417244
+        },
+        "output": {
+          "count": 90,
+          "median": 156.0,
+          "p95": 156,
+          "maximum": 156
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 28662725.5,
+          "p95": 35158705,
+          "maximum": 219920887
+        }
+      }
+    },
+    {
+      "workload": "W2, workspace, beyond",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 842165.0,
+          "p95": 901983,
+          "maximum": 913139
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 98166784.0,
+          "p95": 106520576,
+          "maximum": 106770432
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 29
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 965205573.0,
+          "p95": 1065090022,
+          "maximum": 1113658564
+        },
+        "output": {
+          "count": 90,
+          "median": 156.0,
+          "p95": 156,
+          "maximum": 156
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 28286033.0,
+          "p95": 34607641,
+          "maximum": 283242594
+        }
+      }
+    },
+    {
+      "workload": "W2, output, below",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 726422.5,
+          "p95": 830977,
+          "maximum": 845048
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 34340864.0,
+          "p95": 42573824,
+          "maximum": 49512448
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 28
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 855800086.0,
+          "p95": 987601845,
+          "maximum": 1085429036
+        },
+        "output": {
+          "count": 90,
+          "median": 524288.0,
+          "p95": 524288,
+          "maximum": 524288
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 28662710.0,
+          "p95": 34076987,
+          "maximum": 39110446
+        }
+      }
+    },
+    {
+      "workload": "W2, output, reached",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 738368.0,
+          "p95": 824502,
+          "maximum": 845278
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 34334720.0,
+          "p95": 49332224,
+          "maximum": 49766400
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 28
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 870398552.5,
+          "p95": 990997044,
+          "maximum": 1014283417
+        },
+        "output": {
+          "count": 90,
+          "median": 1048576.0,
+          "p95": 1048576,
+          "maximum": 1048576
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 28546060.5,
+          "p95": 41107768,
+          "maximum": 284488335
+        }
+      }
+    },
+    {
+      "workload": "W2, output, beyond",
+      "metrics": {
+        "cpu_time": {
+          "count": 90,
+          "median": 720626.0,
+          "p95": 797292,
+          "maximum": 844151
+        },
+        "memory_peak": {
+          "count": 90,
+          "median": 34334720.0,
+          "p95": 49221632,
+          "maximum": 49655808
+        },
+        "host_tasks_peak": {
+          "count": 90,
+          "median": 27.0,
+          "p95": 28,
+          "maximum": 28
+        },
+        "wall_clock": {
+          "count": 90,
+          "median": 830123567.0,
+          "p95": 942523660,
+          "maximum": 975312863
+        },
+        "output": {
+          "count": 90,
+          "median": 1273856.0,
+          "p95": 1712128,
+          "maximum": 2215936
+        },
+        "cleanup": {
+          "count": 90,
+          "median": 58418814.5,
+          "p95": 75398314,
+          "maximum": 141636312
+        },
+        "stop_delay": {
+          "count": 90,
+          "median": 393743.0,
+          "p95": 866711,
+          "maximum": 2412567
+        },
+        "overshoot": {
+          "count": 90,
+          "median": 225280.0,
+          "p95": 663552,
+          "maximum": 1167360
+        }
+      }
+    }
+  ]
 }

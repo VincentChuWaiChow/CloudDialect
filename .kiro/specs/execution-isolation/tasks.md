@@ -20,8 +20,8 @@ Earlier preparation, its counts and the Firecracker plan are history: see the [v
 | 1, done | Prototypes of the [protocol](qualification/ipc-cases.md#report) and the [storage rules](qualification/restore-cases.md#report) | 1.2, 1.4 | Nothing | Nobody |
 | 2, done | The [first test](qualification/isolation-plan.md#order) and its manual workflow | 1.1 | Nothing | Nobody |
 | 3, done | One harmless run: ISO-00 and LIM-00 [passed](qualification/isolation-plan.md#runs) | 1.1 | Step 2 merged | Owner approves the run |
-| **4, next** | All other cases [passed once](qualification/isolation-plan.md#runs); run the measurements | 1.1, 1.2, 1.3, 1.5 | Step 3 passed | Owner approves the run of the measurements and the proposed limits |
-| 5 | Close BG-01 | 1.6 | Step 4, and the open points in [BG-01](decisions/BG-01-upstream.md#needed-to-close) | Owner decides and signs |
+| 4, done | All other cases and the measurements [passed once](qualification/isolation-plan.md#runs) | 1.1, 1.2, 1.3, 1.5 | Step 3 passed | Owner approved each run |
+| **5, next** | Close BG-01 | 1.6 | Step 4, and the open points in [BG-01](decisions/BG-01-upstream.md#needed-to-close) | Owner decides and signs |
 | 6 | Accept the reports and set real limits | 1.1 to 1.6 | Steps 1, 4, 5 | Owner |
 | 7 | Build the engine | 1.7 to 11.1 | Step 6 | Owner authorizes implementation |
 | 8 | Integrate, and qualify a named host | 12.1 to 12.3 | Step 7 | Owner names the host |

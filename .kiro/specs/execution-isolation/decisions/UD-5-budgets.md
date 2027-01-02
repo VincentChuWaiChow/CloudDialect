@@ -1,8 +1,8 @@
 # UD-5: what a run may use
 
 Status: **OPEN**. The owner [decided](README.md) on 2026-12-28 on ceilings for the experiments;
-LIM-00 to LIM-08 [passed once](../qualification/isolation-plan.md#runs), but
-measurements and real limits are MISSING. TASK-005. REQ-001, REQ-003, REQ-010; DES-001, DES-003,
+LIM-00 to LIM-08 [passed once](../qualification/isolation-plan.md#runs), and the
+[measurements](#results) ran once. Real limits are MISSING. TASK-005. REQ-001, REQ-003, REQ-010; DES-001, DES-003,
 DES-010.
 
 These numbers protect the machine during experiments. **They are not production limits.** The core
@@ -24,7 +24,7 @@ refuses to run anything until measured limits are approved (REQ-003.1).
 
 - **CPU speed isn't CPU time.** `cpu.max` limits how much is used per period, not the total. One CPU
   for 30 s allows about 30 CPU-seconds, so a time limit of 30 s or more would never be reached
-  before the deadline and couldn't be tested. 20 s is a proposal by that reasoning, not a measurement.
+  before the deadline and couldn't be tested. 20 s is a proposal by that reasoning. W1 [needed at most 2.6 s](#results).
 - **Host tasks aren't guest processes.** The kernel counts threads, and gVisor adds its own: extra
   processes for each address space, and the threads of its kernel. A reviewer estimates from the
   source that 256 host tasks are roughly 80 busy guest processes. In LIM-04, 113 processes
@@ -72,6 +72,39 @@ It runs in the experiment for [UD-1](../qualification/isolation-plan.md) and fil
   core reads the counters at least every 100 ms.
 - The 1 %, 500 ms and 100 ms are **proposed**, like the CPU time.
 - A missing counter, or samples more than 100 ms apart, makes the result invalid, never zero.
+
+## Results
+
+One [run](../qualification/isolation-plan.md#measurements) on three hosted runners with the same image and kernel,
+30 samples per workload and runner. No sample broke a rule. Every figure is in
+[budget-measurements.json](../qualification/budget-measurements.json).
+
+| Use of one container | Median | 95th percentile | Maximum | Ceiling | Ceiling ÷ maximum |
+|---|---|---|---|---|---|
+| W1 CPU time | 2.22 s | 2.52 s | 2.60 s | 20 s, proposed | 7.7 |
+| W1 memory | 51 MB | 59 MB | 65 MB | 1,074 MB | 16 |
+| W1 host tasks | 29 | 30 | 30 | 256 | 8.5 |
+| W1 wall clock | 2.33 s | 2.67 s | 2.78 s | 30 s | 10.8 |
+
+| Limit enforced by the core | Latest order to kill after crossing | Most used beyond the limit |
+|---|---|---|
+| CPU time, 20 s | 23 ms | 0.09 s |
+| Wall clock, 30 s | 22 ms | 0.26 s, cleanup included |
+| Output, 1 MiB | 2.4 ms | 1.11 MiB, so 2.11 MiB in all |
+
+Memory and host tasks never went above their limits. Cleanup took at most 0.41 s, and samples were at most 28 ms
+apart.
+
+What they don't show:
+
+- **Whether real projects fit.** W1 is a small example. A large test suite may need more than 20 s of CPU time.
+- **What a whole run uses.** W1 is one container. A run has two, and Spec 1's validator on top, which wasn't measured.
+  Two containers like W1 would leave about 3.8 times for CPU time; that is an estimate.
+- **How large the input may be.** No workload varied it.
+- **Any other host.** All three runners had the same image and kernel.
+
+**Proposed, not approved:** keep the ceilings, 20 s of CPU time included, as the limits of version 1. They hold, and a
+limit that is too low refuses a run instead of letting something through.
 
 ## Closure
 

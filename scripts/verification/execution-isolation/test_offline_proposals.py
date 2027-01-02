@@ -7,8 +7,10 @@ installed or fetched. This is not a production parser, broker or qualification.
 import copy
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
+import statistics
 import unittest
 
 from jsonschema import Draft202012Validator
@@ -126,7 +128,6 @@ class OfflineProposalTests(unittest.TestCase):
         record = json.loads(read("qualification/budget-measurements.json"))
         ceilings = record["experimental_ceilings"]
         self.assertIsNone(record["approved_limits"])
-        self.assertEqual(record["measurements"], [])
         rows = dict(re.findall(r"^\| ([\w ]+?) \| ([^|]+?) \|", read("decisions/UD-5-budgets.md"), re.MULTILINE))
         mib = 1024 * 1024
         self.assertEqual(ceilings["swap_bytes"], 0)
@@ -150,6 +151,44 @@ class OfflineProposalTests(unittest.TestCase):
         self.assertLess(proposed, ceilings["cpu_bandwidth_cpus"] * ceilings["wall_clock_seconds"])
         self.assertEqual(rows["CPU time"], f"{proposed} s, **proposed, not approved**")
         self.assertIn(f"{proposed} seconds of CPU time", read("decisions/README.md"))
+
+    def test_measurements_are_what_the_reports_say(self):
+        record = json.loads(read("qualification/budget-measurements.json"))
+        reports = [json.loads((SPEC.parents[2] / path).read_text()) for path in record["reports"]]
+        self.assertEqual(len(reports), 3)
+        environment = record["environment"]
+        taken = {}
+        for report in reports:
+            self.assertEqual(report["revision"], record["revision"])
+            self.assertEqual([report["host"]["KernelVersion"], report["host"]["ServerVersion"], report["image"],
+                              report["gvisor"]["sha512"], report["runner image"]],
+                             [environment[name] for name in (
+                                 "kernel", "docker", "image_digest", "runsc_sha512", "runner_image")])
+            self.assertEqual(set(report["results"].values()), {"PASS"})
+            for workload, found in report["samples"].items():
+                self.assertEqual([sample["broken rules"] for sample in found["samples"]], [[]] * 30)
+                taken.setdefault(workload, []).extend(sample["use"] for sample in found["samples"])
+        crossed = {"CPU time": ("cpu usage_usec", 20_000_000), "output": ("output", 1024 * 1024),
+                   "wall clock": ("wall_ns", 30_000_000_000)}
+        wanted = {}
+        for workload, uses in taken.items():
+            metrics = {
+                "cpu_time": [use["cpu usage_usec"] for use in uses],
+                "memory_peak": [use["memory.peak"] for use in uses],
+                "host_tasks_peak": [use["pids.peak"] for use in uses],
+                "wall_clock": [use["wall_ns"] for use in uses],
+                "output": [use["output"] for use in uses],
+                "cleanup": [round(use["cleanup seconds"] * 1e9) for use in uses],
+            }
+            if all(use["order"] for use in uses):
+                metrics["stop_delay"] = [round(use["order"]["seconds from crossing to order"] * 1e9) for use in uses]
+                name, limit = crossed[uses[0]["order"]["reason"]]
+                metrics["overshoot"] = [use[name] - limit for use in uses]
+            wanted[workload] = {name: {
+                "count": len(values), "median": statistics.median(values),
+                "p95": sorted(values)[math.ceil(0.95 * len(values)) - 1], "maximum": max(values),
+            } for name, values in metrics.items()}
+        self.assertEqual({entry["workload"]: entry["metrics"] for entry in record["measurements"]}, wanted)
 
     def test_numbers_stated_twice_agree(self):
         register = read("decisions/README.md")
