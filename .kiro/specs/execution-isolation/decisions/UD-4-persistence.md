@@ -120,12 +120,13 @@ confirmed, so the order itself can't be relied on to reach the disk. Instead the
   is always on the disk before the first order can arrive.
 - **Closing in order** removes the mark, unless there is an order to stop, not yet written, for a run that hasn't ended.
   An order counts from the moment it arrives, also while it waits for other work: no acceptance goes through that isn't
-  being committed already. If the mark can't be removed, or the
-  runs can't be read, it stays.
+  being committed already. If the mark can't be removed, or the runs can't be read, it stays. As long as an order is
+  left, it also stays for any changed run, because that may be the one that the order means, under another name.
 - **A start that finds the mark** ends every run that hasn't ended, in all projects, also those that wait for approval:
   these become `blocked` with `[INTERRUPTED]`. It can't know which run the order was for, and the crash may have come
   before the order could be written. The mark stays until all of them have ended.
-- **Repeating the order** helps: once it is written, or the run has ended, nothing is left to remember.
+- **Repeating the order** helps: once it is written, or the run has ended, nothing is left to remember. The daily pass
+  repeats it too, with the same reason.
 - **What a row says ends no order** if the row was changed, or if a run is missing. Otherwise somebody could put it back.
 - **Deleting a project's data** is an order to stop all its active runs. If its runs can't be read, or any run of the store is
   missing, every step in this project is refused, also admissions, until the deletion is repeated or the core starts
@@ -216,7 +217,7 @@ them yet.
 6. **After a crash no run waits for approval any more.** The owner asked for a repair of the lost order to stop before
    the gate closes. This is its price: after a crash, a power failure or a killed process every run that waits for approval has to
    be done again, in all projects. The same happens after closing in order if an order for an active run couldn't be
-   written and nobody repeated it, also one of the core's own, or if the disk can't be written at that moment. The alternative is a second place for orders, reserved in advance. It would keep these runs, but it
+   written since, also one of the core's own, or if the disk can't be written at that moment. The alternative is a second place for orders, reserved in advance. It would keep these runs, but it
    fails too if the disk can't be written at all, or if the crash comes before the order is written.
 7. **A store whose `id` is lost or damaged** leaves its containers running until the operator stops them.
 8. **Refused requests from other projects:** whether they need a record of their own, which would be a new kind of data.

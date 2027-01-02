@@ -1925,7 +1925,7 @@ class Repairs(unittest.TestCase):
                         if when == now:
                             thread.start()
                             limit = time.monotonic() + 10
-                            while not store.doomed and time.monotonic() < limit:
+                            while not (store.doomed or store.deleting) and time.monotonic() < limit:
                                 time.sleep(0.001)
 
                     @contextlib.contextmanager
@@ -2095,7 +2095,7 @@ class Repairs(unittest.TestCase):
                             store.stop(ANN, "r1", "CANCELLED") if order == "stop" else store.delete(ANN))))
                         threads[0].start()
                         limit = time.monotonic() + 10
-                        while not store.doomed and time.monotonic() < limit:
+                        while not (store.doomed or store.deleting) and time.monotonic() < limit:
                             time.sleep(0.001)
                     return load(*arguments)
 
@@ -2176,6 +2176,81 @@ class Repairs(unittest.TestCase):
                 raise Refused("AUDIT_UNAVAILABLE")
             write_step(who, run, name, *arguments)
         return fails
+
+    def test_store_53_pass_tries_again(self):
+        """Nobody can repeat the orders of the core itself, and nobody else should pay for them."""
+        store = self.open()
+        self.until("verified", store)
+        self.until("worker", store, "wrong use")
+        self.until("verified", store, "other", OTHER_TENANT)
+        with full_disk():
+            self.refused("AUDIT_UNAVAILABLE", store.stop, ANN, "r1", "REVOKED")
+            with self.assertRaises(Refused):
+                store.worked(ANN, "wrong use", b"c", -1)
+        store.tidy()
+        found = [store.status(ANN, run) for run in ("r1", "wrong use")]
+        self.assertEqual([(status["reason"], status["used"]) for status in found],
+                         [("REVOKED", 50), ("ACCOUNTING_UNKNOWN", 100)])
+        self.accept(self.open(), "other", OTHER_TENANT)
+
+    def rename(self, old, new):
+        with contextlib.closing(sqlite3.connect(self.place / "db")) as db, db:
+            for table in ("run", "event", "file"):
+                db.execute(f"UPDATE {table} SET run = ? WHERE run = ?", (new, old))
+
+    def test_store_53_run_that_was_renamed(self):
+        """The number of runs fits, but the order names a run that isn't there."""
+        for when in ("close", "admission"):
+            with self.subTest(when):
+                self.again()
+                store = self.open()
+                self.until("verified", store)
+                approved = store.status(ANN, "r1")["binding"]
+                self.rename("r1", "x")
+                self.refused("PERMISSION_DENIED", store.stop, ANN, "r1", "REVOKED")
+                if when == "close":
+                    store.close()
+                else:
+                    with mock.patch.object(store, "commit", side_effect=sqlite3.OperationalError("disk I/O error")):
+                        self.refused("AUDIT_UNAVAILABLE", store.admit, ANN, "r1", b"x", 1, 1)
+                self.rename("x", "r1")
+                if when == "close":
+                    store = self.open()
+                with self.assertRaises(Refused):
+                    store.accept(ANN, "r1", approved)
+
+    def test_store_53_run_that_was_taken_away(self):
+        """While the store closes its row is missing. Then it comes back."""
+        store = self.open()
+        self.until("verified", store)
+        approved = store.status(ANN, "r1")["binding"]
+        with contextlib.closing(sqlite3.connect(self.place / "db")) as db, db:
+            row = db.execute("SELECT * FROM run").fetchone()
+            db.execute("DELETE FROM run")  # Without "foreign_keys" its files and events stay.
+        self.refused("PERMISSION_DENIED", store.stop, ANN, "r1", "REVOKED")
+        store.close()
+        self.edit(f"INSERT INTO run VALUES ({', '.join('?' * len(row))})", *row)
+        self.refused("state", self.open().accept, ANN, "r1", approved)
+
+    def test_store_53_mark_with_an_unclear_commit(self):
+        """It is on the disk although the commit reports an error. That is no crash."""
+        self.until("verified", self.open())
+        self.stores.pop().close()
+        mark_open, commit = Store.mark_open, Store.commit
+
+        def unclear(store):
+            commit(store)
+            raise sqlite3.OperationalError("disk I/O error")
+
+        def marking(store, still):
+            with mock.patch.object(Store, "commit", unclear):
+                mark_open(store, still)
+
+        with mock.patch.object(Store, "mark_open", marking):
+            store = self.open()
+            self.assertEqual(store.status(ANN, "r1")["state"], "verifying")
+            store.close()
+        self.accept(self.open())
 
     def test_store_53_deletion_that_cannot_read_the_runs(self):
         store = self.open()
